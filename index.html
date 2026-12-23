@@ -10,20 +10,22 @@
 // The game runs on two numbers: u (where you are on your line) and d (distance ahead).
 // Each world decides how those map into 3D.
 const W = 480, H = 800, SPAN = 480, KEY = 'cartridgeMeltdown3d.best';
-const SHIP_V = 230, HOLD_AFTER = 0.15, BURST_COOL = 0.25, WORLD_TIME = 20, INTRO = 2;
+const SHIP_V = 230, HOLD_AFTER = 0.15, BURST_COOL = 0.25, INTRO = 2;
 
 let state = 'title', best = +localStorage.getItem(KEY) || 0, lockUntil = 0, newBest = false;
 let ship, shots, foes, walls, orbs, parts, t, score, kills, fireIn, noteIn, step, beamOn;
-let wave, worldT, intro, world, killedBy;
+let wave, worldT, worldTime, intro, world, killedBy;
 
 function reset() {
   ship = { u: SPAN / 2, col: 2, dir: 1, held: false, heldFor: 0, cool: 0, level: 1 };
   shots = []; foes = []; walls = []; orbs = []; parts = [];
   t = 0; score = 0; kills = 0; fireIn = 0; beamOn = false; newBest = false;
-  wave = 0; loadWorld();
+  wave = 0; world = null; loadWorld();
 }
 function loadWorld() {
-  world = WORLDS[wave % WORLDS.length];
+  const others = WORLDS.filter(w => w !== world);
+  world = others[Math.floor(Math.random() * others.length)];
+  worldTime = 10 + Math.random() * 15;
   worldT = 0; intro = INTRO; noteIn = 0; step = 0;
   shots = []; foes = []; walls = []; orbs = [];
   world.enter();
@@ -77,7 +79,7 @@ function hurt(f, dmg) {
 
 function update(dt) {
   t += dt; worldT += dt; score += dt * 10;
-  if (worldT >= WORLD_TIME) { wave++; loadWorld(); announce(); }
+  if (worldT >= worldTime) { wave++; loadWorld(); announce(); }
   intro -= dt; ship.cool -= dt;
   if (ship.held) ship.heldFor += dt;
   beamOn = ship.held && ship.heldFor >= HOLD_AFTER;
@@ -428,7 +430,6 @@ function drawHud() {
     text(Math.floor(score), 20, 46, 34, '#fff', 'left');
     text('BEST ' + best, W - 20, 36, 18, '#ffd23f', 'right');
     text(`WAVE ${wave + 1}: ${world.name}`, W / 2, H - 22, 14);
-    ctx.fillStyle = '#ffd23f'; ctx.fillRect(0, H - 10, W * (1 - worldT / WORLD_TIME), 8);
   }
   if (state === 'play' && intro > 0) introScreen();
   if (state === 'title') panel('CARTRIDGE MELTDOWN', 'SHAPE UP!', 'Tap or press Space to start');
@@ -540,13 +541,13 @@ function loop(now) {
 requestAnimationFrame(loop);
 </script><div id="howto" style="position:fixed;inset:0;z-index:99;background:rgba(10,10,20,.92);color:#fff;font:16px/1.5 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box">
 <div style="max-width:440px"><h2 style="margin:0 0 8px">Cartridge Meltdown: Shape Up!</h2>
-<p style="margin:0 0 12px"><b>Goal:</b> Survive while the world changes every 20s. One button does it all.</p>
+<p style="margin:0 0 12px"><b>Goal:</b> Survive while the world changes without warning. One button does it all.</p>
 <b>How to play</b><ul style="margin:6px 0 16px;padding-left:20px"><li>Tap / click / Space: turn around and fire a burst</li><li>Hold: stop and fire a laser</li><li>Stone Age: fly up and down through the cliffs</li><li>Neon Disco: step across the floor on the beat, off the pink tiles</li><li>Grab green Shape Orbs to power up &middot; M mutes</li></ul>
-<button id="howto-go" style="font:inherit;padding:10px 24px;border:0;border-radius:8px;background:#ffd23f;color:#111;cursor:pointer">Got it (Enter)</button></div></div>
+<button id="howto-go" style="font:inherit;padding:10px 24px;border:0;border-radius:8px;background:#ffd23f;color:#111;cursor:pointer">Got it (Space / Enter)</button></div></div>
 <script>
 (function(){var o=document.getElementById('howto');
 function close(){o.remove();removeEventListener('keydown',k,true)}
-function k(e){e.stopImmediatePropagation();if(e.key==='Enter'){e.preventDefault();close()}}
+function k(e){e.stopImmediatePropagation();if(e.key==='Enter'||e.code==='Space'){e.preventDefault();close()}}
 addEventListener('keydown',k,true);
 document.getElementById('howto-go').onclick=close;})();
 </script>
