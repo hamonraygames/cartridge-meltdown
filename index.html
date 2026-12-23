@@ -134,6 +134,9 @@ const SHAPES = {
   box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.SphereGeometry(0.5, 16, 12),
   cone: new THREE.ConeGeometry(0.5, 1, 10), rock: new THREE.DodecahedronGeometry(0.5),
 };
+// drawn over the character so it sits exactly where hits are judged
+const core = new THREE.Mesh(SHAPES.ball, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, fog: false }));
+core.renderOrder = 1; scene.add(core);
 const materials = new Map(), pool = [];
 let used = 0;
 function material(color, glow, opacity) {
@@ -193,7 +196,7 @@ const STONE = {
   }),
   enter() { this.gap = ship.u; this.gapEvery = 2; this.pillarIn = 0; this.pillarAge = 0; this.rockIn = 0; },
   update(dt) {
-    const speed = rockSpeed(), hit = beamOn ? 6 : 10;
+    const speed = rockSpeed(), hit = beamOn ? 4 : 6;
     if (!beamOn) {
       ship.u += ship.dir * SHIP_V * dt;
       if (ship.u < 20) { ship.u = 20; ship.dir = 1; }
@@ -299,7 +302,8 @@ const DISCO = {
     if (this.warn) {
       this.zapped = this.warn; this.zapT = 0.25;
       noise(ac && ac.currentTime, 0.15, 0.3);
-      if (this.zapped[ship.col]) die('LASER TILE');
+      ship.u = colX(ship.col); // draw the dancer on the tile being judged
+      if (this.zapped[ship.col]) return die('LASER TILE');
     }
     this.warn = intro <= 0 ? zapPattern(Math.min(4, 2 + Math.floor(t / 40))) : null;
   },
@@ -377,9 +381,11 @@ function render(dt, time) {
   if (state !== 'over') {
     world.player(time);
     const [x, y, z] = world.map(ship.u, 0);
-    // the white core is the only part that can be hit
-    put('ball', beamOn ? '#7df9ff' : '#ffffff', x, y + (world === DISCO ? 20 : 0), z + 16, beamOn ? 8 : 11, undefined, undefined, 1);
+    core.position.set(x, y + (world === DISCO ? 20 : 0), z);
+    core.scale.setScalar(beamOn ? 8 : 12); // same size as the hit radius
+    core.material.color.set(beamOn ? '#7df9ff' : '#ffffff');
   }
+  core.visible = state !== 'over';
   for (const p of parts) put('box', p.color, p.x, p.y, p.z, 9, 9, 9, 0.8);
   for (let i = used; i < pool.length; i++) pool[i].visible = false;
 
@@ -508,7 +514,10 @@ addEventListener('keydown', e => {
   e.preventDefault();
   if (!e.repeat) hold(e.code);
 });
-addEventListener('keyup', e => lift(e.code));
+addEventListener('keyup', e => {
+  lift(e.code);
+  if (e.key === 'Meta') KEYS.forEach(lift);
+});
 cv.addEventListener('pointerdown', e => { e.preventDefault(); hold(e.pointerId); });
 // iOS only unlocks sound when the finger lifts
 addEventListener('pointerup', e => { if (ac) ac.resume(); lift(e.pointerId); });
