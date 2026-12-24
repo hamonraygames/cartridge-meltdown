@@ -1,554 +1,74 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Cartridge Meltdown: Shape Up!</title>
-<style>html,body{margin:0;height:100%;background:#0d0d1a;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}canvas{position:fixed;inset:0;display:block}#hud{pointer-events:none}</style>
-</head><body><canvas id="c"></canvas><canvas id="hud"></canvas>
-<button id="share" hidden style="position:fixed;left:50%;bottom:12%;transform:translateX(-50%);font:bold 16px system-ui,sans-serif;padding:12px 24px;border:0;border-radius:8px;background:#7df9ff;color:#111;cursor:pointer">Share score card</button>
-<script src="three.min.js"></script>
-<script>
-// The game runs on two numbers: u (where you are on your line) and d (distance ahead).
-// Each world decides how those map into 3D.
-const W = 480, H = 800, SPAN = 480, KEY = 'cartridgeMeltdown3d.best';
-const SHIP_V = 230, HOLD_AFTER = 0.15, BURST_COOL = 0.25, INTRO = 2;
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>LAST CORNER: SHAPE UP!</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" />
+  <link rel="stylesheet" href="./src/ui/style.css" />
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <canvas id="game" width="960" height="540"></canvas>
 
-let state = 'title', best = +localStorage.getItem(KEY) || 0, lockUntil = 0, newBest = false;
-let ship, shots, foes, walls, orbs, parts, t, score, kills, fireIn, noteIn, step, beamOn;
-let wave, worldT, worldTime, intro, world, killedBy;
+  <p id="loading">Loading…</p>
 
-function reset() {
-  ship = { u: SPAN / 2, col: 2, dir: 1, held: false, heldFor: 0, cool: 0, level: 1 };
-  shots = []; foes = []; walls = []; orbs = []; parts = [];
-  t = 0; score = 0; kills = 0; fireIn = 0; beamOn = false; newBest = false;
-  wave = 0; world = null; loadWorld();
-}
-function loadWorld() {
-  const others = WORLDS.filter(w => w !== world);
-  world = others[Math.floor(Math.random() * others.length)];
-  worldTime = 10 + Math.random() * 15;
-  worldT = 0; intro = INTRO; noteIn = 0; step = 0;
-  shots = []; foes = []; walls = []; orbs = [];
-  world.enter();
-  aimCamera();
-}
-function start() { reset(); state = 'play'; shareBtn.hidden = true; startAudio(); announce(); }
+  <div id="ui">
+    <section class="screen title">
+      <h1 class="logo"><span>LAST</span><span>CORNER</span><em>SHAPE UP!</em></h1>
+      <div class="howto">
+        <div class="card"><b class="key">TAP</b><p><strong>Flip &amp; blast</strong>Tap, click or Space</p></div>
+        <div class="card"><b class="dot orb"></b><p><strong>Parry gold orbs</strong>Slow-mo and style</p></div>
+        <div class="card"><b class="dot bubble"></b><p><strong>Earn a bubble</strong>It takes one hit</p></div>
+      </div>
+      <p class="goals">Pop Juice Bloaters. Break Boss Wings. Chase the x5 Streak!</p>
+      <div class="play">PLAY</div>
+      <p class="hint"><span id="best"></span><span>S to mute</span></p>
+    </section>
 
-function die(by) {
-  state = 'over'; beamOn = false; ship.held = false; lockUntil = performance.now() + 500;
-  burst(ship.u, 0, '#7df9ff', 40);
-  killedBy = `${by} #${1 + Math.floor(Math.random() * 99)}`;
-  noise(ac && ac.currentTime, 0.5, 0.5);
-  const s = Math.floor(score);
-  if (s > best) { best = s; newBest = true; localStorage.setItem(KEY, best); }
-  shareBtn.hidden = false;
-}
+    <section class="screen hud">
+      <div class="panel hull">
+        <div class="row"><div id="pips"></div><i id="bubble"></i></div>
+        <div class="bars">
+          <div class="bar"><i id="shapeFill"></i><span id="shapeText"></span></div>
+          <div class="bar"><i id="momentumFill"></i><span id="momentumText"></span></div>
+        </div>
+      </div>
+      <div class="panel stage"><strong id="stage"></strong><span id="wave"></span></div>
+      <div class="panel score">
+        <span id="time"></span>
+        <b id="mult"></b>
+        <strong id="score"></strong>
+      </div>
+      <div class="toast" id="toast"><strong id="toastTitle"></strong><span id="toastSub"></span></div>
+      <div class="style-rank" id="rank"></div>
+      <div class="boss" id="boss"><strong id="bossName"></strong><div class="bar"><i id="bossFill"></i></div></div>
+      <div class="banner" id="banner"><strong id="bannerName"></strong><span id="bannerBonus"></span></div>
+    </section>
 
-// ---- one-button control
-function press() {
-  if (state !== 'play') { if (performance.now() >= lockUntil) start(); return; }
-  ship.dir *= -1; ship.held = true; ship.heldFor = 0;
-  if (ship.cool <= 0) {
-    ship.cool = BURST_COOL;
-    const n = 4 + ship.level;
-    for (let i = 0; i < n; i++) shoot((i - (n - 1) / 2) * 120);
-    noise(ac && ac.currentTime, 0.08, 0.25);
-  }
-}
-function release() { if (ship) ship.held = false; }
-function shoot(vu, offset = 0) { shots.push({ u: ship.u + offset, d: 20, vu, vd: world.shotSpeed, age: 0 }); }
-function autoFire() {
-  const n = Math.min(ship.level, 3);
-  for (let i = 0; i < n; i++) shoot((i - (n - 1) / 2) * 90, (i - (n - 1) / 2) * 14);
-  if (ship.level === 4) { shoot(-260); shoot(260); }
-}
+    <section class="screen over">
+      <div class="result">
+        <h2>MELTDOWN!</h2>
+        <strong id="finalScore"></strong>
+        <p id="record"></p>
+        <dl id="stats"></dl>
+        <p id="tip"></p>
+        <button id="copyCardBtn" type="button">COPY SCORE CARD</button>
+        <div class="play" id="again">PLAY AGAIN</div>
+      </div>
+    </section>
+  </div>
 
-function burst(u, d, color, n) {
-  const [x, y, z] = world.map(u, d);
-  for (let i = 0; i < n; i++) {
-    const v = () => (Math.random() - 0.5) * 420;
-    parts.push({ x, y, z, vx: v(), vy: v(), vz: v(), life: 0.3 + Math.random() * 0.3, color });
-  }
-}
-function hurt(f, dmg) {
-  f.hp -= dmg;
-  if (f.hp > 0 || f.dead) return;
-  f.dead = true; score += 100;
-  burst(f.u, f.d, '#ff9f1c', 16);
-  if (++kills % 5 === 0) orbs.push({ u: f.u, d: f.d });
-}
-
-function update(dt) {
-  t += dt; worldT += dt; score += dt * 10;
-  if (worldT >= worldTime) { wave++; loadWorld(); announce(); }
-  intro -= dt; ship.cool -= dt;
-  if (ship.held) ship.heldFor += dt;
-  beamOn = ship.held && ship.heldFor >= HOLD_AFTER;
-  if (!beamOn) {
-    fireIn -= dt;
-    if (fireIn <= 0) { fireIn = 0.11; autoFire(); }
-  }
-
-  noteIn -= dt;
-  if (noteIn <= 0) {
-    noteIn += 30 / world.music.bpm;
-    playNote(step);
-    if (world.onNote) world.onNote(step);
-    step++;
-    if (state !== 'play') return;
-  }
-  world.update(dt);
-  if (state !== 'play') return;
-
-  for (const f of foes) if (beamOn && Math.abs(f.u - ship.u) < f.r + 8 + ship.level * 4 && f.d > 0) hurt(f, 25 * dt);
-  for (const s of shots) {
-    s.age += dt; s.vd += world.drag * dt; s.u += s.vu * dt; s.d += s.vd * dt;
-    const f = foes.find(f => !f.dead && Math.hypot(f.u - s.u, f.d - s.d) < f.r + 10);
-    if (f) { hurt(f, 1); s.dead = true; }
-  }
-  for (const o of orbs) {
-    o.d -= 160 * dt;
-    if (Math.abs(o.d) < 30 && Math.abs(o.u - ship.u) < 45) {
-      o.dead = true; score += 250; ship.level = Math.min(4, ship.level + 1);
-      burst(o.u, 0, '#7dffb0', 14); tone(880, ac && ac.currentTime, 0.2, 'triangle', 0.3);
-    }
-  }
-  shots = shots.filter(s => !s.dead && s.age < 3 && s.d > -20 && s.d < 700 && s.u > -20 && s.u < SPAN + 20);
-  foes = foes.filter(f => !f.dead && f.d > -80 && f.age < f.life);
-  orbs = orbs.filter(o => !o.dead && o.d > -60);
-}
-
-function stepParts(dt) {
-  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.life -= dt; }
-  parts = parts.filter(p => p.life > 0);
-}
-
-// ---- 3D: every frame places shapes from a reused pool, like drawing on a canvas
-const cv = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 10, 8000);
-scene.background = new THREE.Color();
-scene.fog = new THREE.Fog(0, 1000, 2000);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 0.85));
-const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(-1, 2, 1.5); scene.add(sun);
-
-const SHAPES = {
-  box: new THREE.BoxGeometry(1, 1, 1), ball: new THREE.SphereGeometry(0.5, 16, 12),
-  cone: new THREE.ConeGeometry(0.5, 1, 10), rock: new THREE.DodecahedronGeometry(0.5),
-};
-// drawn over the character so it sits exactly where hits are judged
-const core = new THREE.Mesh(SHAPES.ball, new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, fog: false }));
-core.renderOrder = 1; scene.add(core);
-const materials = new Map(), pool = [];
-let used = 0;
-function material(color, glow, opacity) {
-  const key = color + glow + opacity;
-  if (!materials.has(key)) materials.set(key, new THREE.MeshStandardMaterial({
-    color, emissive: color, emissiveIntensity: glow, opacity, transparent: opacity < 1, depthWrite: opacity === 1, flatShading: true,
-  }));
-  return materials.get(key);
-}
-function put(shape, color, x, y, z, sx, sy = sx, sz = sx, glow = 0.1, opacity = 1) {
-  if (used === pool.length) { pool.push(new THREE.Mesh()); scene.add(pool[used]); }
-  const m = pool[used++];
-  m.geometry = SHAPES[shape]; m.material = material(color, glow, opacity); m.visible = true;
-  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(0, 0, 0);
-  return m;
-}
-
-const goal = { pos: new THREE.Vector3(), target: new THREE.Vector3() }, lookAt = new THREE.Vector3();
-let distance = 1000;
-// back the camera off until the whole play area fits the screen
-function aimCamera() {
-  const view = world.view(camera.aspect < 1);
-  const target = new THREE.Vector3(...view.target), dir = new THREE.Vector3(...view.dir).normalize();
-  const probe = camera.clone();
-  for (distance = 300; distance < 5000; distance += 25) {
-    probe.position.copy(dir).multiplyScalar(distance).add(target);
-    probe.lookAt(target); probe.updateMatrixWorld();
-    if (view.fit.every(p => { const v = new THREE.Vector3(...p).project(probe); return Math.abs(v.x) < 0.94 && Math.abs(v.y) < 0.82; })) break;
-  }
-  goal.pos.copy(dir).multiplyScalar(distance).add(target);
-  goal.target.copy(target);
-}
-
-const hud = document.getElementById('hud'), ctx = hud.getContext('2d');
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight);
-  hud.width = innerWidth * dpr; hud.height = innerHeight * dpr;
-  hud.style.width = innerWidth + 'px'; hud.style.height = innerHeight + 'px';
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  if (world) aimCamera();
-}
-addEventListener('resize', resize);
-
-// ---- worlds
-const PILLAR_D = 620, GAP_H = 180;
-const rockSpeed = () => Math.min(260, 170 + t * 1.2);
-
-const STONE = {
-  name: 'STONE AGE CLAY', sky: '#5a3825', shotSpeed: 720, drag: 0,
-  moves: 'You fly UP and DOWN', arrows: ['▼', '▲'],
-  music: { bpm: 100, wave: 'triangle', root: 98, notes: [0, 0, 7, 0, 3, 0, 10, 7] },
-  map: (u, d) => [d, u, 0],
-  view: portrait => ({
-    target: [180, 240, 0], dir: [portrait ? -0.85 : -0.35, 0.12, 1],
-    fit: [[-50, 0, 0], [-50, 480, 0], [420, 0, 0], [420, 480, 0]],
-  }),
-  enter() { this.gap = ship.u; this.gapEvery = 2; this.pillarIn = 0; this.pillarAge = 0; this.rockIn = 0; },
-  update(dt) {
-    const speed = rockSpeed(), hit = beamOn ? 4 : 6;
-    if (!beamOn) {
-      ship.u += ship.dir * SHIP_V * dt;
-      if (ship.u < 20) { ship.u = 20; ship.dir = 1; }
-      if (ship.u > SPAN - 20) { ship.u = SPAN - 20; ship.dir = -1; }
-    }
-    this.pillarIn -= dt; this.pillarAge += dt; this.rockIn -= dt;
-    if (intro <= 0 && this.pillarIn <= 0) {
-      // the next gap is always reachable from the last one
-      const reach = 0.75 * SHIP_V * this.gapEvery;
-      const lo = Math.max(GAP_H / 2, this.gap - reach), hi = Math.min(SPAN - GAP_H / 2, this.gap + reach);
-      this.gap = lo + Math.random() * (hi - lo);
-      this.gapEvery = this.pillarIn = Math.max(1.4, 2.6 - t * 0.01);
-      this.pillarAge = 0;
-      walls.push({ d: PILLAR_D, gap: this.gap });
-    }
-    // boulders and dodos never arrive together with a cliff, or they would plug its gap
-    if (intro <= 0 && this.rockIn <= 0 && this.pillarAge > 0.45 && this.pillarIn > 0.45) {
-      this.rockIn = Math.max(0.8, 1.7 - t * 0.008);
-      const rock = Math.random() < 0.6, u = 50 + Math.random() * (SPAN - 100);
-      foes.push({ d: PILLAR_D, u, u0: u, r: rock ? 26 : 20, hp: 3, age: 0, life: 9, rock, vu: Math.random() < 0.5 ? -90 : 90 });
-    }
-    for (const w of walls) {
-      w.d -= speed * dt;
-      if (Math.abs(w.d) < 22 + hit && Math.abs(ship.u - w.gap) > GAP_H / 2 - hit) return die('CLAY CLIFF');
-    }
-    for (const f of foes) {
-      f.age += dt; f.d -= speed * dt;
-      if (f.rock) {
-        f.u += f.vu * dt;
-        if (f.u < f.r || f.u > SPAN - f.r) { f.vu *= -1; f.u = Math.max(f.r, Math.min(SPAN - f.r, f.u)); }
-      } else f.u = f.u0 + Math.sin(f.age * 3) * 30;
-      if (Math.hypot(f.u - ship.u, f.d) < f.r * 0.8 + hit) return die(f.rock ? 'CLAY BOULDER' : 'CLAY DODO');
-    }
-    walls = walls.filter(w => w.d > -80);
-  },
-  draw(time) {
-    put('box', '#3a2418', 300, -30, -40, 1600, 40, 260);
-    put('box', '#3a2418', 300, 510, -120, 1600, 40, 100);
-    for (let i = 0; i < 26; i++) {
-      const x = ((i * 137 - time * 70) % 1400 + 1400) % 1400 - 400, s = 60 + i % 4 * 45;
-      put('rock', i % 2 ? '#3f281c' : '#4a3022', x, (i % 3) * 20, -200 - i % 5 * 60, s, s * 1.6, s).rotation.y = i;
-    }
-    for (const w of walls) for (const [from, to, edge] of [[0, w.gap - GAP_H / 2, -1], [w.gap + GAP_H / 2, SPAN, 1]]) {
-      put('box', '#a5704a', w.d, (from + to) / 2, 0, 44, to - from, 70);
-      put('box', '#ff2e88', w.d, w.gap + edge * (GAP_H / 2 + 5), 0, 52, 10, 78, 0.6);
-    }
-    for (const f of foes) {
-      if (f.rock) put('rock', '#ff7a3d', f.d, f.u, 0, f.r * 2.1).rotation.set(f.age * 2, 0, f.age * 4);
-      else {
-        put('ball', '#c06bff', f.d, f.u, 0, f.r * 2.2);
-        put('cone', '#ffd23f', f.d - 26, f.u - 4, 0, 16, 26, 16).rotation.z = Math.PI / 2;
-        eyes3(f.d - 12, f.u + 8, 16);
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
       }
     }
-    for (const s of shots) put('box', '#e8fbff', s.d, s.u, 0, 18, 6, 6, 0.8).rotation.z = s.age * 18;
-    if (beamOn) {
-      const w = 6 + ship.level * 5;
-      put('box', '#7df9ff', 380, ship.u, 0, 720, w * 2, w, 1, 0.35);
-      put('box', '#ffffff', 380, ship.u, 0, 720, w / 2, w / 2, 1);
-    }
-  },
-  player(time) {
-    const u = ship.u, flap = beamOn ? 0 : Math.sin(time * 12) * 0.5;
-    put('ball', '#5bbf8a', 0, u - 4, 0, 44, 20, 22);
-    for (const z of [-1, 1]) put('box', '#5bbf8a', -6, u + flap * 16, z * 28, 18, 4, 40).rotation.x = -z * flap;
-    put('cone', '#3f9a6c', 30, u, 0, 10, 26, 10).rotation.z = -Math.PI / 2;
-    put('ball', '#e8a87c', -4, u + 14, 0, 18);
-    eyes3(4, u + 16, 7);
-  },
-};
-
-const COLS = 6, TILE = SPAN / COLS;
-const colX = c => (c + 0.5) * TILE;
-// every lit tile keeps a dark neighbour, so one step always saves you
-function zapPattern(count) {
-  for (;;) {
-    const lit = new Array(COLS).fill(false);
-    while (lit.filter(Boolean).length < count) lit[Math.floor(Math.random() * COLS)] = true;
-    if (lit.every((on, i) => !on || lit[i - 1] === false || lit[i + 1] === false)) return lit;
-  }
-}
-
-const DISCO = {
-  name: 'NEON DISCO', sky: '#14082b', shotSpeed: 760, drag: -650,
-  moves: 'You step LEFT and RIGHT on the beat', arrows: ['◀', '▶'],
-  music: { bpm: 120, wave: 'sawtooth', root: 110, notes: [0, 12, 0, 12, 5, 17, 7, 19] },
-  map: (u, d) => [u - SPAN / 2, 16, -d],
-  view: () => ({
-    target: [0, 0, -170], dir: [0, 0.85, 0.7],
-    fit: [[-240, 0, 40], [240, 0, 40], [-240, 0, -440], [240, 0, -440], [0, 80, -420]],
-  }),
-  enter() {
-    ship.col = Math.max(0, Math.min(COLS - 1, Math.round(ship.u / TILE - 0.5)));
-    this.warn = this.zapped = null; this.zapT = 0; this.foeIn = 1;
-  },
-  onNote(n) {
-    if (n % 2) return;
-    if (!beamOn) {
-      if (ship.col + ship.dir < 0 || ship.col + ship.dir >= COLS) ship.dir *= -1;
-      ship.col += ship.dir;
-    }
-    if (n % 4) return;
-    if (this.warn) {
-      this.zapped = this.warn; this.zapT = 0.25;
-      noise(ac && ac.currentTime, 0.15, 0.3);
-      ship.u = colX(ship.col); // draw the dancer on the tile being judged
-      if (this.zapped[ship.col]) return die('LASER TILE');
-    }
-    this.warn = intro <= 0 ? zapPattern(Math.min(4, 2 + Math.floor(t / 40))) : null;
-  },
-  update(dt) {
-    ship.u += (colX(ship.col) - ship.u) * Math.min(1, dt * 20);
-    this.zapT -= dt; this.foeIn -= dt;
-    if (this.foeIn <= 0 && foes.length < 5) {
-      this.foeIn = 0.8;
-      const u = colX(Math.floor(Math.random() * COLS));
-      foes.push({ u, u0: u, d: 300 + Math.random() * 130, r: 24, hp: 3, age: 0, life: 8 });
-    }
-    for (const f of foes) { f.age += dt; f.u = f.u0 + Math.sin(f.age * 2) * 30; }
-  },
-  draw(time) {
-    const beat = Math.floor(time * 2), blink = Math.floor(time * 8) % 2;
-    for (let c = 0; c < COLS; c++) {
-      const x = colX(c) - SPAN / 2, warned = this.warn && this.warn[c];
-      for (let r = 0; r < 7; r++) {
-        const lit = (c + r + beat) % 4 === 0;
-        put('box', warned ? '#ff2e88' : lit ? '#45289c' : '#2a1660', x, -8, -r * TILE, TILE - 5, 10, TILE - 5, warned ? (blink ? 0.9 : 0.35) : lit ? 0.3 : 0.15);
-      }
-      if (this.zapT > 0 && this.zapped[c]) put('box', '#ff2e88', x, 70, -240, TILE * 0.7, 150, 560, 1, 0.7);
-    }
-    put('ball', '#dfe8ff', 0, 170 + Math.sin(time) * 8, -470, 70, 70, 70, 0.3);
-    for (const f of foes) {
-      const x = f.u - SPAN / 2, bob = Math.abs(Math.sin(time * 6.28)) * 10;
-      put('box', '#4060ff', x, 22 + bob, -f.d, 34, 34, 24);
-      put('box', '#9fb4ff', x, 52 + bob, -f.d, 26, 20, 20);
-      for (const side of [-1, 1]) put('box', '#9fb4ff', x + side * 25, 30 + bob, -f.d, 22, 7, 7).rotation.z = side * Math.sin(time * 6.28);
-      eyes3(x, 54 + bob, 10, -f.d + 12, true);
-    }
-    for (const s of shots) {
-      const x = s.u - SPAN / 2;
-      put('box', '#7df9ff', x, 22, -s.d, 24, 3, 24, 0.8).rotation.y = s.age * 14;
-      put('box', '#7df9ff', x, 28, -s.d, 12, 10, 12, 0.8).rotation.y = s.age * 14;
-    }
-    if (beamOn) {
-      const x = ship.u - SPAN / 2, w = 6 + ship.level * 5;
-      put('box', '#7df9ff', x, 24, -300, w * 2, w, 560, 1, 0.35);
-      put('box', '#ffffff', x, 24, -300, w / 2, w / 2, 560, 1);
-    }
-  },
-  player(time) {
-    const x = ship.u - SPAN / 2, swing = beamOn ? 0 : Math.sin(time * 12.57);
-    for (const side of [-1, 1]) {
-      put('box', '#ffffff', x + side * 8, 10, side * swing * 6, 8, 24, 8, 0.5);
-      put('box', '#ffffff', x + side * 18, 36 + side * swing * 8, 0, 22, 6, 6, 0.5).rotation.z = side * (0.3 + swing * 0.3);
-    }
-    put('box', '#ffffff', x, 34, 0, 20, 28, 12, 0.5);
-    put('ball', '#ffffff', x, 56, 0, 18, 18, 18, 0.5);
-    put('box', '#7df9ff', x, 65, 0, 30, 3, 30, 0.6);
-    put('box', '#7df9ff', x, 72, 0, 18, 12, 18, 0.6);
-  },
-};
-
-const WORLDS = [STONE, DISCO];
-
-function eyes3(x, y, gap, z = 14, faceCamera = false) {
-  for (const s of [-1, 1]) {
-    const ex = faceCamera ? x + s * gap / 2 : x + s * gap / 4;
-    put('ball', '#ffffff', ex, y, z, 8, 8, 8, 0.6);
-    put('ball', '#111111', ex, y, z + 4, 4);
-  }
-}
-
-function render(dt, time) {
-  used = 0;
-  scene.background.set(world.sky); scene.fog.color.set(world.sky);
-  scene.fog.near = distance * 1.15; scene.fog.far = distance * 2.1;
-  world.draw(time);
-  for (const o of orbs) {
-    const [x, y, z] = world.map(o.u, o.d);
-    put('rock', '#7dffb0', x, y + 6, z, 30, 30, 30, 0.7).rotation.y = o.d / 30;
-  }
-  if (state !== 'over') {
-    world.player(time);
-    const [x, y, z] = world.map(ship.u, 0);
-    core.position.set(x, y + (world === DISCO ? 20 : 0), z);
-    core.scale.setScalar(beamOn ? 8 : 12); // same size as the hit radius
-    core.material.color.set(beamOn ? '#7df9ff' : '#ffffff');
-  }
-  core.visible = state !== 'over';
-  for (const p of parts) put('box', p.color, p.x, p.y, p.z, 9, 9, 9, 0.8);
-  for (let i = used; i < pool.length; i++) pool[i].visible = false;
-
-  const ease = Math.min(1, dt * 4);
-  camera.position.lerp(goal.pos, ease); lookAt.lerp(goal.target, ease); camera.lookAt(lookAt);
-  renderer.render(scene, camera);
-}
-
-// ---- screen text, drawn over the 3D
-function text(s, x, y, size, color, align) {
-  ctx.font = `bold ${size}px system-ui, sans-serif`; ctx.textAlign = align || 'center';
-  ctx.lineWidth = size / 6; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y);
-  ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
-}
-function dot(x, y, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-function line(x1, y1, x2, y2) { ctx.strokeStyle = '#111'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-function panel(title, sub, hint) {
-  ctx.fillStyle = 'rgba(10,10,25,.7)'; ctx.fillRect(-2000, -2000, 5000, 5000);
-  text(title, W / 2, 320, 36, '#ff2e88');
-  text(sub, W / 2, 380, 30, '#ffd23f');
-  text(hint, W / 2, 470, 20);
-}
-// the Evil Genius slamming in a new cartridge, then which way you move
-function introScreen() {
-  const since = INTRO - intro;
-  const y = 130 - Math.max(0, 0.3 - since) * 600;
-  dot(W / 2, y, 40, '#8be05a');
-  for (const s of [-1, 1]) { dot(W / 2 + s * 14, y - 8, 9, '#fff'); dot(W / 2 + s * 14, y - 7, 4, '#111'); line(W / 2 + s * 27, y - 26, W / 2 + s * 5, y - 16); }
-  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(W / 2, y + 10, 19, 0, Math.PI); ctx.fill();
-  text('SHAPE UP!', W / 2, 225, 50, '#ffd23f');
-  text(world.name, W / 2, 262, 22);
-  text(world.moves, W / 2, 295, 18, '#7df9ff');
-  text(world.arrows[ship.dir > 0 ? 1 : 0], W / 2, 345, 40, '#7df9ff');
-}
-function drawHud() {
-  const s = Math.min(hud.width / W, hud.height / H);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, hud.width, hud.height);
-  ctx.setTransform(s, 0, 0, s, (hud.width - W * s) / 2, (hud.height - H * s) / 2);
-  if (state !== 'title') {
-    text(Math.floor(score), 20, 46, 34, '#fff', 'left');
-    text('BEST ' + best, W - 20, 36, 18, '#ffd23f', 'right');
-    text(`WAVE ${wave + 1}: ${world.name}`, W / 2, H - 22, 14);
-  }
-  if (state === 'play' && intro > 0) introScreen();
-  if (state === 'title') panel('CARTRIDGE MELTDOWN', 'SHAPE UP!', 'Tap or press Space to start');
-  if (state === 'over') {
-    panel('GAME OVER', (newBest ? 'New best! ' : 'Score ') + Math.floor(score), 'Tap or press Space to retry');
-    text('Zapped by ' + killedBy, W / 2, 425, 16, '#9fe8ff');
-  }
-}
-
-// ---- sound: all synthesized, no asset files
-let ac, master, muted = false;
-function startAudio() {
-  if (!ac) { ac = new AudioContext(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.35; master.connect(ac.destination); }
-  ac.resume();
-}
-function envelope(source, when, dur, vol) {
-  const g = ac.createGain();
-  g.gain.setValueAtTime(vol, when); g.gain.exponentialRampToValueAtTime(0.001, when + dur);
-  source.connect(g); g.connect(master); source.start(when); source.stop(when + dur);
-}
-function tone(freq, when, dur, type, vol) {
-  if (!ac) return;
-  const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; envelope(o, when, dur, vol);
-}
-function noise(when, dur, vol) {
-  if (!ac) return;
-  const buf = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const src = ac.createBufferSource(); src.buffer = buf; envelope(src, when, dur, vol);
-}
-function playNote(n) {
-  if (!ac) return;
-  const { bpm, wave: type, root, notes } = world.music, len = 30 / bpm, now = ac.currentTime;
-  const f = root * 2 ** (notes[n % notes.length] / 12);
-  tone(f, now, len * 0.9, type, 0.25);
-  if (n % 4 === 0) tone(60, now, 0.15, 'sine', 0.9); else if (n % 2) noise(now, 0.03, 0.12);
-  if (n % 16 >= 8) tone(f * 4, now, len * 0.5, 'square', 0.07);
-}
-function announce() {
-  for (let i = 0; i < 5; i++) tone(260 - i * 25, ac && ac.currentTime + i * 0.11, 0.09, 'sawtooth', 0.3);
-  if (muted || !window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance('Shape up!'); u.pitch = 0.2; u.rate = 1.1;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
-
-// ---- share card
-const shareBtn = document.getElementById('share');
-function card() {
-  const c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = 600; c.height = 600;
-  g.fillStyle = '#14082b'; g.fillRect(0, 0, 600, 600);
-  g.textAlign = 'center';
-  const put = (s, y, size, color) => { g.font = `bold ${size}px system-ui, sans-serif`; g.fillStyle = color; g.fillText(s, 300, y, 560); };
-  put('CARTRIDGE MELTDOWN', 90, 46, '#ff2e88');
-  put('SHAPE UP!', 140, 34, '#ffd23f');
-  put(Math.floor(score), 300, 120, '#fff');
-  put('ZAPPED BY ' + killedBy, 400, 28, '#9fe8ff');
-  put(`SURVIVED TO ${world.name} (WAVE ${wave + 1})`, 450, 28, '#fff');
-  put('Can you beat it?', 540, 30, '#ffd23f');
-  g.fillStyle = 'rgba(0,0,0,.25)';
-  for (let y = 0; y < 600; y += 4) g.fillRect(0, y, 600, 2);
-  return c;
-}
-shareBtn.onclick = () => {
-  shareBtn.blur();
-  card().toBlob(blob => {
-    const file = new File([blob], 'cartridge-meltdown.png', { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-    URL.revokeObjectURL(a.href);
-  });
-};
-
-// ---- input
-const KEYS = ['Space', 'Enter', 'ArrowUp', 'KeyW', 'KeyF', 'KeyJ'], down = new Set();
-function hold(id) { down.add(id); if (down.size === 1) press(); }
-function lift(id) { if (down.delete(id) && !down.size) release(); }
-addEventListener('keydown', e => {
-  // macOS sends no keyup for keys released while Cmd is down
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code === 'KeyM' && !e.repeat) { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.35; }
-  if (!KEYS.includes(e.code)) return;
-  e.preventDefault();
-  if (!e.repeat) hold(e.code);
-});
-addEventListener('keyup', e => {
-  lift(e.code);
-  if (e.key === 'Meta') KEYS.forEach(lift);
-});
-cv.addEventListener('pointerdown', e => { e.preventDefault(); hold(e.pointerId); });
-// iOS only unlocks sound when the finger lifts
-addEventListener('pointerup', e => { if (ac) ac.resume(); lift(e.pointerId); });
-addEventListener('pointercancel', e => lift(e.pointerId));
-addEventListener('blur', () => { down.clear(); release(); });
-cv.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => ac && (document.hidden ? ac.suspend() : ac.resume()));
-
-reset();
-resize();
-camera.position.copy(goal.pos); lookAt.copy(goal.target);
-let last = performance.now();
-function loop(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now;
-  if (state === 'play') update(dt);
-  stepParts(dt);
-  render(dt, state === 'title' ? now / 1000 : t);
-  drawHud(); requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
-</script><div id="howto" style="position:fixed;inset:0;z-index:99;background:rgba(10,10,20,.92);color:#fff;font:16px/1.5 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box">
-<div style="max-width:440px"><h2 style="margin:0 0 8px">Cartridge Meltdown: Shape Up!</h2>
-<p style="margin:0 0 12px"><b>Goal:</b> Survive while the world changes without warning. One button does it all.</p>
-<b>How to play</b><ul style="margin:6px 0 16px;padding-left:20px"><li>Tap / click / Space: turn around and fire a burst</li><li>Hold: stop and fire a laser</li><li>Stone Age: fly up and down through the cliffs</li><li>Neon Disco: step across the floor on the beat, off the pink tiles</li><li>Grab green Shape Orbs to power up &middot; M mutes</li></ul>
-<button id="howto-go" style="font:inherit;padding:10px 24px;border:0;border-radius:8px;background:#ffd23f;color:#111;cursor:pointer">Got it (Space / Enter)</button></div></div>
-<script>
-(function(){var o=document.getElementById('howto');
-function close(){o.remove();removeEventListener('keydown',k,true)}
-function k(e){e.stopImmediatePropagation();if(e.key==='Enter'||e.code==='Space'){e.preventDefault();close()}}
-addEventListener('keydown',k,true);
-document.getElementById('howto-go').onclick=close;})();
-</script>
-</body></html>
+  </script>
+  <!-- ES-module entry: serve over http:// (e.g. `python3 -m http.server`), not file:// -->
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

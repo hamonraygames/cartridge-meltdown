@@ -1,0 +1,222 @@
+/**
+ * LAST CORNER: SHAPE UP! — systems/EffectsSystem.js
+ * ---------------------------------------------------------------------------
+ * Owns every pure-visual collection (particles, rings, splatters, shards,
+ * dodge ripples, graze arcs, floating text) plus the screen-feel feedback
+ * state (shake, edge flash, slow-mo, hitstop is owned by Game).
+ *
+ * Rules:
+ *  - All visual randomness (e.g. the graze-arc lightning midpoint) is
+ *    generated HERE, at spawn/update time — never during rendering.
+ *  - Every collection is hard-capped at its boundary.
+ * ---------------------------------------------------------------------------
+ */
+import {
+  GAME_W,
+  GAME_H,
+  MAX_PARTICLES,
+  MAX_RINGS,
+  MAX_FLOAT_TEXTS,
+  MAX_SPLATTERS,
+  MAX_BROKEN_SHARDS,
+  MAX_DODGE_RIPPLES,
+  MAX_GRAZE_ARCS
+} from "../config.js";
+
+export class EffectsSystem {
+  /** @param {import("../Game.js").GameContext} ctx shared game context */
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  // -------------------------------------------------------------------
+  // Screen-feel feedback triggers
+  // -------------------------------------------------------------------
+  triggerShake(duration, mag) {
+    const fb = this.ctx.state.feedback;
+    fb.shakeTime = Math.max(fb.shakeTime, duration);
+    fb.shakeMag = Math.max(fb.shakeMag, mag);
+  }
+
+  triggerEdgeFlash(color, duration = 0.28) {
+    const fb = this.ctx.state.feedback;
+    fb.edgeFlashColor = color;
+    fb.edgeFlashTimer = Math.max(fb.edgeFlashTimer, duration);
+  }
+
+  triggerSlowMo(duration, scale) {
+    const fb = this.ctx.state.feedback;
+    if (duration > fb.slowMoTimer || scale < fb.slowMoScale) {
+      fb.slowMoTimer = Math.max(fb.slowMoTimer, duration);
+      fb.slowMoScale = Math.min(fb.slowMoScale, scale);
+    }
+  }
+
+  // -------------------------------------------------------------------
+  // Spawners (all capped)
+  // -------------------------------------------------------------------
+  spawnRing(x, y, startR, endR, color, life = 0.35) {
+    const rings = this.ctx.state.effects.rings;
+    if (rings.length >= MAX_RINGS) rings.shift();
+    rings.push({ x, y, r: startR, startR, endR, color, life, maxLife: life });
+  }
+
+  spawnParticles(x, y, color, count, speed = 180, biasVx = 0) {
+    const particles = this.ctx.state.effects.particles;
+    count = Math.min(count, MAX_PARTICLES - particles.length);
+    if (count <= 0) return;
+
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.35 + Math.random() * 0.85);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp + biasVx,
+        vy: Math.sin(a) * sp,
+        life: 0.22 + Math.random() * 0.32,
+        maxLife: 0.55,
+        size: 2.5 + Math.random() * 4,
+        color
+      });
+    }
+  }
+
+  spawnJuiceSplatter(x, y, color) {
+    const splatters = this.ctx.state.effects.splatters;
+    if (splatters.length >= MAX_SPLATTERS) splatters.shift();
+    const blobs = [];
+    const blobCount = 12;
+    for (let i = 0; i < blobCount; i++) {
+      const a = (i / blobCount) * Math.PI * 2 + Math.random() * 0.35;
+      const dist = 18 + Math.random() * 68;
+      blobs.push({
+        dx: Math.cos(a) * dist,
+        dy: Math.sin(a) * dist,
+        r: 12 + Math.random() * 24
+      });
+    }
+    splatters.push({ x, y, color, blobs, life: 7.5, maxLife: 7.5 });
+  }
+
+  spawnBrokenPolygonShards(x, y, color, count = 8) {
+    const shards = this.ctx.state.effects.brokenShards;
+    for (let i = 0; i < count; i++) {
+      if (shards.length >= MAX_BROKEN_SHARDS) shards.shift();
+      const a = Math.random() * Math.PI * 2;
+      const sp = 140 + Math.random() * 190;
+      shards.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp - 45,
+        vy: Math.sin(a) * sp - 110,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 14,
+        size: 6 + Math.random() * 7,
+        color,
+        life: 1.05,
+        maxLife: 1.05
+      });
+    }
+  }
+
+  spawnFloatText(x, y, text, color = "#ffffff", size = 16) {
+    const texts = this.ctx.state.effects.floatTexts;
+    let adjustedY = y;
+    for (let i = 0; i < texts.length; i++) {
+      const other = texts[i];
+      if (Math.abs(other.x - x) < 150 && Math.abs(other.y - adjustedY) < 22) {
+        adjustedY -= 24;
+      }
+    }
+    adjustedY = Math.max(58, Math.min(GAME_H - 36, adjustedY));
+    if (texts.length >= MAX_FLOAT_TEXTS) texts.shift();
+    texts.push({ x, y: adjustedY, text, color, size, life: 0.98, maxLife: 0.98 });
+  }
+
+  spawnDodgeRipple(x, y, dir, isWall = false) {
+    const ripples = this.ctx.state.effects.dodgeRipples;
+    if (ripples.length >= MAX_DODGE_RIPPLES) ripples.shift();
+    ripples.push({
+      x,
+      y,
+      dir,
+      isWall,
+      life: isWall ? 0.24 : 0.26,
+      maxLife: isWall ? 0.24 : 0.26
+    });
+  }
+
+  /**
+   * Graze arcs pick their lightning-bolt midpoint ONCE, here in the
+   * simulation — the renderer only replays the stored value.
+   */
+  spawnGrazeArc(x1, y1, x2, y2) {
+    const arcs = this.ctx.state.effects.grazeArcs;
+    if (arcs.length >= MAX_GRAZE_ARCS) arcs.shift();
+    arcs.push({
+      x1,
+      y1,
+      x2,
+      y2,
+      mx: (x1 + x2) * 0.5 + (Math.random() - 0.5) * 14,
+      my: (y1 + y2) * 0.5 + (Math.random() - 0.5) * 14,
+      life: 0.16,
+      maxLife: 0.16
+    });
+  }
+
+  // -------------------------------------------------------------------
+  // Per-frame FX lifetime updates (real time — also runs on game over)
+  // -------------------------------------------------------------------
+  update(dt) {
+    const fx = this.ctx.state.effects;
+
+    for (let i = fx.particles.length - 1; i >= 0; i--) {
+      const p = fx.particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      if (p.life <= 0) fx.particles.splice(i, 1);
+    }
+    for (let i = fx.brokenShards.length - 1; i >= 0; i--) {
+      const s = fx.brokenShards[i];
+      s.life -= dt;
+      s.vy += 580 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.rot += s.vRot * dt;
+      if (s.life <= 0) fx.brokenShards.splice(i, 1);
+    }
+    for (let i = fx.splatters.length - 1; i >= 0; i--) {
+      fx.splatters[i].life -= dt;
+      if (fx.splatters[i].life <= 0) fx.splatters.splice(i, 1);
+    }
+    for (let i = fx.dodgeRipples.length - 1; i >= 0; i--) {
+      fx.dodgeRipples[i].life -= dt;
+      if (fx.dodgeRipples[i].life <= 0) fx.dodgeRipples.splice(i, 1);
+    }
+    for (let i = fx.grazeArcs.length - 1; i >= 0; i--) {
+      fx.grazeArcs[i].life -= dt;
+      if (fx.grazeArcs[i].life <= 0) fx.grazeArcs.splice(i, 1);
+    }
+    for (let i = fx.rings.length - 1; i >= 0; i--) {
+      const r = fx.rings[i];
+      r.life -= dt;
+      const t = 1 - Math.max(0, r.life / r.maxLife);
+      r.r = r.startR + (r.endR - r.startR) * t;
+      if (r.life <= 0) fx.rings.splice(i, 1);
+    }
+    for (let i = fx.floatTexts.length - 1; i >= 0; i--) {
+      const f = fx.floatTexts[i];
+      f.life -= dt;
+      f.y -= 42 * dt;
+      if (f.life <= 0) fx.floatTexts.splice(i, 1);
+    }
+  }
+}
+
+/** Horizontal center of the play field — convenience for centered callouts. */
+export const FIELD_CENTER_X = GAME_W * 0.5;
