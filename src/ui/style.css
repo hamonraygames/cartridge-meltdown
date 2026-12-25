@@ -4,8 +4,8 @@
   --ink: #2b1650;
   --cream: #fff4e0;
   --gold: #ffcf3f;
-  --pink: #ff5c8a;
-  --cyan: #3fd8f5;
+  --pink: #ff4f86;
+  --cyan: #38d9ff;
   --green: #4fe88a;
 }
 
@@ -24,223 +24,256 @@ html, body {
 
 #world { position: fixed; inset: 0; width: 100%; height: 100%; }
 #game { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; font: 400 32px "Lilita One", sans-serif; background: #2b1a5e; z-index: 5; }
 
 /* 1u = one playfield pixel, so the UI scales with the game. */
 #ui { --u: min(100vw / 960, 100vh / 540); position: fixed; inset: 0; pointer-events: none; }
+#ui img { display: block; }
 
-.screen {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.35s, visibility 0.35s;
-}
+.screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
 [data-phase="TITLE"] .title,
 [data-phase="PLAYING"] .hud,
 [data-phase="GAMEOVER"] .over { opacity: 1; visibility: visible; }
 
-.panel, .card, .result, .toast, .banner {
-  background: var(--cream);
-  color: var(--ink);
-  border: calc(3 * var(--u)) solid var(--ink);
-  border-radius: calc(16 * var(--u));
-  box-shadow: 0 calc(5 * var(--u)) 0 var(--ink), 0 calc(12 * var(--u)) calc(24 * var(--u)) #1a0a3566;
+/* Same box as the playfield, so positions are game pixels. */
+.screen.hud, .screen.title {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: calc(960 * var(--u));
+  height: calc(540 * var(--u));
+  translate: -50% -50%;
 }
 
-/* ---------- title ---------- */
-.title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(20 * var(--u));
+.logo, .play, .points, .card strong, .card small, #finalScore, #stats dd, #record, #best {
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
 }
+
+.play {
+  padding: calc(8 * var(--u)) calc(70 * var(--u)) calc(11 * var(--u));
+  font-size: calc(40 * var(--u));
+  color: #fff;
+  -webkit-text-stroke: calc(6 * var(--u)) #0d6b3c;
+  paint-order: stroke fill;
+  background: linear-gradient(#9dffb9 0 8%, #46e483 12% 48%, #27c469 52%);
+  border: calc(4 * var(--u)) solid var(--ink);
+  border-radius: calc(26 * var(--u));
+  box-shadow: 0 calc(8 * var(--u)) 0 #14854a, 0 calc(8 * var(--u)) 0 calc(4 * var(--u)) var(--ink), 0 calc(20 * var(--u)) calc(30 * var(--u)) #14063066;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  width: calc(50 * var(--u));
+  height: calc(50 * var(--u));
+  background: linear-gradient(#8f6bff, #6a3fe0);
+  border: calc(3.5 * var(--u)) solid var(--ink);
+  border-radius: 50%;
+  box-shadow: inset 0 calc(3 * var(--u)) 0 #ffffff55, 0 calc(5 * var(--u)) 0 var(--ink);
+  cursor: pointer;
+  transition: translate 0.1s, filter 0.1s;
+}
+.round:hover { filter: brightness(1.15); }
+.round:active { translate: 0 calc(3 * var(--u)); }
+.round img { width: 70%; }
+.round svg { width: 58%; fill: #fff; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.round svg .on, .round svg .off { fill: none; stroke-width: 2.4; }
+.round .off, .muted .on { display: none; }
+.muted .off { display: inline; }
+[data-phase="TITLE"] .corner .round, [data-phase="PLAYING"][data-tutorial] #skipBtn, #copyCardBtn { pointer-events: auto; }
+
+/* ---------- title ---------- */
 .logo {
-  font: 400 calc(96 * var(--u)) / 0.9 "Lilita One", sans-serif;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(34 * var(--u));
+  font-size: calc(104 * var(--u));
+  line-height: 0.95;
   text-align: center;
-  color: var(--cream);
   animation: bob 3s ease-in-out infinite;
 }
 .logo span {
   display: inline-block;
-  margin: 0 calc(10 * var(--u));
-  -webkit-text-stroke: calc(12 * var(--u)) var(--ink);
+  color: #fff;
+  -webkit-text-stroke: calc(15 * var(--u)) var(--ink);
   paint-order: stroke fill;
-  text-shadow: 0 calc(9 * var(--u)) 0 var(--ink);
+  filter: drop-shadow(0 calc(8 * var(--u)) 0 var(--ink));
 }
-.logo span:nth-child(2) { color: var(--gold); }
+.logo span:nth-child(2) { color: #ffc928; }
 .logo em {
   display: block;
   width: max-content;
-  margin: calc(16 * var(--u)) auto 0;
-  padding: calc(4 * var(--u)) calc(30 * var(--u)) calc(7 * var(--u));
+  margin: calc(-2 * var(--u)) auto 0;
+  padding: calc(3 * var(--u)) calc(28 * var(--u)) calc(6 * var(--u));
   font-style: normal;
-  font-size: calc(34 * var(--u));
-  background: var(--pink);
-  border: calc(3 * var(--u)) solid var(--ink);
-  border-radius: 99px;
+  font-size: calc(30 * var(--u));
+  color: #fff;
+  background: linear-gradient(#ff7fa8, #ff3f7c);
+  border: calc(3.5 * var(--u)) solid var(--ink);
+  border-radius: calc(14 * var(--u));
   box-shadow: 0 calc(5 * var(--u)) 0 var(--ink);
-  transform: rotate(-3deg);
+  rotate: -3deg;
 }
-.howto { display: flex; gap: calc(14 * var(--u)); }
-.card {
+.title .play { position: absolute; left: 50%; bottom: calc(32 * var(--u)); translate: -50% 0; }
+.corner { position: absolute; right: calc(16 * var(--u)); top: calc(14 * var(--u)); display: flex; gap: calc(10 * var(--u)); }
+.best {
+  position: absolute;
+  left: calc(16 * var(--u));
+  top: calc(16 * var(--u));
   display: flex;
   align-items: center;
-  gap: calc(10 * var(--u));
-  padding: calc(10 * var(--u)) calc(16 * var(--u));
-  font-size: calc(12 * var(--u));
-}
-.card strong { display: block; font-size: calc(15 * var(--u)); }
-.key, .dot {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: calc(36 * var(--u));
-  height: calc(36 * var(--u));
-  border: calc(3 * var(--u)) solid var(--ink);
-  border-radius: calc(10 * var(--u));
-  font-size: calc(12 * var(--u));
-  background: var(--gold);
-}
-.dot { border-radius: 50%; }
-.orb { box-shadow: 0 0 0 calc(4 * var(--u)) var(--cyan) inset; }
-.bubble { background: radial-gradient(circle at 35% 30%, #fff 12%, var(--cyan) 45%, #2a8fd0); }
-.play {
-  padding: calc(9 * var(--u)) calc(64 * var(--u)) calc(12 * var(--u));
-  font: 400 calc(36 * var(--u)) "Lilita One", sans-serif;
-  color: var(--ink);
-  background: var(--green);
-  border: calc(4 * var(--u)) solid var(--ink);
+  gap: calc(4 * var(--u));
+  padding: 0 calc(14 * var(--u)) 0 calc(4 * var(--u));
+  height: calc(40 * var(--u));
+  font-size: calc(20 * var(--u));
+  background: #2b1650cc;
   border-radius: 99px;
-  box-shadow: 0 calc(8 * var(--u)) 0 var(--ink);
-  animation: pulse 1.3s ease-in-out infinite;
 }
-.hint {
-  display: flex;
-  gap: calc(20 * var(--u));
-  font-size: calc(14 * var(--u));
-  text-shadow: 0 calc(2 * var(--u)) 0 var(--ink);
-}
+.best img { width: calc(36 * var(--u)); }
 
 /* ---------- hud ---------- */
-/* A slim strip: the ship can reach 36u from the top, so nothing may hang lower. */
-.hud .panel {
+.bar {
+  position: relative;
+  height: calc(14 * var(--u));
+  background: #2b1650;
+  border: calc(2.5 * var(--u)) solid var(--ink);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; transition: width 0.18s; box-shadow: inset 0 calc(3 * var(--u)) 0 #ffffff66; }
+
+/* Stays left of the ship, which flies at x = 197..233. */
+.life { position: absolute; left: calc(10 * var(--u)); top: calc(8 * var(--u)); width: calc(172 * var(--u)); }
+#hearts { display: flex; }
+#hearts img { width: calc(31 * var(--u)); margin-right: calc(-3 * var(--u)); filter: brightness(0) opacity(0.28); transition: filter 0.2s; }
+#hearts img.on { filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
+#hearts.gain img.on { animation: pop 0.5s; }
+#hearts.lose { animation: shake 0.4s; }
+#hearts.danger img.on { animation: pulse 0.45s ease-in-out infinite; }
+.power { display: flex; align-items: center; margin-top: calc(1 * var(--u)); }
+.power .bar { flex: 1; margin-right: calc(-9 * var(--u)); }
+.power img { width: calc(33 * var(--u)); z-index: 1; filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
+#shapeFill { background: linear-gradient(#7dffa5, #21c964); }
+
+.track {
   position: absolute;
-  top: calc(3 * var(--u));
-  height: calc(30 * var(--u));
+  left: 50%;
+  top: calc(12 * var(--u));
+  translate: -50% 0;
   display: flex;
   align-items: center;
   gap: calc(8 * var(--u));
-  padding: 0 calc(10 * var(--u));
-  width: max-content;
-  border-width: calc(2.5 * var(--u));
-  border-radius: calc(10 * var(--u));
-  box-shadow: 0 calc(3 * var(--u)) 0 var(--ink);
-  white-space: nowrap;
-}
-.hull { left: calc(8 * var(--u)); }
-.row { display: flex; align-items: center; gap: calc(6 * var(--u)); }
-.bars { width: calc(104 * var(--u)); }
-#pips { display: flex; gap: calc(2 * var(--u)); }
-#pips svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); opacity: 0.18; transition: transform 0.25s; }
-#pips svg.on { opacity: 1; }
-#pips svg.now { transform: scale(1.3); }
-#bubble {
-  width: calc(17 * var(--u));
-  height: calc(17 * var(--u));
-  border: calc(2 * var(--u)) solid var(--ink);
-  border-radius: 50%;
-  background: conic-gradient(var(--cyan) calc(var(--fill, 0) * 1turn), #2b165022 0);
-}
-.bar {
-  position: relative;
-  height: calc(11 * var(--u));
-  background: #2b1650;
+  height: calc(26 * var(--u));
+  padding-left: calc(14 * var(--u));
+  background: #2b1650b8;
   border-radius: 99px;
-  overflow: hidden;
-  color: var(--cream);
-  text-align: center;
-  font-size: calc(8.5 * var(--u));
-  line-height: calc(11 * var(--u));
 }
-.bar + .bar { margin-top: calc(2 * var(--u)); }
-.bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; transition: width 0.15s; }
-.bar span { position: relative; text-shadow: 0 1px 2px var(--ink), 0 0 2px var(--ink); }
-#momentumFill { background: var(--cyan); }
-.stage { left: 50%; translate: -50% 0; }
-.stage strong { font: 400 calc(15 * var(--u)) "Lilita One", sans-serif; }
-.stage span { font-size: calc(10 * var(--u)); opacity: 0.7; }
-.score { right: calc(8 * var(--u)); font-size: calc(11 * var(--u)); }
-.score strong { font: 400 calc(19 * var(--u)) "Lilita One", sans-serif; }
-#mult { display: inline-block; padding: 0 calc(6 * var(--u)); border-radius: 99px; }
+.track i { width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 50%; background: #ffffff40; }
+.track i.done { background: var(--green); }
+.track i.now { background: var(--gold); box-shadow: 0 0 0 calc(3 * var(--u)) #ffffff; }
+.track img { width: calc(42 * var(--u)); filter: brightness(0.45) drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
+.track img.now { filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); animation: pulse 0.8s ease-in-out infinite; }
 
-.toast, .banner {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  text-align: center;
-  width: max-content;
-  max-width: calc(440 * var(--u));
-  opacity: 0;
-  scale: 0.8;
-  transition: opacity 0.2s, scale 0.25s cubic-bezier(0.3, 2, 0.5, 1);
-}
-.toast.show, .banner.show { opacity: 1; scale: 1; }
-.toast { top: calc(40 * var(--u)); padding: calc(6 * var(--u)) calc(20 * var(--u)); font-size: calc(11 * var(--u)); }
-.toast strong { display: block; font: 400 calc(17 * var(--u)) "Lilita One", sans-serif; }
-.banner { top: calc(150 * var(--u)); padding: calc(14 * var(--u)) calc(40 * var(--u)); background: var(--gold); }
-.banner strong { display: block; font: 400 calc(34 * var(--u)) "Lilita One", sans-serif; }
-.style-rank {
-  position: absolute;
-  left: calc(20 * var(--u));
-  top: calc(116 * var(--u));
-  font: 400 calc(30 * var(--u)) "Lilita One", sans-serif;
-  -webkit-text-stroke: calc(6 * var(--u)) var(--ink);
-  paint-order: stroke fill;
-  rotate: -6deg;
-}
-.boss { position: absolute; left: 50%; bottom: calc(4 * var(--u)); translate: -50% 0; width: calc(420 * var(--u)); text-align: center; display: none; }
-.boss.show { display: block; }
-.boss strong { font: 400 calc(17 * var(--u)) "Lilita One", sans-serif; text-shadow: 0 calc(3 * var(--u)) 0 var(--ink); }
-.boss .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: calc(2 * var(--u)); background: #fff; }
-.boss .bar { height: calc(14 * var(--u)); border: calc(3 * var(--u)) solid var(--ink); background: #2b1650cc; }
+.points { position: absolute; right: calc(16 * var(--u)); top: calc(4 * var(--u)); display: grid; justify-items: end; }
+.points strong { font-size: calc(38 * var(--u)); line-height: 1.1; font-weight: 400; color: #fff; -webkit-text-stroke: calc(7 * var(--u)) var(--ink); paint-order: stroke fill; }
+#mult { display: none; padding: 0 calc(12 * var(--u)); font-size: calc(20 * var(--u)); font-weight: 400; color: var(--ink); background: linear-gradient(#ffe37a, #ffb81f); border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(10 * var(--u)); rotate: 4deg; transform-origin: right; }
+#mult.show { display: block; }
 
-.goals { font-size: calc(14 * var(--u)); text-shadow: 0 calc(2 * var(--u)) 0 var(--ink); }
-#loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 22px; }
+.abilities { position: absolute; left: calc(12 * var(--u)); bottom: calc(12 * var(--u)); display: flex; gap: calc(12 * var(--u)); }
+.ability {
+  display: grid;
+  place-items: center;
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ink) 58%, #0000 60%), conic-gradient(var(--c) calc(var(--fill, 0) * 1turn), #ffffff3d 0);
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--ink);
+}
+.ability img { width: 66%; filter: grayscale(0.9) brightness(0.65); transition: filter 0.2s; }
+#shield { --c: var(--cyan); }
+#boost { --c: var(--gold); }
+.ability.ready { animation: pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 calc(3 * var(--u)) var(--ink), 0 0 calc(22 * var(--u)) var(--c); }
+.ability.ready img { filter: none; scale: 1.15; }
+
+.boss { position: absolute; left: 50%; bottom: calc(10 * var(--u)); translate: -50% 0; width: calc(430 * var(--u)); display: none; align-items: center; }
+.boss.show { display: flex; }
+.boss img { width: calc(62 * var(--u)); margin-right: calc(-16 * var(--u)); z-index: 1; filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); }
+.boss .bar { flex: 1; height: calc(22 * var(--u)); border-width: calc(3.5 * var(--u)); }
+.boss .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: calc(3 * var(--u)); background: #fff; }
+#bossLag { background: #fff; transition: width 0.7s 0.2s; }
+#bossFill { background: linear-gradient(#ff7a9c, #f0143c); }
+.boss.shielded #bossFill { background: linear-gradient(#a9efff, #35b9e6); }
+
+/* ---------- practice ---------- */
+#hand, #keys, #steps, #skipBtn { position: absolute; display: none; }
+#hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
+#hand img { width: 100%; rotate: -20deg; filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); animation: tap 0.75s ease-in-out infinite; }
+#hand b { position: absolute; left: 4%; top: -10%; width: 46%; aspect-ratio: 1; border: calc(4 * var(--u)) solid #fff; border-radius: 50%; animation: ripple 0.75s ease-out infinite; }
+#keys.show { display: flex; align-items: center; gap: calc(14 * var(--u)); left: calc(345 * var(--u)); top: calc((var(--y) + 18) * var(--u)); }
+#keys kbd { padding: calc(8 * var(--u)) calc(34 * var(--u)) calc(10 * var(--u)); font: 700 calc(15 * var(--u)) "Fredoka", sans-serif; color: var(--ink); background: #fff; border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(9 * var(--u)); animation: key 0.75s ease-in-out infinite; }
+#keys svg { width: calc(28 * var(--u)); fill: #fff; stroke: var(--ink); stroke-width: 3; }
+#keys .press { fill: var(--pink); }
+[data-tutorial] #steps { display: flex; gap: calc(10 * var(--u)); left: 50%; top: calc(18 * var(--u)); translate: -50% 0; }
+#steps i { width: calc(16 * var(--u)); height: calc(16 * var(--u)); border: calc(3 * var(--u)) solid var(--ink); border-radius: 50%; background: #ffffff88; }
+#steps i.done { background: var(--green); }
+[data-tutorial] #skipBtn { display: grid; right: calc(16 * var(--u)); top: calc(14 * var(--u)); }
+[data-tutorial] :is(.life, .track, .points, .abilities) { display: none; }
+
+/* ---------- world card ---------- */
+.card { position: absolute; left: -100vw; right: -100vw; top: 34%; display: grid; place-items: center; background: var(--ink); clip-path: inset(50% 0); rotate: -3deg; transition: clip-path 0.25s ease-in; }
+.card.show { clip-path: inset(0); transition: clip-path 0.3s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.card div { padding: calc(12 * var(--u)) 0 calc(16 * var(--u)); text-align: center; }
+.card small { display: block; font-size: calc(18 * var(--u)); color: var(--gold); }
+.card strong { display: block; font-size: calc(52 * var(--u)); line-height: 1; color: #fff; }
 
 /* ---------- game over ---------- */
-#tip { font-size: calc(11 * var(--u)); margin-bottom: calc(10 * var(--u)); }
-.over { display: grid; place-items: center; background: #1a0a35aa; }
+.over { display: grid; place-items: center; background: radial-gradient(circle, #1a0a3566, #1a0a35e6); }
 .result {
-  width: calc(470 * var(--u));
-  padding: calc(16 * var(--u)) calc(28 * var(--u)) calc(22 * var(--u));
-  text-align: center;
-  translate: 0 calc(30 * var(--u));
-  transition: translate 0.4s cubic-bezier(0.3, 2, 0.5, 1);
+  display: grid;
+  justify-items: center;
+  width: calc(430 * var(--u));
+  padding: 0 calc(28 * var(--u)) calc(14 * var(--u));
+  color: #fff;
+  background: linear-gradient(#7b50e8, #4b2bb0);
+  border: calc(4 * var(--u)) solid var(--ink);
+  border-radius: calc(30 * var(--u));
+  box-shadow: inset 0 calc(4 * var(--u)) 0 #ffffff44, 0 calc(9 * var(--u)) 0 var(--ink), 0 calc(24 * var(--u)) calc(50 * var(--u)) #0008;
+  margin-top: calc(44 * var(--u));
+  scale: 0.7;
+  transition: scale 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
-[data-phase="GAMEOVER"] .result { translate: 0 0; }
-.result h2 { font: 400 calc(34 * var(--u)) "Lilita One", sans-serif; color: var(--pink); }
-#finalScore { display: block; font: 400 calc(56 * var(--u)) / 1.1 "Lilita One", sans-serif; }
-#record { font-size: calc(13 * var(--u)); }
-#stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--u)); margin: calc(12 * var(--u)) 0; }
-#stats div { padding: calc(6 * var(--u)); background: #2b165014; border-radius: calc(10 * var(--u)); }
-#stats dt { font-size: calc(10 * var(--u)); opacity: 0.65; }
-#stats dd { font: 400 calc(18 * var(--u)) "Lilita One", sans-serif; }
-#copyCardBtn {
-  display: none;
-  margin: 0 auto calc(14 * var(--u));
-  padding: calc(6 * var(--u)) calc(16 * var(--u));
-  font: 600 calc(12 * var(--u)) "Fredoka", sans-serif;
-  color: var(--ink);
-  background: var(--cyan);
-  border: calc(2.5 * var(--u)) solid var(--ink);
-  border-radius: 99px;
-  cursor: pointer;
-  pointer-events: auto;
-}
-#copyCardBtn.copied { background: var(--green); }
-#copyCardBtn.failed { background: var(--pink); }
-#again { display: inline-block; font-size: calc(24 * var(--u)); padding-inline: calc(36 * var(--u)); transition: opacity 0.2s; }
+[data-phase="GAMEOVER"] .result { scale: 1; }
+#overFace { width: calc(118 * var(--u)); margin-top: calc(-66 * var(--u)); filter: drop-shadow(0 calc(5 * var(--u)) 0 var(--ink)); animation: bob 2.4s ease-in-out infinite; }
+#finalScore { font-size: calc(70 * var(--u)); line-height: 1; -webkit-text-stroke: calc(9 * var(--u)) var(--ink); paint-order: stroke fill; }
+#record { font-size: calc(16 * var(--u)); color: #d9ccff; }
+#record.new { padding: 0 calc(16 * var(--u)); color: var(--ink); background: var(--gold); border-radius: 99px; animation: pulse 0.8s ease-in-out infinite; }
 
-@keyframes bob { 50% { transform: translateY(calc(-8 * var(--u))) rotate(0.6deg); } }
-@keyframes pulse { 50% { scale: 1.06; } }
+.journey { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: end; width: 100%; margin: calc(12 * var(--u)) 0 calc(6 * var(--u)); }
+.journey .road { position: absolute; left: 0; right: calc(20 * var(--u)); top: 50%; height: calc(12 * var(--u)); translate: 0 -50%; background: #2b1650; border-radius: 99px; overflow: hidden; }
+.journey .road i { display: block; height: 100%; background: linear-gradient(#7dffa5, #21c964); }
+.journey img { position: relative; width: calc(54 * var(--u)); filter: brightness(0.12); }
+.journey img.here { filter: brightness(0.55); }
+.journey img.beaten { filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); }
+
+#stats { display: flex; justify-content: center; gap: calc(26 * var(--u)); margin-bottom: calc(14 * var(--u)); }
+#stats div { display: flex; align-items: center; gap: calc(5 * var(--u)); }
+#stats img { width: calc(34 * var(--u)); }
+#stats dd { font-size: calc(23 * var(--u)); }
+#again { font-size: calc(32 * var(--u)); padding-inline: calc(48 * var(--u)); transition: opacity 0.2s; }
+#again.wait { opacity: 0.4; }
+#copyCardBtn { display: none; margin-top: calc(17 * var(--u)); padding: calc(2 * var(--u)) calc(12 * var(--u)); font: 600 calc(11.5 * var(--u)) "Fredoka", sans-serif; color: #d9ccff; background: none; border: 0; border-radius: 99px; cursor: pointer; }
+#copyCardBtn:hover { color: #fff; }
+#copyCardBtn.copied { color: var(--green); }
+#copyCardBtn.failed { color: var(--gold); }
+
+@keyframes bob { 50% { transform: translateY(calc(-7 * var(--u))) rotate(0.6deg); } }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+@keyframes pop { 40% { transform: scale(1.4); } }
+@keyframes shake { 20%, 60% { translate: calc(-5 * var(--u)) 0; } 40%, 80% { translate: calc(5 * var(--u)) 0; } }
+@keyframes tap { 0%, 100% { transform: translate(18%, 22%); } 50% { transform: none; } }
+@keyframes ripple { 0%, 45% { transform: scale(0.2); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes key { 50% { transform: translateY(calc(4 * var(--u))); background: #ffd9e6; } }
+@media (prefers-reduced-motion: reduce) { .logo, .play, #overFace { animation: none; } }

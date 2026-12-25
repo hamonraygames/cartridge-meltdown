@@ -1,7 +1,10 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
-import { SHAPE_TIERS, STYLE_RANKS, ERAS, formatTime } from "../config.js";
+import { SHAPE_TIERS, ERAS, formatTime } from "../config.js";
+import { WAVES } from "../director/EvilGenius.js";
 
 const $ = (id) => document.getElementById(id);
+const icon = (name) => `./assets/icons/${name}.png`;
+const img = (name, cls = "") => `<img class="${cls}" src="${icon(name)}" alt="" />`;
 
 // Writes to the DOM only when a value changes.
 function text(el, value) {
@@ -10,109 +13,118 @@ function text(el, value) {
 function style(el, prop, value) {
   if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value);
 }
+function html(el, value) {
+  if (el.shown !== value) el.innerHTML = el.shown = value;
+}
+function source(el, name) {
+  if (el.shown !== name) el.src = icon((el.shown = name));
+}
 
-function shapeIcon(sides, color) {
-  const n = sides === 8 ? 16 : sides;
-  const points = sides === 1
-    ? "11,0 -8,-8 -3,0 -8,8"
-    : Array.from({ length: n }, (_, i) => {
-        const r = sides === 8 && i % 2 ? 6 : 10;
-        const a = (i / n) * Math.PI * 2;
-        return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
-      }).join(" ");
-  return `<svg viewBox="-12 -12 24 24"><polygon points="${points}" fill="${color}" stroke="#2b1650" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+// Restarts a CSS animation.
+function kick(el, name) {
+  el.classList.remove(name);
+  void el.offsetWidth;
+  el.classList.add(name);
 }
 
 export class Overlay {
   constructor() {
     this.root = $("ui");
-    $("pips").innerHTML = SHAPE_TIERS.map((t) => shapeIcon(t.sides, t.color)).join("");
-    this.pips = [...$("pips").children];
-    this.shownStats = "";
+    html($("hearts"), img("heart").repeat(SHAPE_TIERS.length));
+    this.hearts = [...$("hearts").children];
+    this.tier = 1;
+    this.count = 0;
   }
 
   render(state) {
-    if (this.root.dataset.phase !== state.phase) this.root.dataset.phase = state.phase;
+    if (this.root.dataset.phase !== state.phase) {
+      this.root.dataset.phase = state.phase;
+      this.count = 0;
+    }
     const best = state.run.bestScore;
-    text($("best"), best > 0 ? `Best: ${best.toLocaleString()}` : "");
+    text($("best"), best > 0 ? best.toLocaleString() : "–");
+    $("muteBtn").classList.toggle("muted", state.ui.muted);
     if (state.phase === "PLAYING") this.hud(state);
     if (state.phase === "GAMEOVER") this.gameOver(state);
   }
 
   hud(state) {
-    const { player: p, run, era, ui, feedback: fb, combat } = state;
-    const tier = SHAPE_TIERS[p.tier];
+    const { player: p, run, era, ui, feedback: fb, tutorial } = state;
+    this.root.toggleAttribute("data-tutorial", !!tutorial);
+    if (tutorial) this.practice(tutorial, p);
 
-    this.pips.forEach((pip, i) => {
-      pip.classList.toggle("on", i <= p.tier);
-      pip.classList.toggle("now", i === p.tier);
-    });
-    style($("bubble"), "--fill", String(p.hasBubble ? 1 : p.parryBubbleProgress / 3));
+    // One heart per hit you can still take.
+    if (p.tier !== this.tier) {
+      kick($("hearts"), p.tier > this.tier ? "gain" : "lose");
+      this.tier = p.tier;
+    }
+    this.hearts.forEach((heart, i) => heart.classList.toggle("on", i <= p.tier));
+    $("hearts").classList.toggle("danger", p.tier === 0 && !p.hasBubble);
 
-    const danger = p.tier === 0 && !p.hasBubble;
-    const max = p.tier === SHAPE_TIERS.length - 1;
-    text($("shapeText"), danger ? "1 HIT LEFT!" : max ? "MAX SHAPE!" : "NEXT SHAPE");
-    style($("shapeFill"), "width", `${danger || max ? 100 : Math.round((p.tierKills / tier.killsToNext) * 100)}%`);
-    style($("shapeFill"), "background", danger ? "#ff2a55" : tier.color === "#ffffff" ? "#ffcf3f" : tier.color);
+    const last = SHAPE_TIERS.length - 1;
+    source($("nextShape"), `hero_${SHAPE_TIERS[Math.min(p.tier + 1, last)].sides}`);
+    style($("shapeFill"), "width", `${p.tier === last ? 100 : Math.round((p.tierKills / SHAPE_TIERS[p.tier].killsToNext) * 100)}%`);
 
-    const od = p.overdriveTimer > 0;
-    text($("momentumText"), od ? `OVERDRIVE ${p.overdriveTimer.toFixed(1)}s` : "MOMENTUM");
-    style($("momentumFill"), "width", `${Math.round(od ? (p.overdriveTimer / 7.5) * 100 : p.momentum)}%`);
-    style($("momentumFill"), "background", od ? "#ffcf3f" : "#3fd8f5");
+    $("shield").classList.toggle("ready", p.hasBubble);
+    style($("shield"), "--fill", (p.hasBubble ? 1 : p.parryBubbleProgress / 3).toFixed(2));
+    const boost = p.overdriveTimer > 0;
+    $("boost").classList.toggle("ready", boost);
+    style($("boost"), "--fill", (boost ? p.overdriveTimer / 7.5 : p.momentum / 100).toFixed(2));
 
-    const boss = state.encounter.boss;
-    text($("stage"), era.name);
-    text($("wave"), boss ? "BOSS FIGHT" : `Wave ${Math.min(3, Math.max(1, state.encounter.beatIndex))} of 3`);
     text($("score"), Math.floor(run.score).toLocaleString());
     text($("mult"), `x${run.noHitMult}`);
-    style($("mult"), "background", run.noHitMult >= 4 ? "#ffcf3f" : run.noHitMult >= 2 ? "#4fe88a" : "#d9d2ee");
-    style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.45).toFixed(2));
-    text($("time"), formatTime(run.runTime));
+    $("mult").classList.toggle("show", run.noHitMult > 1);
+    style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.6).toFixed(2));
 
-    const rank = STYLE_RANKS[combat.parryStyleRank];
-    text($("rank"), rank.name);
-    style($("rank"), "color", rank.color);
-
-    $("toast").classList.toggle("show", ui.tickerTimer > 0 && fb.victoryBannerTimer <= 0);
-    text($("toastTitle"), ui.tickerTitle);
-    text($("toastSub"), ui.tickerSub);
-
-    $("banner").classList.toggle("show", fb.victoryBannerTimer > 0);
-    text($("bannerName"), `${fb.victoryBannerName} CRACKED!`);
-    text($("bannerBonus"), `Victory bonus +${fb.victoryBannerBonus}`);
+    // Waves as dots on a road that ends at the boss.
+    const boss = state.encounter.boss;
+    const wave = state.encounter.beatIndex;
+    html($("track"), WAVES[era.id].map((_, i) => `<i class="${boss || i < wave - 1 ? "done" : i === wave - 1 ? "now" : ""}"></i>`).join("") +
+      img(ERAS[era.id].bossType, boss ? "now" : ""));
 
     $("boss").classList.toggle("show", !!boss && !boss.dying);
     if (boss) {
-      const wings = boss.wings ? `  •  Wings ${boss.wings.filter((w) => !w.destroyed).length}/2` : "";
-      text($("bossName"), `${boss.name} — Loop ${boss.loop + 1}${wings}`);
-      style($("bossFill"), "width", `${Math.max(0, (boss.hp / boss.maxHp) * 100).toFixed(1)}%`);
-      style($("bossFill"), "background", boss.beat === "RECOVERY" ? "#ffcf3f" : boss.phaseBroken ? "#ff7a1a" : "#ff5c8a");
+      const width = `${Math.max(0, (boss.hp / boss.maxHp) * 100).toFixed(1)}%`;
+      source($("bossFace"), boss.bossType);
+      style($("bossFill"), "width", width);
+      style($("bossLag"), "width", width);
+      $("boss").classList.toggle("shielded", boss.beat === "SHOWTIME");
     }
+
+    $("card").classList.toggle("show", ui.cardTimer > 0);
+    text($("cardNumber"), `WORLD ${era.id + 1}`);
+    text($("cardName"), era.name);
   }
 
-  gameOver({ run, combat, feedback }) {
-    text($("finalScore"), Math.floor(run.score).toLocaleString());
-    text($("record"), run.isNewBest ? "★ New personal best! ★" : `Best: ${run.bestScore.toLocaleString()}`);
-    style($("again"), "opacity", feedback.gameOverLockout > 0 ? "0.35" : "1");
+  // A hand taps beside the ship whenever the game is waiting for you.
+  practice(t, p) {
+    const asking = t.frozen || t.step === 0 || (t.step === 2 && t.spawned);
+    $("hand").classList.toggle("show", asking);
+    $("keys").classList.toggle("show", asking);
+    if (asking) {
+      style($("hand"), "--y", String(Math.round(p.y)));
+      style($("keys"), "--y", String(Math.round(p.y)));
+    }
+    [...$("steps").children].forEach((dot, i) => dot.classList.toggle("done", i < t.step));
+  }
 
-    text($("tip"), run.bossesCracked >= 4
-      ? "All 4 cursed bosses cracked! Paste your card on itch.io and challenge friends!"
-      : run.bossesCracked > 0
-        ? "One more try — parry Gold Orbs and climb all the way to MATH GOD!"
-        : "So close! Chain-pop Juice Bloaters inside formations to rocket up in power!");
+  gameOver({ run, feedback, encounter }) {
+    this.count += (run.score - this.count) * 0.12;
+    if (run.score - this.count < 5) this.count = run.score;
+    text($("finalScore"), Math.floor(this.count).toLocaleString());
+    source($("overFace"), `hero_${SHAPE_TIERS[run.peakTier].sides}`);
+    text($("record"), run.isNewBest ? "NEW BEST!" : `BEST ${run.bestScore.toLocaleString()}`);
+    $("record").classList.toggle("new", run.isNewBest);
+    $("again").classList.toggle("wait", feedback.gameOverLockout > 0);
 
-    const stats = [
-      ["TIME", formatTime(run.runTime)],
-      ["PEAK STREAK", `x${run.maxNoHitMult}`],
-      ["WAVES", run.waveClears],
-      ["PERFECT FLIPS", run.perfectFlips],
-      ["BOSSES", run.bossesCracked],
-      ["WINGS", run.wingsDestroyed],
-      ["PEAK SHAPE", SHAPE_TIERS[run.peakTier].name],
-      ["STYLE", STYLE_RANKS[combat.peakStyleRank].name || "—"],
-      ["WORLD", ERAS[run.highestEra].name]
-    ];
-    const html = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-    if (html !== this.shownStats) $("stats").innerHTML = this.shownStats = html;
+    // The road through all four worlds, filled up to where you fell.
+    const waves = WAVES[run.highestEra].length;
+    const inWorld = encounter.boss ? waves : Math.max(0, encounter.beatIndex - 1);
+    const done = run.bossesCracked >= ERAS.length ? 100 : ((run.highestEra + inWorld / (waves + 0.6)) / ERAS.length) * 100;
+    html($("journey"), `<div class="road"><i style="width:${done.toFixed(1)}%"></i></div>` +
+      ERAS.map((era, i) => img(era.bossType, i < run.bossesCracked ? "beaten" : i === run.highestEra ? "here" : "")).join(""));
+
+    const stats = [["clock", formatTime(run.runTime).slice(0, 5)], ["flame", `x${run.maxNoHitMult}`], ["coin", run.perfectFlips]];
+    html($("stats"), stats.map(([name, value]) => `<div>${img(name)}<dd>${value}</dd></div>`).join(""));
   }
 }

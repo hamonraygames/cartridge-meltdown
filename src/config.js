@@ -18,7 +18,6 @@ export const GAME_H = 540;
 
 export const PLAYER_X = 215;
 export const BOSS_TARGET_X = 665;
-export const PLAYER_SPEED = 245;
 export const TOP_BOUND = 66;
 export const BOTTOM_BOUND = GAME_H - 38; // 502
 export const PARRY_RADIUS = 52;
@@ -46,7 +45,6 @@ export const MAX_ENEMY_BULLETS = 140; // full => new enemy bullets are refused
 export const MAX_ENEMIES = 42;
 export const MAX_PARTICLES = 300;
 export const MAX_RINGS = 44;
-export const MAX_FLOAT_TEXTS = 14;
 export const MAX_SPLATTERS = 30;
 export const MAX_BROKEN_SHARDS = 44;
 export const MAX_DODGE_RIPPLES = 18;
@@ -95,39 +93,15 @@ export const STYLE_RANKS = [
 ];
 
 // ---------------------------------------------------------------------------
-// Witty one-liner comedy bank
-// ---------------------------------------------------------------------------
-const QUIPS = {
-  bubble: ["BUBBLE SAVED YOU!", "NICE TRY, GEOMETRY!", "POPPED THE BUBBLE, NOT ME!", "THANK YOU, SCIENCE!"],
-  parry: ["RETURN TO SENDER!", "NOT TODAY, CIRCLE!", "CALCULATED!", "TOO SHARP TO SMOOTH!"],
-  wing: ["CLIPPED ITS WINGS!", "VOIDED THE WARRANTY!", "THAT LOOKED EXPENSIVE!"],
-  juice: ["EXTRA PULP!", "CLEANUP ON AISLE 4!", "FRESHLY SQUEEZED!"],
-  hurt: ["MY CORNERS!!", "ROUNDING ERROR!", "WHOA — WATCH THE EDGES!"]
-};
-
-const lastQuipIdx = {};
-/** Picks a random quip from a bank, avoiding immediate repeats. */
-export function pickQuip(bank) {
-  const list = QUIPS[bank];
-  if (!list || list.length === 0) return "";
-  let idx = Math.floor(Math.random() * list.length);
-  if (list.length > 1 && idx === lastQuipIdx[bank]) {
-    idx = (idx + 1) % list.length;
-  }
-  lastQuipIdx[bank] = idx;
-  return list[idx];
-}
-
-// ---------------------------------------------------------------------------
 // Shape tiers (each pip = 1 hit of Shape Armor)
 // ---------------------------------------------------------------------------
 export const SHAPE_TIERS = [
-  { name: "LAST CORNER", blast: "WIDE SPARK", sides: 1, killsToNext: 5, color: "#ff5c77", autoRate: 0.21 },
-  { name: "TRIANGLE", blast: "4-WAY SHOT", sides: 3, killsToNext: 9, color: "#4ef2ff", autoRate: 0.19 },
-  { name: "SQUARE", blast: "TWIN RAIL", sides: 4, killsToNext: 13, color: "#52ff9c", autoRate: 0.18 },
-  { name: "PENTAGON", blast: "WIDE WAVE", sides: 5, killsToNext: 17, color: "#ffe047", autoRate: 0.18 },
-  { name: "HEXAGON", blast: "PRISM FAN", sides: 6, killsToNext: 22, color: "#b678ff", autoRate: 0.17 },
-  { name: "RADIANT STAR", blast: "STAR NOVA", sides: 8, killsToNext: 99, color: "#ffffff", autoRate: 0.16 }
+  { name: "LAST CORNER", blast: "WIDE SPARK", sides: 1, killsToNext: 5, color: "#ff5c77" },
+  { name: "TRIANGLE", blast: "4-WAY SHOT", sides: 3, killsToNext: 9, color: "#4ef2ff" },
+  { name: "SQUARE", blast: "TWIN RAIL", sides: 4, killsToNext: 13, color: "#52ff9c" },
+  { name: "PENTAGON", blast: "WIDE WAVE", sides: 5, killsToNext: 17, color: "#ffe047" },
+  { name: "HEXAGON", blast: "PRISM FAN", sides: 6, killsToNext: 22, color: "#b678ff" },
+  { name: "RADIANT STAR", blast: "STAR NOVA", sides: 8, killsToNext: 99, color: "#ffffff" }
 ];
 
 // ---------------------------------------------------------------------------
@@ -139,7 +113,6 @@ export const ERAS = [
     id: 0,
     code: "CART-01",
     name: "STONE AGE CLAY",
-    subtitle: "POP JUICE BLOATERS FOR CHAIN BLASTS — REX-CLUCK AWAITS!",
     bossType: "rex_cluck",
     bossName: "REX-CLUCK",
     bgTop: "#2c1b13",
@@ -151,7 +124,6 @@ export const ERAS = [
     id: 1,
     code: "CART-02",
     name: "DISCO FEVER",
-    subtitle: "RICOCHET BANK-SHOTS & SWEEPING LASER GATES!",
     bossType: "dj_mirror",
     bossName: "DJ MIRROR-DOOM",
     bgTop: "#14092e",
@@ -163,7 +135,6 @@ export const ERAS = [
     id: 2,
     code: "CART-03",
     name: "POULTRY CLAUS",
-    subtitle: "BLAST MECHA-ROOSTER'S WINGS TO SHUT DOWN SEEKERS!",
     bossType: "mecha_rooster",
     bossName: "MECHA-SANTA ROOSTER",
     bgTop: "#0b1c30",
@@ -175,7 +146,6 @@ export const ERAS = [
     id: 3,
     code: "CART-99",
     name: "CARTRIDGE MELTDOWN",
-    subtitle: "DESTROY THE PERFECT CIRCLE'S PYLONS TO CRIPPLE ITS REMIX!",
     bossType: "perfect_circle",
     bossName: "THE PERFECT CIRCLE",
     bgTop: "#20081c",

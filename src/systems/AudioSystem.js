@@ -12,7 +12,6 @@ export class SoundFX {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.lastShoot = 0;
     this.lastGraze = 0;
     this.beatStep = 0;
     this.beatTimer = 0;
@@ -56,13 +55,6 @@ export class SoundFX {
       osc.start(now);
       osc.stop(now + dur);
     } catch (_) {}
-  }
-
-  lightShoot(tier) {
-    const now = performance.now();
-    if (now - this.lastShoot < 90) return;
-    this.lastShoot = now;
-    this.tone(520 + tier * 36, 0.032, "triangle", 0.02, 280);
   }
 
   flipBlast(tier, superheated = false) {

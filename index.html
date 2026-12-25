@@ -14,48 +14,47 @@
 
   <p id="loading">Loading…</p>
 
-  <div id="ui">
+  <div id="ui" data-phase="TITLE">
     <section class="screen title">
-      <h1 class="logo"><span>LAST</span><span>CORNER</span><em>SHAPE UP!</em></h1>
-      <div class="howto">
-        <div class="card"><b class="key">TAP</b><p><strong>Flip &amp; blast</strong>Tap, click or Space</p></div>
-        <div class="card"><b class="dot orb"></b><p><strong>Parry gold orbs</strong>Slow-mo and style</p></div>
-        <div class="card"><b class="dot bubble"></b><p><strong>Earn a bubble</strong>It takes one hit</p></div>
+      <h1 class="logo"><span>LAST</span> <span>CORNER</span><em>SHAPE UP!</em></h1>
+      <div class="best"><img src="./assets/icons/trophy.png" alt="Best score" /><strong id="best"></strong></div>
+      <div class="corner">
+        <button class="round" id="learnBtn" type="button" title="Practice" aria-label="Practice"><img src="./assets/icons/hand.png" alt="" /></button>
+        <button class="round" id="muteBtn" type="button" title="Sound" aria-label="Sound">
+          <svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.500 5.500c3.500 3.500 3.500 9.500 0 13"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+        </button>
       </div>
-      <p class="goals">Pop Juice Bloaters. Break Boss Wings. Chase the x5 Streak!</p>
       <div class="play">PLAY</div>
-      <p class="hint"><span id="best"></span><span>S to mute</span></p>
     </section>
 
     <section class="screen hud">
-      <div class="panel hull">
-        <div class="row"><div id="pips"></div><i id="bubble"></i></div>
-        <div class="bars">
-          <div class="bar"><i id="shapeFill"></i><span id="shapeText"></span></div>
-          <div class="bar"><i id="momentumFill"></i><span id="momentumText"></span></div>
-        </div>
+      <div class="life">
+        <div id="hearts"></div>
+        <div class="power"><div class="bar"><i id="shapeFill"></i></div><img id="nextShape" alt="Next shape" /></div>
       </div>
-      <div class="panel stage"><strong id="stage"></strong><span id="wave"></span></div>
-      <div class="panel score">
-        <span id="time"></span>
-        <b id="mult"></b>
-        <strong id="score"></strong>
+      <div class="track" id="track"></div>
+      <div class="points"><strong id="score"></strong><b id="mult"></b></div>
+      <div class="abilities">
+        <div class="ability" id="shield"><img src="./assets/icons/shield.png" alt="Shield" /></div>
+        <div class="ability" id="boost"><img src="./assets/icons/bolt.png" alt="Boost" /></div>
       </div>
-      <div class="toast" id="toast"><strong id="toastTitle"></strong><span id="toastSub"></span></div>
-      <div class="style-rank" id="rank"></div>
-      <div class="boss" id="boss"><strong id="bossName"></strong><div class="bar"><i id="bossFill"></i></div></div>
-      <div class="banner" id="banner"><strong id="bannerName"></strong><span id="bannerBonus"></span></div>
+      <div class="boss" id="boss"><img id="bossFace" alt="" /><div class="bar"><i id="bossLag"></i><i id="bossFill"></i></div></div>
+      <div id="steps"><i></i><i></i><i></i><i></i></div>
+      <div id="hand"><b></b><img src="./assets/icons/hand.png" alt="Tap" /></div>
+      <div id="keys"><kbd>SPACE</kbd><svg viewBox="0 0 30 40"><rect x="2" y="2" width="26" height="36" rx="13"/><path d="M15 2v14M2 16h26"/><path class="press" d="M15 2A13 13 0 0 0 2 15v1h13z"/></svg></div>
+      <button class="round" id="skipBtn" type="button" title="Skip practice" aria-label="Skip practice"><svg viewBox="0 0 24 24"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg></button>
+      <div class="card" id="card"><div><small id="cardNumber"></small><strong id="cardName"></strong></div></div>
     </section>
 
     <section class="screen over">
       <div class="result">
-        <h2>MELTDOWN!</h2>
+        <img id="overFace" alt="" />
         <strong id="finalScore"></strong>
         <p id="record"></p>
+        <div class="journey" id="journey"></div>
         <dl id="stats"></dl>
-        <p id="tip"></p>
-        <button id="copyCardBtn" type="button">COPY SCORE CARD</button>
         <div class="play" id="again">PLAY AGAIN</div>
+        <button id="copyCardBtn" type="button">COPY SCORE CARD</button>
       </div>
     </section>
   </div>

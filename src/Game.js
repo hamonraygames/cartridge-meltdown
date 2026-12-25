@@ -19,6 +19,7 @@
  *    (fix F) instead of flooding the console forever.
  * ---------------------------------------------------------------------------
  */
+import { Tutorial, createTutorial, tutorialDone, setTutorialDone } from "./systems/Tutorial.js";
 import {
   GAME_W,
   GAME_H,
@@ -27,7 +28,6 @@ import {
   MAX_SIM_STEPS,
   MAX_FRAME_DT,
   ERAS,
-  JUICE_COLORS,
   DEBUG
 } from "./config.js";
 import { SoundFX } from "./systems/AudioSystem.js";
@@ -50,38 +50,6 @@ function createStars() {
     s: 1 + Math.random() * 2.2,
     v: 32 + Math.random() * 90
   }));
-}
-
-function initAttractEntities(attract) {
-  attract.dodos = [];
-  for (let i = 0; i < 4; i++) {
-    attract.dodos.push({
-      x: 560 + i * 95,
-      y: 120 + i * 85,
-      baseY: 120 + i * 85,
-      phase: i * 1.4,
-      isBloater: i === 2,
-      color: JUICE_COLORS[i % JUICE_COLORS.length]
-    });
-  }
-}
-
-function createAttractState() {
-  const attract = {
-    shipY: GAME_H * 0.52,
-    shipDir: -1,
-    flipTimer: 0.7,
-    squashX: 1,
-    squashY: 1,
-    phase: 0,
-    bullets: [],
-    dodos: [],
-    sparks: [],
-    splats: [],
-    ripples: []
-  };
-  initAttractEntities(attract);
-  return attract;
 }
 
 /**
@@ -120,7 +88,7 @@ function createGameState() {
       brokenShards: [],
       dodgeRipples: [],
       grazeArcs: [],
-      floatTexts: []
+      rewards: []
     },
 
     run: {
@@ -167,19 +135,16 @@ function createGameState() {
       slowMoTimer: 0,
       slowMoScale: 1.0,
       rgbGlitchTimer: 0,
-      victoryBannerTimer: 0,
-      victoryBannerName: "",
-      victoryBannerBonus: 0,
       multPopTimer: 0,
       gameOverLockout: 0
     },
 
     ui: {
-      tickerTimer: 0,
-      tickerTitle: "",
-      tickerSub: "",
-      tickerColor: "#ffffff"
+      cardTimer: 0,
+      muted: false
     },
+
+    tutorial: null, // set while the practice opening runs
 
     era: ERAS[0], // mirror of the director's current era
 
@@ -188,8 +153,6 @@ function createGameState() {
       bgScroll: 0,
       discoPulse: 0
     },
-
-    attract: createAttractState(),
 
     debug: {
       showGeniusOverlay: false // only togglable in debug builds (G key)
@@ -228,6 +191,7 @@ export class Game {
     this.fx = new EffectsSystem(gameCtx);
     this.combat = new CombatSystem(gameCtx);
     this.encounters = new EncounterSystem(gameCtx);
+    this.tutorial = new Tutorial(gameCtx);
     gameCtx.fx = this.fx;
     gameCtx.combat = this.combat;
     gameCtx.encounters = this.encounters;
@@ -235,6 +199,16 @@ export class Game {
     // --- persistence + share button ---
     this.shareCard = new ShareCard(opts.copyCardBtn || null, () => this.buildShareStats());
     this.state.run.bestScore = this.shareCard.loadBestScore();
+
+    for (const [id, action] of [["learnBtn", () => { setTutorialDone(false); this.startRun(); }],
+      ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["muteBtn", () => this.toggleMute()]]) {
+      const button = document.getElementById(id);
+      button?.addEventListener("click", () => {
+        button.blur(); // a focused button would swallow Space
+        this.sfx.unlock();
+        action();
+      });
+    }
 
     // --- input ---
     this.input = new InputController(canvas, {
@@ -290,11 +264,13 @@ export class Game {
       if (s.feedback.gameOverLockout <= 0) this.startRun();
       return;
     }
+    if (s.tutorial) this.tutorial.onTap();
     this.combat.handleTap();
   }
 
   toggleMute() {
     this.sfx.muted = !this.sfx.muted;
+    this.state.ui.muted = this.sfx.muted;
   }
 
   toggleDebugOverlay() {
@@ -324,7 +300,7 @@ export class Game {
     s.effects.brokenShards.length = 0;
     s.effects.dodgeRipples.length = 0;
     s.effects.grazeArcs.length = 0;
-    s.effects.floatTexts.length = 0;
+    s.effects.rewards.length = 0;
     s.encounter.activeFormations.clear();
     s.encounter.boss = null;
     s.encounter.beatIndex = 0;
@@ -365,20 +341,14 @@ export class Game {
     s.feedback.slowMoTimer = 0;
     s.feedback.slowMoScale = 1.0;
     s.feedback.rgbGlitchTimer = 0;
-    s.feedback.victoryBannerTimer = 0;
-    s.feedback.victoryBannerName = "";
-    s.feedback.victoryBannerBonus = 0;
     s.feedback.multPopTimer = 0;
     s.feedback.gameOverLockout = 0;
 
     s.era = ERAS[0];
     this.accumulator = 0;
-    this.showTicker(
-      `${ERAS[0].code} // ${ERAS[0].name}`,
-      "POP BLOATERS FOR CHAIN BLASTS • PARRY TO CLIMB STYLE RANKS!",
-      ERAS[0].accent,
-      3.0
-    );
+    s.tutorial = tutorialDone() ? null : createTutorial();
+    s.player.hasBubble = !s.tutorial;
+    if (!s.tutorial) this.showWorldCard();
     s.phase = "PLAYING";
   }
 
@@ -410,18 +380,14 @@ export class Game {
       s.run.noHitMult++;
       s.run.maxNoHitMult = Math.max(s.run.maxNoHitMult, s.run.noHitMult);
       s.feedback.multPopTimer = 0.55;
-      this.fx.spawnFloatText(GAME_W - 92, 68, `STREAK x${s.run.noHitMult}!`, "#ffe600", 16);
     } else {
       s.feedback.multPopTimer = 0.35;
     }
   }
 
-  showTicker(title, sub, color, duration = 2.6) {
-    const ui = this.state.ui;
-    ui.tickerTitle = title;
-    ui.tickerSub = sub;
-    ui.tickerColor = color;
-    ui.tickerTimer = duration;
+  /** Full-screen card with the new world's name. */
+  showWorldCard() {
+    this.state.ui.cardTimer = 2.2;
   }
 
   /** Wipes enemy bullets + lasers + gates (era shifts, boss spawn, phase 2). */
@@ -461,11 +427,10 @@ export class Game {
     const s = this.state;
     const fb = s.feedback;
 
-    // ---- TITLE: attract-mode demo ----
+    // ---- TITLE: only the scenery moves ----
     if (s.phase === "TITLE") {
       s.background.bgScroll += realDt * 85;
       this.updateStars(realDt * 0.7);
-      this.updateAttract(realDt);
       return;
     }
 
@@ -518,8 +483,7 @@ export class Game {
     if (fb.shakeTime > 0) fb.shakeTime -= realDt;
     if (fb.edgeFlashTimer > 0) fb.edgeFlashTimer -= realDt;
     if (fb.rgbGlitchTimer > 0) fb.rgbGlitchTimer -= realDt;
-    if (s.ui.tickerTimer > 0) s.ui.tickerTimer -= realDt;
-    if (fb.victoryBannerTimer > 0) fb.victoryBannerTimer -= realDt;
+    if (s.ui.cardTimer > 0) s.ui.cardTimer -= realDt;
 
     // Screen-shake offsets are rolled ONCE per frame here, so the renderer
     // never needs Math.random().
@@ -568,6 +532,17 @@ export class Game {
       if (s.combat.comboChainTimer <= 0) s.combat.comboChain = 0;
     }
 
+    if (s.tutorial) {
+      this.sfx.updateMusic(dt, s.era, true);
+      this.tutorial.update(dt);
+      if (!s.tutorial || s.tutorial.frozen) return;
+      this.combat.updatePlayer(dt, rawStep);
+      this.combat.updatePlayerProjectiles(dt);
+      this.encounters.updateEnemies(dt, rawStep);
+      this.combat.updateEnemyProjectiles(dt, rawStep);
+      return;
+    }
+
     this.addScore(dt * 15 * (1 + p.tier * 0.25) * (p.overdriveTimer > 0 ? 1.5 : 1));
 
     this.sfx.updateMusic(dt, s.era, !(s.encounter.boss && s.encounter.boss.dying));
@@ -594,7 +569,7 @@ export class Game {
     // 2. Wild swooper warning chevrons
     this.encounters.updateSwoopWarnings(dt);
 
-    // 3./4. Tap-to-flip rail movement + light sidearm
+    // 3./4. Tap-to-flip rail movement
     this.combat.updatePlayer(dt, rawStep);
 
     // 5. Player projectiles
@@ -630,101 +605,6 @@ export class Game {
         st.x = GAME_W + 4;
         st.y = Math.random() * GAME_H;
       }
-    }
-  }
-
-  // ===================================================================
-  // LIVE ATTRACT-MODE DEMO (title screen background)
-  // ===================================================================
-  updateAttract(dt) {
-    const a = this.state.attract;
-    a.phase += dt;
-    a.shipY += a.shipDir * 195 * dt;
-    if (a.shipY < 90) {
-      a.shipY = 90;
-      a.shipDir = 1;
-      a.squashX = 1.3;
-      a.squashY = 0.7;
-    } else if (a.shipY > GAME_H - 80) {
-      a.shipY = GAME_H - 80;
-      a.shipDir = -1;
-      a.squashX = 1.3;
-      a.squashY = 0.7;
-    }
-
-    a.flipTimer -= dt;
-    if (a.flipTimer <= 0) {
-      a.flipTimer = 0.65 + Math.random() * 0.55;
-      a.ripples.push({ x: 165, y: a.shipY, dir: a.shipDir, life: 0.26, maxLife: 0.26 });
-      a.shipDir *= -1;
-      a.squashX = 1.32;
-      a.squashY = 0.68;
-      for (const ang of [-0.28, -0.09, 0.09, 0.28]) {
-        a.bullets.push({ x: 185, y: a.shipY, vx: Math.cos(ang) * 760, vy: Math.sin(ang) * 760 });
-      }
-    }
-
-    a.squashX += (1 - a.squashX) * Math.min(1, dt * 18);
-    a.squashY += (1 - a.squashY) * Math.min(1, dt * 18);
-
-    for (let i = a.bullets.length - 1; i >= 0; i--) {
-      const b = a.bullets[i];
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (b.x > GAME_W + 20 || b.y < 0 || b.y > GAME_H) a.bullets.splice(i, 1);
-    }
-
-    for (const d of a.dodos) {
-      d.phase += dt * 3;
-      d.x -= (d.isBloater ? 72 : 115) * dt;
-      d.y = d.baseY + Math.sin(d.phase) * 32;
-
-      for (let j = a.bullets.length - 1; j >= 0; j--) {
-        const b = a.bullets[j];
-        if (Math.hypot(b.x - d.x, b.y - d.y) < 28) {
-          a.bullets.splice(j, 1);
-          if (d.isBloater) {
-            a.splats.push({ x: d.x, y: d.y, color: d.color, life: 4.5, maxLife: 4.5 });
-            if (a.splats.length > 8) a.splats.shift();
-          }
-          for (let k = 0; k < 10; k++) {
-            const ang = Math.random() * Math.PI * 2;
-            const sp = 90 + Math.random() * 140;
-            a.sparks.push({
-              x: d.x,
-              y: d.y,
-              vx: Math.cos(ang) * sp,
-              vy: Math.sin(ang) * sp,
-              color: d.isBloater ? d.color : "#ff9f1c",
-              life: 0.45
-            });
-          }
-          d.x = GAME_W + 60 + Math.random() * 120;
-          d.baseY = 95 + Math.random() * (GAME_H - 190);
-          d.color = JUICE_COLORS[Math.floor(Math.random() * JUICE_COLORS.length)];
-          break;
-        }
-      }
-      if (d.x < -40) {
-        d.x = GAME_W + 60;
-        d.baseY = 95 + Math.random() * (GAME_H - 190);
-      }
-    }
-
-    for (let i = a.sparks.length - 1; i >= 0; i--) {
-      const sp = a.sparks[i];
-      sp.life -= dt;
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      if (sp.life <= 0) a.sparks.splice(i, 1);
-    }
-    for (let i = a.splats.length - 1; i >= 0; i--) {
-      a.splats[i].life -= dt;
-      if (a.splats[i].life <= 0) a.splats.splice(i, 1);
-    }
-    for (let i = a.ripples.length - 1; i >= 0; i--) {
-      a.ripples[i].life -= dt;
-      if (a.ripples[i].life <= 0) a.ripples.splice(i, 1);
     }
   }
 

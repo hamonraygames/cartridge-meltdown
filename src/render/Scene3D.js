@@ -1,15 +1,9 @@
 // The 3D world, filling the window behind the 2D canvas. Read-only, like Renderer.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
-import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { StoneAge, STONE_SKY, STONE_FOG } from "./StoneAge.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { World } from "./World.js";
 import { GAME_W, GAME_H, SHAPE_TIERS, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
@@ -17,11 +11,13 @@ const FOV = 35;
 const OUTLINE = new THREE.MeshBasicMaterial({ color: "#220a3a", side: THREE.BackSide });
 OUTLINE.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>",
-    "#include <project_vertex>\nmvPosition.xyz += normalize(normalMatrix * normal) * 2.0;\ngl_Position = projectionMatrix * mvPosition;");
+    "#include <project_vertex>\nvec3 outlineNormal = normal;\n#ifdef USE_INSTANCING\noutlineNormal = mat3(instanceMatrix) * normal;\n#endif\nmvPosition.xyz += normalize(normalMatrix * outlineNormal) * 2.0;\ngl_Position = projectionMatrix * mvPosition;");
 };
 
 // At this distance, 1 world unit on the z=0 plane is exactly 1 game pixel.
 const CAM_Z = GAME_H / 2 / Math.tan((FOV * Math.PI) / 360);
+// Upper bound on rendered pixels, so large Retina windows stay at 60 fps.
+const PIXEL_BUDGET = 2.6e6;
 
 function extrude(points) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -40,56 +36,128 @@ function polygon(sides, inner = 1) {
   }));
 }
 
+// Shapes drawn many at a time, one draw call per batch.
+const FLAT = {
+  disc: new THREE.CircleGeometry(1, 20),
+  ring: new THREE.RingGeometry(0.86, 1, 40),
+  quad: new THREE.PlaneGeometry(2, 2),
+  capsule: new THREE.CapsuleGeometry(0.5, 1, 4, 10).rotateZ(Math.PI / 2)
+};
+
+function haloTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "#ffffff");
+  gradient.addColorStop(0.4, "#ffffff66");
+  gradient.addColorStop(1, "#ffffff00");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+class Batch {
+  constructor(scene, geo, capacity, { material, shell, ...look } = {}) {
+    material ||= new THREE.MeshBasicMaterial({ toneMapped: false, ...look });
+    this.mesh = new THREE.InstancedMesh(geo, material, capacity);
+    this.mesh.frustumCulled = false;
+    this.dummy = new THREE.Object3D();
+    this.color = new THREE.Color();
+    this.count = 0;
+    scene.add(this.mesh);
+    if (shell) {
+      this.shell = new THREE.InstancedMesh(shell, OUTLINE, capacity);
+      this.shell.instanceMatrix = this.mesh.instanceMatrix;
+      this.shell.frustumCulled = false;
+      scene.add(this.shell);
+    }
+  }
+
+  // Same coordinates as Scene3D.put: x and y are game pixels.
+  add(color, x, y, z, sx, sy = sx, rot = 0, tilt = 0) {
+    if (this.count >= this.mesh.instanceMatrix.count) return;
+    const k = (CAM_Z - z) / CAM_Z;
+    this.dummy.position.set((x - GAME_W / 2) * k, (GAME_H / 2 - y) * k, z);
+    this.dummy.scale.set(sx * k, sy * k, sx * k);
+    this.dummy.rotation.set(tilt, 0, -rot);
+    this.dummy.updateMatrix();
+    this.mesh.setMatrixAt(this.count, this.dummy.matrix);
+    this.mesh.setColorAt(this.count, this.color.set(color));
+    this.count++;
+  }
+
+  flush() {
+    this.mesh.count = this.count;
+    if (this.shell) this.shell.count = this.count;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.count = 0;
+  }
+}
+
 const GEO = {
   ball: new THREE.SphereGeometry(1, 24, 16),
   box: new THREE.BoxGeometry(1, 1, 1),
   cone: new THREE.ConeGeometry(1, 1, 16),
   rock: new THREE.DodecahedronGeometry(1),
-  gem: new THREE.IcosahedronGeometry(1),
   ring: new THREE.TorusGeometry(1, 0.06, 8, 48),
   disc: new THREE.CircleGeometry(1, 24),
   beam: new THREE.CylinderGeometry(1, 1, 1, 12).rotateZ(Math.PI / 2),
-  // Keyed by SHAPE_TIERS[].sides
-  1: extrude([[1.22, 0], [-0.85, 0.65], [-0.35, 0], [-0.85, -0.65]]),
   3: polygon(3),
-  4: polygon(4),
-  5: polygon(5),
-  6: polygon(6),
-  8: polygon(8, 0.47)
-};
-
-// Placeholders for enemies that have no Blender model yet.
-const ENEMY_LOOKS = {
-  mirror_ball: { geo: GEO.gem, color: "#6c84ff" },
-  disco_bot: { geo: GEO.box, color: "#7209b7", nose: "#ffe600" },
-  santa_chicken: { geo: GEO.ball, color: "#f8f9fa", nose: "#ffb703", hat: true },
-  ginger_tank: { geo: GEO[5], color: "#c67d3b", nose: "#ff4d6d" }
-};
-
-const BOSS_LOOKS = {
-  rex_cluck: { geo: GEO.ball, color: "#f4d35e", eye: "#111111", nose: "#f95738" },
-  dj_mirror: { geo: GEO.gem, color: "#4b5eff", eye: "#ff2a85", nose: "#ffe600" },
-  mecha_rooster: { geo: GEO.ball, color: "#aab4c2", eye: "#ff2a6d", nose: "#ffb703" },
-  perfect_circle: { geo: GEO.ball, color: "#1b0e28", eye: "#ff2a85", nose: "#ffe600" }
+  star: polygon(5, 0.5)
 };
 
 const library = new Map(); // model name -> template
+const CLAY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, name: "clay" });
+const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: "glow" });
+
+const shells = new WeakMap(); // merged geometry -> its outline geometry
+
+// One draw call per moving part and finish: pieces become one mesh with vertex colours.
+function mergeMeshes(group, meshes, material) {
+  if (!meshes.length) return;
+  const geos = meshes.map((mesh) => {
+    mesh.updateMatrix();
+    const geo = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    for (const name of Object.keys(geo.attributes)) if (name !== "position" && name !== "normal") geo.deleteAttribute(name);
+    const colors = new Float32Array(geo.attributes.position.count * 3);
+    for (let i = 0; i < colors.length; i += 3) mesh.material.color.toArray(colors, i);
+    return geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  });
+  const merged = new THREE.Mesh(mergeGeometries(geos), material);
+  // Tiny parts (pupils, highlights) get no outline, or they turn into dark blots.
+  const big = geos.filter((g) => {
+    g.computeBoundingSphere();
+    return g.boundingSphere.radius > 0.3;
+  });
+  if (material === CLAY && big.length) shells.set(merged.geometry, mergeGeometries(big));
+  group.remove(...meshes);
+  group.add(merged);
+}
+
+function merge(group) {
+  const meshes = group.children.filter((c) => c.isMesh && c.material.name !== "tint");
+  const glows = (mesh) => mesh.material.name.startsWith("glow_");
+  mergeMeshes(group, meshes.filter((m) => !glows(m)), CLAY);
+  mergeMeshes(group, meshes.filter(glows), GLOW);
+}
 
 // Must finish before a Scene3D is created, so nothing is ever invisible.
 export async function loadModels() {
   const gltf = await new GLTFLoader().loadAsync(new URL("../../assets/models.glb", import.meta.url).href);
-  for (const root of gltf.scene.children) library.set(root.name, root);
+  for (const root of gltf.scene.children) {
+    const groups = [root, ...root.children.filter((c) => !c.isMesh)];
+    groups.forEach(merge);
+    library.set(root.name, root);
+  }
 }
 
 export class Scene3D {
   constructor(canvas) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.gl.setSize(GAME_W, GAME_H, false);
-
-    this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.toneMapping = THREE.NeutralToneMapping;
+    this.gl.autoClear = false;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, GAME_W / GAME_H, 10, 5000);
@@ -97,57 +165,36 @@ export class Scene3D {
     const pmrem = new THREE.PMREMGenerator(this.gl);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.35;
-    const sun = new THREE.DirectionalLight("#ffe0bd", 2.3);
+    const sun = new THREE.DirectionalLight("#fff0d8", 2.2);
     sun.position.set(-450, 800, 600);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -1100, right: 1100, top: 800, bottom: -800, near: 100, far: 2600 });
-    sun.shadow.bias = -0.001;
-    const hemi = new THREE.HemisphereLight("#ffd0dc", "#5a2d66", 0.9);
-    this.scene.add(sun, hemi);
+    this.scene.add(sun, new THREE.HemisphereLight("#e8f6ff", "#8a5a6e", 1.0));
 
-    // Scenery lives in its own scene so it can be blurred behind the action.
-    this.backdrop = new THREE.Scene();
-    this.backdrop.environment = this.scene.environment;
-    this.backdrop.environmentIntensity = 0.35;
-    this.backdrop.add(sun.clone(), hemi.clone());
-    this.sun = new THREE.Mesh(GEO.ball, new THREE.MeshBasicMaterial({ color: "#e8946f", fog: false }));
-    this.sun.position.set(-300, -122, -950);
-    this.sun.scale.set(150, 150, 20);
-    this.backdrop.add(this.sun);
-    this.fog = new THREE.Fog(STONE_FOG, CAM_Z - 500, CAM_Z + 1300);
-
-    const size = this.gl.getDrawingBufferSize(new THREE.Vector2());
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { samples: 4, type: THREE.HalfFloatType });
-    this.composer = new EffectComposer(this.gl, target);
-    this.composer.addPass(new RenderPass(this.backdrop, this.camera));
-    this.blur = [new ShaderPass(HorizontalBlurShader), new ShaderPass(VerticalBlurShader)];
-    for (const pass of this.blur) this.composer.addPass(pass);
-    const action = new RenderPass(this.scene, this.camera);
-    action.clear = false;
-    action.clearDepth = true;
-    this.composer.addPass(action);
-    this.composer.addPass(new UnrealBloomPass(size, 0.18, 0.35, 1.1));
-    this.composer.addPass(new OutputPass());
+    this.world = new World(library, CLAY, GLOW);
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = THREE.PCFShadowMap;
 
     this.pool = [];
     this.used = 0;
     this.materials = new Map();
-    this.skies = new Map();
     this.models = new Map(); // model name -> { items, used }
     this.variants = new Map();
-
-    this.stoneAge = new StoneAge(this.backdrop, library);
+    const spike = library.get("spike").children[0].geometry;
+    const halo = { map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    this.batch = {
+      splats: new Batch(this.scene, FLAT.disc, 320, { transparent: true, opacity: 0.16, depthWrite: false }),
+      halo: new Batch(this.scene, FLAT.quad, 260, halo),
+      disc: new Batch(this.scene, FLAT.disc, 160),
+      ring: new Batch(this.scene, FLAT.ring, 40),
+      shot: new Batch(this.scene, FLAT.capsule, 480),
+      spike: new Batch(this.scene, spike, 200, { material: CLAY, shell: shells.get(spike) }),
+      bits: new Batch(this.scene, GEO.box, 320),
+      shards: new Batch(this.scene, GEO[3], 60)
+    };
   }
 
   resize(width, height, scale) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.gl.setPixelRatio(dpr);
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (width * height))));
     this.gl.setSize(width, height, false);
-    this.composer.setPixelRatio(dpr);
-    this.composer.setSize(width, height);
-    this.blur[0].uniforms.h.value = 1.3 / width;
-    this.blur[1].uniforms.v.value = 1.3 / height;
     // Keep the 960x540 playfield centred at `scale`; extra window shows more world.
     this.camera.aspect = width / height;
     this.camera.fov = (2 * Math.atan(height / scale / 2 / CAM_Z) * 180) / Math.PI;
@@ -165,9 +212,9 @@ export class Scene3D {
         m.color.set(color);
         m.emissive.set(color);
       }
-      if (mode === "flash") {
+      if (mode === "flash" && m.emissive) {
         m.emissive.set("#ffffff");
-        m.emissiveIntensity = 0.18;
+        m.emissiveIntensity = 0.06;
       }
       if (mode === "ghost") {
         m.transparent = true;
@@ -188,14 +235,12 @@ export class Scene3D {
       const meshes = [];
       root.traverse((o) => {
         if (!o.isMesh) return;
-        o.castShadow = true;
         o.userData.base = o.material;
         meshes.push(o);
       });
-      // Tiny parts (pupils, highlights) would turn into dark blots.
       for (const mesh of meshes) {
-        mesh.geometry.computeBoundingSphere();
-        if (mesh.geometry.boundingSphere.radius > 0.3) mesh.add(new THREE.Mesh(mesh.geometry, OUTLINE));
+        const shell = mesh.material.name === "tint" ? mesh.geometry : shells.get(mesh.geometry);
+        if (shell) mesh.add(new THREE.Mesh(shell, OUTLINE));
       }
       root.rotation.order = "ZYX";
       const part = (id) => root.getObjectByName(`${name}__${id}`);
@@ -228,7 +273,7 @@ export class Scene3D {
         color,
         emissive: color,
         emissiveIntensity: glow,
-        roughness: 0.3,
+        roughness: 0.45,
         metalness: 0.15,
         transparent: alpha < 1,
         opacity: alpha,
@@ -265,7 +310,7 @@ export class Scene3D {
 
     this.background(state);
     if (state.phase === "TITLE") {
-      this.attract(state.attract);
+      this.keyArt();
     } else {
       this.hazards(state);
       for (const e of state.entities.enemies) this.enemy(e);
@@ -280,244 +325,182 @@ export class Scene3D {
     for (const { items, used } of this.models.values()) {
       for (let i = used; i < items.length; i++) items[i].root.visible = false;
     }
-    this.composer.render();
+    for (const batch of Object.values(this.batch)) batch.flush();
+    this.gl.clear();
+    this.gl.render(this.world.scene, this.camera);
+    this.gl.clearDepth();
+    this.gl.render(this.scene, this.camera);
   }
 
-  sky(name, stops) {
-    if (!this.skies.has(name)) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 2;
-      canvas.height = 256;
-      const ctx = canvas.getContext("2d");
-      const grad = ctx.createLinearGradient(0, 0, 0, 256);
-      stops.forEach((color, i) => grad.addColorStop((i / (stops.length - 1)) * (stops.length > 2 ? 0.75 : 1), color));
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 2, 256);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      this.skies.set(name, texture);
+  background({ era, background: bg, effects }) {
+    this.world.update(era.id, bg.bgScroll);
+    // Stars over the disco, snow in the Christmas world, embers in the meltdown.
+    const flakes = era.id === 0 ? [] : bg.stars;
+    for (const st of flakes) {
+      const drift = era.id === 1 ? 0 : this.time * st.v * (era.id === 2 ? 0.6 : -0.5);
+      const y = (((st.y + drift) % GAME_H) + GAME_H) % GAME_H;
+      this.batch.disc.add(["", "#cdb8ff", "#ffffff", "#ff9a4d"][era.id], st.x, y, -300, st.s * (era.id === 2 ? 1.1 : 0.6));
     }
-    return this.skies.get(name);
-  }
-
-  background(state) {
-    const { era, background: bg } = state;
-    const stone = era.id === 0;
-    this.backdrop.background = stone ? this.sky("stone", STONE_SKY) : this.sky(era.id, [era.bgTop, era.bgBottom]);
-    this.backdrop.fog = stone ? this.fog : null;
-    this.stoneAge.group.visible = stone;
-    this.stoneAge.update(bg.bgScroll);
-
-    this.sun.visible = stone;
-    for (const st of stone ? [] : bg.stars) {
-      this.put(GEO.ball, "#ffffff", st.x, st.y, -700 + st.v * 3, st.s * 0.7, st.s * 0.7, st.s * 0.7, { glow: 0.3 });
-    }
-
-    const wrap = (i, gap, speed) => ((((i * gap - bg.bgScroll * speed) % (GAME_W + 240)) + GAME_W + 240) % (GAME_W + 240)) - 120;
-    for (let i = 0; i < (stone ? 0 : 12); i++) {
-      if (era.id === 1) {
-        const h = 14 + Math.abs(Math.sin(bg.discoPulse * 0.8 + i * 0.65)) * 46;
-        this.put(GEO.box, i % 2 ? "#ff2a85" : "#38f9ff", i * 82 + 30, GAME_H - h / 2, -350, 56, h, 56,
-          { glow: 0.05, opacity: 0.2 });
-      } else if (era.id === 2) {
-        this.put(GEO.cone, "#1d5c55", wrap(i, 100, 0.35), GAME_H - 40, -250, 42, 140 + (i % 3) * 30, 42, { glow: 0.08 });
-      } else {
-        this.put(GEO.box, "#ffe600", wrap(i, 100, 1.4), GAME_H / 2, -450, 2, GAME_H * 1.4, 2,
-          { glow: 0.5, opacity: 0.3 });
-      }
-    }
-
-    for (const sp of state.effects.splatters) {
-      const opacity = Math.min(0.1, (sp.life / sp.maxLife) * 0.12);
-      this.put(GEO.disc, sp.color, sp.x, sp.y, -60, 30, 30, 1, { glow: 0.05, opacity });
-      for (const b of sp.blobs) {
-        this.put(GEO.disc, sp.color, sp.x + b.dx, sp.y + b.dy, -59, b.r, b.r, 1, { glow: 0.05, opacity });
-      }
+    for (const sp of effects.splatters) {
+      const fade = Math.min(1, sp.life / sp.maxLife + 0.2);
+      this.batch.splats.add(sp.color, sp.x, sp.y, -90, 30 * fade);
+      for (const b of sp.blobs) this.batch.splats.add(sp.color, sp.x + b.dx, sp.y + b.dy, -90, b.r * fade);
     }
   }
 
-  eyes(x, y, z, gap, r, pupil) {
-    for (const side of [-1, 1]) {
-      this.put(GEO.ball, "#ffffff", x + side * gap, y, z, r);
-      this.put(GEO.ball, pupil, x + side * gap - r * 0.25, y, z + r * 0.8, r * 0.5);
-    }
+  // Everything faces the player: mirrored, but still turned towards the camera.
+  foe(name, x, y, z, scale, squash, options = {}) {
+    return this.model(name, x, y, z, scale, { sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, ...options });
   }
 
   enemy(e) {
     const x = e.x + e.knockX;
-    const squash = e.squash > 0 ? e.squash * 0.22 : 0;
-    const flash = e.hitFlash > 0;
     const ghost = !isEnemyVulnerable(e);
-    const mode = flash ? "flash" : ghost ? "ghost" : "";
-
+    const mode = e.hitFlash > 0 ? "flash" : ghost ? "ghost" : "";
     if (e.isBloater) {
       const wob = Math.sin(e.phase * 5) * 0.12;
       this.model("bloater", x, e.y, 0, e.r * 1.05,
         { sx: 1 + wob, sy: 1 - wob, yaw: -0.15, mode, tint: e.juiceColor, blink: e.phase });
       return;
     }
-    if (e.archetype === "clay_dodo" || e.archetype === "ptero") {
-      // Mirrored to face the player while still looking at the camera.
-      const item = this.model(e.archetype, x, e.y, 0, e.r * 1.2, {
-        sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, mode, blink: e.phase,
-        rot: Math.sin(e.phase * 2) * 0.08
-      });
-      for (const [i, wing] of (item ? item.wings : []).entries()) {
-        if (e.archetype === "ptero") wing.scale.y = 0.2 + Math.sin(e.phase * 5) * 0.9;
-        else wing.rotation.z = Math.sin(e.phase * 7 + i) * 0.45;
-      }
-    } else {
-      const look = ENEMY_LOOKS[e.archetype] || ENEMY_LOOKS.ginger_tank;
-      const r = look.geo === GEO.box ? e.r * 1.5 : e.r;
-      const opacity = ghost ? 0.5 : 1;
-      this.put(look.geo, flash ? "#ffffff" : look.color, x, e.y, 0, r * (1 - squash), r * (1 + squash), r * 0.9,
-        { spin: Math.sin(e.phase * 2) * 0.35, glow: flash ? 1 : 0.15, opacity });
-      if (look.nose) {
-        this.put(GEO.cone, look.nose, x - e.r * 1.1, e.y + 3, 4, 5, 13, 5, { rot: -Math.PI / 2, opacity });
-      }
-      if (look.hat) {
-        this.put(GEO.cone, "#e63946", x + 2, e.y - e.r - 5, 0, 9, 17, 9, { rot: 0.2, opacity });
-        this.put(GEO.ball, "#ffffff", x + 4, e.y - e.r - 14, 0, 4, 4, 4, { opacity });
-      }
-      this.eyes(x - 3, e.y - 4, e.r * 0.85, 6, 4.5, "#111111");
+
+    // A spike grows at the mouth just before it is fired.
+    const charge = e.stage === "HOLD" ? Math.max(0, 1 - e.shootTimer / 0.6) : 0;
+    const item = this.foe(e.archetype, x, e.y, 0, e.r * 1.25, e.squash * 0.22 - charge * 0.1,
+      { mode, blink: e.phase, rot: Math.sin(e.phase * 2) * 0.08 });
+    for (const [i, wing] of (item ? item.wings : []).entries()) {
+      if (e.archetype === "ptero") wing.scale.y = 0.2 + Math.sin(e.phase * 5) * 0.9;
+      else wing.rotation.z = Math.sin(e.phase * 7 + i) * 0.45;
     }
+    if (charge > 0) {
+      this.batch.halo.add("#ff2040", x - e.r * 1.5, e.y, 28, 26 * charge);
+      this.batch.spike.add("#ffffff", x - e.r * 1.5, e.y, 30, 9 * charge, 9 * charge, this.time * 9);
+    }
+    // The wheel's core: breaking it breaks the whole wheel.
     if (e.isWheelCore) {
-      this.put(GEO.ring, "#ffe047", x, e.y, 0, e.r + 8, e.r + 8, e.r + 8, { rot: this.time, glow: 0.8 });
+      this.put(GEO.ring, "#ffffff", x, e.y, 0, e.r + 12, e.r + 12, e.r + 12, { rot: this.time, glow: 0.8 });
     }
   }
 
   boss(boss) {
     const x = boss.x + boss.jitterX;
     const y = boss.y + boss.jitterY;
-    const look = BOSS_LOOKS[boss.bossType];
-    const squash = boss.squash > 0 ? boss.squash * 0.1 : 0;
-    const flash = boss.hitFlash > 0;
     const r = boss.r;
-    // Stand-in until Rex-Cluck gets its own model.
-    const isRex = boss.bossType === "rex_cluck";
+    const weak = boss.beat === "RECOVERY" && !boss.dying;
+    const mode = boss.hitFlash > 0 ? "flash" : "";
 
     for (const w of boss.wings || []) {
       const wx = x + w.dx;
       const wy = y + w.dy;
       if (w.destroyed) {
-        this.put(GEO.rock, "#594e6e", wx, wy, 0, 10);
+        this.put(GEO.rock, "#4a3f66", wx, wy, -10, 9, 9, 9, { rot: boss.phase });
         continue;
       }
-      this.put(GEO.box, "#adb5bd", x + (w.dx + 10) * 0.7, y + w.dy * 0.6, -10, 8, Math.abs(w.dy) * 0.8, 8);
-      this.put(GEO[4], flash || w.hitFlash > 0 ? "#ffffff" : "#6c4a9c", wx, wy, 0, w.r, w.r, w.r * 0.8,
-        { rot: boss.phase * (w.id === "top" ? 2.2 : -2.2), glow: w.hitFlash > 0 ? 1 : 0.2 });
-      this.put(GEO.ball, "#ffe600", wx, wy, w.r * 0.5, 6, 6, 6, { glow: 1 });
+      this.put(GEO.beam, "#cfd3ea", x + w.dx * 0.5, y + w.dy * 0.6, -14, Math.abs(w.dy) * 0.8, 6, 6, { rot: Math.PI / 2 });
+      this.batch.halo.add("#4ef7ff", wx, wy, -5, w.r * 2);
+      this.foe("pod", wx, wy, 0, w.r, 0, { mode: w.hitFlash > 0 ? "flash" : "", rot: Math.sin(boss.phase * 2) * 0.2 });
     }
 
-    if (isRex) {
-      this.model("clay_dodo", x, y, -10, r * 1.15,
-        { sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, mode: flash ? "flash" : "" });
-    } else {
-    this.put(look.geo, flash ? "#ffffff" : look.color, x, y, -10, r * (1 - squash), r * (1 + squash), r * 0.85,
-      { spin: Math.sin(boss.phase) * 0.3, glow: flash ? 0.35 : 0.1 });
-    this.eyes(x - 8, y - 14, r * 0.75, 18, 12, boss.phaseBroken ? "#ff2a6d" : look.eye);
-    this.put(GEO.cone, look.nose, x - r - 6, y + 8, 10, 18, 38, 18, { rot: -Math.PI / 2 });
-    if (!boss.phaseBroken) {
-      this.put(GEO.cone, "#e63946", x + 4, y - r - 8, 0, 26, 40, 26, { rot: 0.15 });
-      this.put(GEO.ball, "#ffffff", x + 8, y - r - 30, 0, 9);
-    }
-    }
+    if (boss.phaseBroken) this.batch.halo.add("#ff2a3d", x, y, -80, r * (2.3 + Math.sin(boss.phase * 9) * 0.15));
+    const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.1,
+      { mode, rot: weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05 });
+    for (const [i, wing] of item.wings.entries()) wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35;
+    if (boss.dying) return;
 
-    if (!boss.dying) {
-      const color = boss.beat === "SHOWTIME" ? "#4ef2ff" : boss.beat === "ATTACK" ? "#ff2a85" : "#ffe600";
-      const pulse = r + 14 + Math.sin(boss.phase * 8) * 4;
-      this.put(boss.beat === "SHOWTIME" ? GEO[6] : GEO.ring, color, x, y, -30, pulse, pulse,
-        boss.beat === "SHOWTIME" ? 4 : pulse,
-        { rot: boss.phase * 1.5, glow: 0.9, opacity: boss.beat === "SHOWTIME" ? 0.25 : 0.8 });
+    // Shielded: a bubble. Weak: dizzy stars.
+    if (boss.beat === "SHOWTIME") {
+      const br = r * 1.7;
+      this.put(GEO.ball, "#4ef2ff", x, y, -10, br, br, br, { glow: 0.5, opacity: 0.3 });
+      this.batch.ring.add("#dffaff", x, y, 40, br * 1.02);
+    } else if (weak) {
+      for (let i = 0; i < 4; i++) {
+        const a = this.time * 5 + (i * Math.PI) / 2;
+        this.put(GEO.star, "#ffffff", x + Math.cos(a) * r * 0.9, y - r * 1.45 + Math.sin(a) * 12, 30, 11, 11, 8,
+          { rot: this.time * 4, glow: 0.8 });
+      }
     }
   }
 
+  // Red spikes hurt. Gold coins can be flipped back.
   enemyBullet(b) {
-    const white = b.hitFlash > 0;
-    // Dark rim so bullets stay readable on any background.
-    this.put(GEO.disc, "#220a3a", b.x, b.y, 16, b.r + 6, b.r + 6, 1, { glow: 0 });
-    const ang = Math.atan2(b.vy, b.vx);
+    const { spike, halo } = this.batch;
+    const mode = b.hitFlash > 0 ? "flash" : "";
+    if (b.isParryOrb) {
+      halo.add("#ffb400", b.x, b.y, 10, b.r * 3.4);
+      this.model("coin", b.x, b.y, 18, b.r * 1.3, { yaw: Math.sin(this.time * 5) * 0.7 });
+      return;
+    }
     if (b.isSeeker) {
-      this.put(GEO[3], white ? "#ffffff" : "#ff6b00", b.x, b.y, 20, b.r + 4, b.r + 4, b.r, { rot: ang, glow: 0.9 });
+      halo.add("#ff7a2a", b.x + 14, b.y, 10, 26);
+      this.model("missile", b.x, b.y, 18, b.r * 1.25, { rot: Math.atan2(b.vy, b.vx), pitch: this.time * 6, mode });
     } else if (b.isClusterBomb) {
-      const r = b.r * (1 + Math.sin(this.time * 30) * 0.12);
-      this.put(GEO.gem, white ? "#ffffff" : "#ff4d00", b.x, b.y, 20, r, r, r, { rot: this.time * 3, glow: 0.8 });
-    } else if (b.isParryOrb) {
-      this.put(GEO.gem, "#ffe600", b.x, b.y, 20, b.r + 2, b.r + 2, b.r + 2, { rot: this.time * 6, glow: 1 });
-      this.put(GEO.ring, "#38f9ff", b.x, b.y, 20, b.r + 7, b.r + 7, b.r + 7, { glow: 1 });
+      const r = b.r * (1.1 + Math.sin(this.time * 24) * 0.07);
+      this.model("bomb", b.x, b.y, 18, r, { rot: Math.sin(this.time * 6) * 0.25, mode });
+      halo.add("#ffd23f", b.x + r * 0.5, b.y - r * 1.4, 34, 14 + Math.sin(this.time * 40) * 4);
     } else {
-      const color = b.isRicochet ? "#e000ff" : "#ff0f4f";
-      this.put(GEO.ball, color, b.x, b.y, 20, b.r + 2, b.r + 2, b.r + 2, { glow: 0.8 });
-      this.put(GEO.ball, "#ffffff", b.x, b.y, 20 + b.r + 2, b.r * 0.55, b.r * 0.55, 1, { glow: 1 });
+      halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.6);
+      spike.add("#ffffff", b.x, b.y, 18, b.r * 1.35, b.r * 1.35, this.time * 5, this.time * 2);
     }
   }
 
   playerBullet(b) {
+    const { shot, halo } = this.batch;
     const ang = Math.atan2(b.vy, b.vx);
-    if (b.kind === "auto") {
-      this.put(GEO.beam, b.color, b.x, b.y, 10, 20, 2, 2, { rot: ang, glow: 0.9, opacity: 0.6 });
-      return;
-    }
-    const long = b.kind === "lance" || b.kind === "parry" ? 16 : 11;
-    this.put(GEO[1], b.color, b.x, b.y, 10, long, b.r * 1.1, b.r, { rot: ang, glow: 1 });
-    this.put(GEO.ball, "#ffffff", b.x, b.y, 14, b.r * 0.4, b.r * 0.4, b.r * 0.4, { glow: 1 });
+    const long = b.kind === "lance" || b.kind === "parry" ? 19 : 14;
+    halo.add("#22b8ff", b.x, b.y, 6, long * 1.5);
+    shot.add("#1fa8f0", b.x, b.y, 10, long, b.r * 2, ang);
+    shot.add("#e6fbff", b.x, b.y, 16, long * 0.7, b.r, ang);
   }
 
   player(state) {
     const p = state.player;
     const { sides, color } = SHAPE_TIERS[p.tier];
-    const geo = GEO[sides];
     const px = p.x - p.recoilX;
     const aim = getEdgeAimTilt(p);
-    // GEO y points up while game y points down, hence the negated rot.
-    const rot = aim * 0.65 + p.dir * 0.14;
     const r = p.visualR;
+    const boost = p.overdriveTimer > 0;
 
     for (let i = 0; i < p.trail.length; i++) {
       const tr = p.trail[i];
       const k = (i + 1) / p.trail.length;
-      this.put(geo, p.trailFlashTimer > 0 ? "#ffffff" : color, tr.x, tr.y, -15, r * 0.88 * k, r * 0.88 * k, 4,
-        { rot: tr.dir * 0.22, glow: 0.6, opacity: k * 0.35 });
+      this.batch.halo.add(boost ? "#ffb400" : color, tr.x - (p.trail.length - i) * 5, tr.y, -20, r * 1.3 * k);
     }
+
+    // After a hit or with full armour gone, the white ring turns into a warning.
+    const danger = p.tier === 0 && !p.hasBubble;
+    this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
+    this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
 
     if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0) return;
 
-    const flame = p.heatPips >= 5 ? "#00f0ff" : p.overdriveTimer > 0 || p.flipAnim > 0.3 ? "#ffe047" : "#4ef2ff";
-    const length = 16 + p.flipAnim * 18 + p.exhaustJit;
-    this.put(GEO.cone, flame, px - 14 - length / 2, p.y, 0, 7, length, 7, { rot: -Math.PI / 2, glow: 1.4 });
-
-    if (p.muzzleFlash > 0) {
-      this.put(GEO[3], p.heatPips >= 5 ? "#00f0ff" : "#ffe047", px + 30, p.y, 0,
-        18 * p.muzzleFlash, 14 * p.muzzleFlash, 6, { rot: aim, glow: 1.5 });
-    }
+    const length = 18 + p.flipAnim * 20 + p.exhaustJit;
+    this.batch.halo.add(boost ? "#ffb400" : "#36c8ff", px - 26 - length / 2, p.y, -4, length);
+    this.put(GEO.cone, boost ? "#ffe047" : "#8ff0ff", px - 20 - length / 2, p.y, 0, 7, length, 7, { rot: -Math.PI / 2, glow: 1.4 });
+    if (p.muzzleFlash > 0) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
 
     const pop = 1 + p.flipAnim * 0.14;
-    this.model(`hero_${sides}`, px, p.y, 5, r * 1.12, {
-      sx: pop * p.squashX, sy: pop * p.squashY, rot,
-      yaw: 0.2 + p.flipAnim * Math.PI * 2, pitch: p.dir * 0.2,
+    this.model(`hero_${sides}`, px, p.y, 5, r * 1.25, {
+      sx: pop * p.squashX, sy: pop * p.squashY, rot: aim * 0.65 + p.dir * 0.14,
+      yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
       mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : ""
     });
-
     if (p.hasBubble) {
-      const br = (r + 14) * (1 + Math.sin(this.time * 12) * 0.05);
-      this.put(GEO.ball, "#38f9ff", px, p.y, 5, br, br, br, { glow: 0.5, opacity: 0.2 });
-    }
-    if (p.tier === 0 || p.overdriveTimer > 0) {
-      const ring = r + (p.tier === 0 ? 8 : 11);
-      this.put(GEO.ring, p.tier === 0 ? "#ff3b6b" : "#ffe047", px, p.y, 5, ring, ring, ring, { glow: 1 });
+      const br = (r + 16) * (1 + Math.sin(this.time * 6) * 0.03);
+      this.put(GEO.ball, "#38d9ff", px, p.y, 5, br, br, br, { glow: 0.5, opacity: 0.3 });
     }
   }
 
   laserBar(x, y, width, thickness) {
     this.put(GEO.beam, "#ffffff", x, y, -30, width, thickness * 0.2, thickness * 0.2, { glow: 1.2 });
-    this.put(GEO.beam, "#ff2a85", x, y, -30, width, thickness * 0.5, thickness * 0.5, { glow: 1, opacity: 0.6 });
+    this.put(GEO.beam, "#ff1f4a", x, y, -30, width, thickness * 0.5, thickness * 0.5, { glow: 1, opacity: 0.6 });
   }
 
   hazards({ hazards, player }) {
     for (const l of hazards.lasers) {
       if (l.telegraph > 0) {
         const r = 6 + Math.max(0, Math.min(1, 1 - l.telegraph / l.maxTelegraph)) * 9;
-        this.put(GEO.gem, "#ff2a85", GAME_W - 14, l.y, 0, r, r, r, { rot: this.time * 5, glow: 1 });
+        this.batch.halo.add("#ff1f4a", GAME_W - 18, l.y, 5, r * 4);
+        this.batch.spike.add("#ffffff", GAME_W - 18, l.y, 10, r * 1.3, r * 1.3, this.time * 9);
       } else {
         this.laserBar(GAME_W / 2, l.y, GAME_W + 100, 28);
       }
@@ -543,34 +526,37 @@ export class Scene3D {
       this.put(GEO.ring, r.color, r.x, r.y, 15, size, size, 8, { glow: 1, opacity: r.life / r.maxLife });
     }
     for (const s of fx.brokenShards) {
-      this.put(GEO[3], s.color, s.x, s.y, 25, s.size, s.size, s.size * 0.6,
-        { rot: s.rot, tilt: s.rot * 1.7, glow: 0.4, opacity: s.life / s.maxLife });
+      const size = s.size * Math.min(1, (s.life / s.maxLife) * 2);
+      this.batch.shards.add(s.color, s.x, s.y, 25, size, size, s.rot, s.rot * 1.7);
     }
     for (const part of fx.particles) {
       const k = Math.max(0.01, part.life / part.maxLife);
       const size = part.size * (0.4 + k * 0.6);
-      this.put(GEO.box, part.color, part.x, part.y, 30, size, size, size, { rot: k * 4, tilt: k * 3, glow: 1 });
+      this.batch.bits.add(part.color, part.x, part.y, 30, size, size, k * 4, k * 3);
     }
   }
 
-  attract(attract) {
-    for (const sp of attract.splats) {
-      this.put(GEO.disc, sp.color, sp.x, sp.y, -60, 34, 34, 1,
-        { glow: 0.4, opacity: Math.min(0.4, (sp.life / sp.maxLife) * 0.45) });
-    }
-    for (const b of attract.bullets) {
-      this.put(GEO[1], "#ffe047", b.x, b.y, 10, 11, 5, 5, { rot: Math.atan2(b.vy, b.vx), glow: 1 });
-    }
-    for (const d of attract.dodos) {
-      this.enemy({
-        x: d.x, y: d.y, knockX: 0, squash: 0, hitFlash: 0, phase: d.phase, r: d.isBloater ? 22 : 16,
-        isBloater: d.isBloater, juiceColor: d.color, archetype: "clay_dodo", stage: "HOLD"
-      });
-    }
-    this.model("hero_6", 165, attract.shipY, 20, 34,
-      { sx: attract.squashX, sy: attract.squashY, rot: attract.shipDir * 0.18, yaw: 0.25 + Math.sin(this.time * 2) * 0.2 });
-    for (const sp of attract.sparks) {
-      this.put(GEO.box, sp.color, sp.x, sp.y, 20, 5, 5, 5, { glow: 1, opacity: sp.life / 0.45 });
+  // Title screen: the hero, trying on every shape, against the whole gang.
+  keyArt() {
+    const t = this.time;
+    const bob = (k, size = 6) => Math.sin(t * 2 + k) * size;
+    const shapes = [3, 4, 5, 6, 8];
+    const turn = t / 1.7;
+    const pop = 1 + Math.max(0, 1 - (turn % 1) * 5) * 0.25;
+    const y = 316 + bob(0);
+    this.batch.halo.add("#36c8ff", 178, y, -60, 90 + Math.sin(t * 20) * 6);
+    this.put(GEO.cone, "#8ff0ff", 158, y, -20, 20, 70 + Math.sin(t * 24) * 10, 20, { rot: -Math.PI / 2, glow: 1.4 });
+    this.model(`hero_${shapes[Math.floor(turn) % shapes.length]}`, 262, y, 20, 74 * pop, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
+
+    this.foe("rex_cluck", 728, 322 + bob(1, 4), -160, 92, 0);
+    this.foe("dj_mirror", 868, 222 + bob(2), -260, 48, 0).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
+    this.foe("ptero", 604, 246 + bob(3, 9), 0, 30, 0, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
+    this.foe("clay_dodo", 612, 398 + bob(4), 30, 32, 0, { blink: 2 });
+    this.foe("santa_chicken", 846, 418 + bob(5), 30, 34, 0);
+    this.foe("disco_bot", 908, 340 + bob(6), 0, 27, 0);
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.45 + i / 3) % 1;
+      this.enemyBullet({ x: 570 - k * 190, y: 270 + i * 46, vx: -1, vy: 0, r: 8 * Math.sin(k * Math.PI), isParryOrb: i === 1 });
     }
   }
 }

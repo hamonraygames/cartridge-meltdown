@@ -16,12 +16,15 @@ import {
   GAME_H,
   MAX_PARTICLES,
   MAX_RINGS,
-  MAX_FLOAT_TEXTS,
   MAX_SPLATTERS,
   MAX_BROKEN_SHARDS,
   MAX_DODGE_RIPPLES,
   MAX_GRAZE_ARCS
 } from "../config.js";
+
+// The HUD's shape meter, in playfield pixels.
+const REWARD_X = 90;
+const REWARD_Y = 58;
 
 export class EffectsSystem {
   /** @param {import("../Game.js").GameContext} ctx shared game context */
@@ -49,6 +52,15 @@ export class EffectsSystem {
     if (duration > fb.slowMoTimer || scale < fb.slowMoScale) {
       fb.slowMoTimer = Math.max(fb.slowMoTimer, duration);
       fb.slowMoScale = Math.min(fb.slowMoScale, scale);
+    }
+  }
+
+  // Green sparks that fly from a kill into the shape meter.
+  spawnReward(x, y, count) {
+    const rewards = this.ctx.state.effects.rewards;
+    for (let i = 0; i < count && rewards.length < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      rewards.push({ x, y, fromX: x + Math.cos(a) * 30, fromY: y + Math.sin(a) * 30, t: -i * 0.04 });
     }
   }
 
@@ -120,20 +132,6 @@ export class EffectsSystem {
     }
   }
 
-  spawnFloatText(x, y, text, color = "#ffffff", size = 16) {
-    const texts = this.ctx.state.effects.floatTexts;
-    let adjustedY = y;
-    for (let i = 0; i < texts.length; i++) {
-      const other = texts[i];
-      if (Math.abs(other.x - x) < 150 && Math.abs(other.y - adjustedY) < 22) {
-        adjustedY -= 24;
-      }
-    }
-    adjustedY = Math.max(58, Math.min(GAME_H - 36, adjustedY));
-    if (texts.length >= MAX_FLOAT_TEXTS) texts.shift();
-    texts.push({ x, y: adjustedY, text, color, size, life: 0.98, maxLife: 0.98 });
-  }
-
   spawnDodgeRipple(x, y, dir, isWall = false) {
     const ripples = this.ctx.state.effects.dodgeRipples;
     if (ripples.length >= MAX_DODGE_RIPPLES) ripples.shift();
@@ -172,6 +170,14 @@ export class EffectsSystem {
   update(dt) {
     const fx = this.ctx.state.effects;
 
+    for (let i = fx.rewards.length - 1; i >= 0; i--) {
+      const r = fx.rewards[i];
+      r.t += dt;
+      const k = Math.min(1, Math.max(0, r.t / 0.65)) ** 2;
+      r.x = r.fromX + (REWARD_X - r.fromX) * k;
+      r.y = r.fromY + (REWARD_Y - r.fromY) * k;
+      if (k === 1) fx.rewards.splice(i, 1);
+    }
     for (let i = fx.particles.length - 1; i >= 0; i--) {
       const p = fx.particles[i];
       p.life -= dt;
@@ -208,12 +214,6 @@ export class EffectsSystem {
       const t = 1 - Math.max(0, r.life / r.maxLife);
       r.r = r.startR + (r.endR - r.startR) * t;
       if (r.life <= 0) fx.rings.splice(i, 1);
-    }
-    for (let i = fx.floatTexts.length - 1; i >= 0; i--) {
-      const f = fx.floatTexts[i];
-      f.life -= dt;
-      f.y -= 42 * dt;
-      if (f.life <= 0) fx.floatTexts.splice(i, 1);
     }
   }
 }

@@ -33,8 +33,7 @@ import {
   MAX_SWEEPING_GATES,
   JUICE_COLORS,
   SHAPE_TIERS,
-  isEnemyVulnerable,
-  pickQuip
+  isEnemyVulnerable
 } from "../config.js";
 
 export class EncounterSystem {
@@ -70,7 +69,7 @@ export class EncounterSystem {
       fx.triggerShake(0.36, 9);
       fx.triggerEdgeFlash(cmd.era.accent, 0.36);
       fx.spawnRing(GAME_W * 0.5, GAME_H * 0.5, 20, 620, cmd.era.accent, 0.5);
-      game.showTicker(`${cmd.era.code} // ${cmd.era.name}`, cmd.era.subtitle, cmd.era.accent, 3.0);
+      game.showWorldCard();
       sfx.cartridgeSlam();
     } else if (cmd.type === "OVERDRIVE_LOOP") {
       s.era = cmd.era;
@@ -78,7 +77,7 @@ export class EncounterSystem {
       fx.triggerShake(0.42, 10);
       fx.triggerEdgeFlash("#ffe600", 0.4);
       fx.spawnRing(GAME_W * 0.5, GAME_H * 0.5, 20, 620, "#ffe600", 0.5);
-      game.showTicker(`OVERDRIVE LOOP ${cmd.loop + 1}!`, `${cmd.era.name} — ALL 4 BOSSES SUPERCHARGED!`, "#ffe600", 3.2);
+      game.showWorldCard();
       sfx.shapeUp();
     } else if (cmd.type === "SPAWN_FORMATION") {
       this.spawnFormation(cmd);
@@ -120,6 +119,7 @@ export class EncounterSystem {
         hitFlash: 0,
         squash: 0,
         loop: cmd.loop,
+        pace: cmd.pace,
         beat: "SHOWTIME",
         beatTimer: 0.9,
         patternIndex: 0,
@@ -132,14 +132,6 @@ export class EncounterSystem {
         jitterY: 0
       };
 
-      game.showTicker(
-        `BOSS // ${cmd.bossName} (LOOP ${cmd.loop + 1})`,
-        cmd.hasWings
-          ? "DESTROY THE ARMORED WINGS TO CRIPPLE ATTACKS & DROP GOLD ORBS!"
-          : "SHOOT HOMING SEEKERS • PARRY GOLD ORBS • CRUSH VULNERABLE!",
-        s.era.accent,
-        3.5
-      );
       fx.triggerEdgeFlash(s.era.accent, 0.34);
       fx.triggerShake(0.4, 9);
       sfx.cartridgeSlam();
@@ -212,7 +204,20 @@ export class EncounterSystem {
       });
     };
 
-    if (cmd.pattern === "firing_line") {
+    if (cmd.pattern === "line") {
+      const gap = Math.min(96, 390 / cmd.count);
+      for (let i = 0; i < cmd.count; i++) {
+        const y = GAME_H * 0.5 + (i - (cmd.count - 1) / 2) * gap;
+        makeEnemy({
+          startX: GAME_W + 60 + i * 34,
+          startY: y,
+          slotX: i % 2 ? 735 : 680,
+          slotY: y,
+          phase: i * 0.6,
+          shootDelay: 1.1 + i * 0.5
+        });
+      }
+    } else if (cmd.pattern === "firing_line") {
       const topToBot = Math.random() < 0.5;
       const span = BOTTOM_BOUND - TOP_BOUND - 76;
       for (let i = 0; i < 5; i++) {
@@ -239,12 +244,6 @@ export class EncounterSystem {
           shootDelay: 0.75 + i * 0.22
         });
       }
-      this.ctx.game.showTicker(
-        "FORMATION // DOUBLE FIRING LINE",
-        "POP THE JUICE BLOATERS INSIDE TO CHAIN-WIPE THE SQUAD!",
-        s.era.accent,
-        2.3
-      );
     } else if (cmd.pattern === "v_wedge") {
       const slots = [
         { dx: -95, dy: 0 },
@@ -256,7 +255,7 @@ export class EncounterSystem {
         { dx: 68, dy: 0 },
         { dx: 68, dy: 162 }
       ];
-      for (let i = 0; i < slots.length; i++) {
+      for (let i = 0; i < Math.min(cmd.count || 8, slots.length); i++) {
         const sl = slots[i];
         const sy = Math.max(TOP_BOUND + 26, Math.min(BOTTOM_BOUND - 26, GAME_H * 0.5 + sl.dy));
         makeEnemy({
@@ -269,12 +268,6 @@ export class EncounterSystem {
           isParryShooter: i === 0 || i === 6
         });
       }
-      this.ctx.game.showTicker(
-        "FORMATION // HEAVY V-WEDGE",
-        "WEAVE THE CHEVRON — PARRY THE LEAD GOLD ORBS!",
-        s.era.accent,
-        2.2
-      );
     } else if (cmd.pattern === "orbit_wheel") {
       const cx = 735;
       const cy = GAME_H * 0.5;
@@ -306,12 +299,6 @@ export class EncounterSystem {
           orbitRadius: 92
         });
       }
-      this.ctx.game.showTicker(
-        "FORMATION // ORBITING WHEEL",
-        "SNIPE THE CORE TO CHAIN-DETONATE ALL 8 GUARDIANS!",
-        s.era.accent,
-        2.3
-      );
     } else {
       for (let i = 0; i < 4; i++) {
         const sx = 615 + i * 70;
@@ -332,14 +319,21 @@ export class EncounterSystem {
           isParryShooter: i === 2
         });
       }
-      this.ctx.game.showTicker("FORMATION // PINCER SPLIT", "NO WALL CAMPING — STAY SHARP IN THE CENTER!", s.era.accent, 2.2);
     }
 
     const bloaterSlots = [
       { x: 640, y: GAME_H * 0.36 },
       { x: 710, y: GAME_H * 0.66 }
     ];
-    for (let b = 0; b < bloaterSlots.length; b++) {
+    // Only some of the squad shoots, and only some of those drop gold.
+    const step = spawned.length / Math.max(1, cmd.shooters);
+    const armed = new Set(Array.from({ length: cmd.shooters }, (_, i) => spawned[Math.floor((i + 0.5) * step)]));
+    let golden = cmd.gold;
+    for (const e of spawned) {
+      if (!armed.has(e)) e.shootTimer = Infinity;
+      e.isParryShooter = armed.has(e) && golden-- > 0;
+    }
+    for (let b = 0; b < cmd.bloaters; b++) {
       const slot = bloaterSlots[b];
       makeEnemy({
         archetype: "juice_bloater",
@@ -368,7 +362,6 @@ export class EncounterSystem {
     const s = this.ctx.state;
     const warnings = s.hazards.swoopWarnings;
     const fid = cmd.formationId;
-    this.ctx.game.showTicker("WILD AMBUSH!!", "WATCH THE WARNING CHEVRONS — BLAST THE SWOOPERS!", "#ffe600", 2.1);
 
     let queued = 0;
     for (let i = 0; i < cmd.count; i++) {
@@ -377,8 +370,8 @@ export class EncounterSystem {
       warnings.push({
         formationId: fid,
         y,
-        delay: 0.12 + i * 0.26,
-        warnTimer: 0.42,
+        delay: 0.12 + i * cmd.gap,
+        warnTimer: cmd.warn,
         archetype: cmd.archetype,
         hp: cmd.hp,
         speed: cmd.speed,
@@ -411,7 +404,6 @@ export class EncounterSystem {
         this.ctx.combat.gainMomentum(26);
         this.ctx.sfx.waveClear();
         this.ctx.fx.triggerEdgeFlash("#52ff9c", 0.22);
-        this.ctx.fx.spawnFloatText(GAME_W * 0.5, 118, `WAVE CLEAR! +${1000 * s.run.noHitMult}`, "#52ff9c", 22);
       }
     }
   }
@@ -537,13 +529,9 @@ export class EncounterSystem {
           if (Math.hypot(b.x - ex, b.y - e.y) < e.r + b.r) {
             e.hp -= b.dmg;
             e.hitFlash = 0.08;
-            if (b.kind !== "auto") {
-              e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
-              e.squash = 1.0;
-              fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
-            } else {
-              fx.spawnParticles(b.x, b.y, b.color, 1, 85, 55);
-            }
+            e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
+            e.squash = 1.0;
+            fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
             if (!b.pierce) pBullets.splice(j, 1);
             else b.pierce = false;
             if (e.hp <= 0) break;
@@ -567,10 +555,6 @@ export class EncounterSystem {
           fx.spawnRing(e.x, e.y, 12, 155, e.juiceColor, 0.34);
           fx.spawnRing(e.x, e.y, 6, 95, "#ffffff", 0.24);
           fx.spawnParticles(e.x, e.y, e.juiceColor, 34, 300);
-
-          const label =
-            s.combat.juiceChainCount >= 2 ? `JUICE CHAIN x${s.combat.juiceChainCount}! ${pickQuip("juice")}` : pickQuip("juice");
-          fx.spawnFloatText(e.x, e.y - 22, label, e.juiceColor, s.combat.juiceChainCount >= 2 ? 20 : 17);
 
           for (let k = 0; k < enemies.length; k++) {
             const other = enemies[k];
@@ -599,7 +583,6 @@ export class EncounterSystem {
         }
 
         if (e.isWheelCore) {
-          fx.spawnFloatText(e.x, e.y - 18, "CORE CHAIN DETONATION!", "#ffe047", 18);
           for (let k = 0; k < enemies.length; k++) {
             const other = enemies[k];
             if (other !== e && other.wheelCoreId === e.wheelCoreId) {
@@ -610,6 +593,7 @@ export class EncounterSystem {
         }
 
         combat.awardKillProgress(e.isWheelCore || e.isBloater);
+        fx.spawnReward(e.x, e.y, e.isWheelCore || e.isBloater ? 3 : 1);
         this.registerFormationMemberGone(e.formationId, true);
         enemies.splice(i, 1);
         continue;
@@ -761,7 +745,6 @@ export class EncounterSystem {
       fx.spawnRing(wx, wy, 10, 125, "#ffe600", 0.38);
       fx.spawnParticles(wx, wy, "#ff9f1c", 28, 280);
       fx.spawnBrokenPolygonShards(wx, wy, "#ffe600", 9);
-      fx.spawnFloatText(wx - 20, wy - 16, `${pickQuip("wing")} +1500`, "#ffe600", 18);
 
       this.ctx.combat.addEnemyBullet({
         x: wx - 24,
@@ -840,12 +823,11 @@ export class EncounterSystem {
       this.ctx.game.clearEnemyThreats();
       fx.spawnRing(boss.x, boss.y, boss.r * 0.6, boss.r + 140, "#ffe600", 0.45);
       fx.spawnParticles(boss.x, boss.y, "#ffe600", 30, 290);
-      fx.spawnFloatText(boss.x - 30, boss.y - boss.r - 12, "PHASE 2 — ENRAGED!", "#ffe600", 20);
       boss.beat = "SHOWTIME";
       boss.beatTimer = 0.8;
     }
 
-    const paceMult = (boss.phaseBroken ? 1.18 : 1.0) * (1 + boss.loop * 0.12);
+    const paceMult = boss.pace * (boss.phaseBroken ? 1.18 : 1.0) * (1 + boss.loop * 0.12);
 
     if (boss.x > boss.targetX) {
       boss.x -= 170 * dt;
@@ -909,10 +891,8 @@ export class EncounterSystem {
           const wx = boss.x + w.dx;
           const wy = boss.y + w.dy;
           if (Math.hypot(b.x - wx, b.y - wy) < w.r + b.r) {
-            if (b.kind !== "auto") {
-              if (boss.beat === "SHOWTIME") sfx.shieldClink();
-              else if (boss.beat === "RECOVERY") sfx.critHit();
-            }
+            if (boss.beat === "SHOWTIME") sfx.shieldClink();
+            else if (boss.beat === "RECOVERY") sfx.critHit();
             this.damageBossWing(w, b.dmg * dmgMult, b.x, b.y, sparkColor);
             this.ctx.game.addScore(18);
             if (!b.pierce) {
@@ -928,15 +908,13 @@ export class EncounterSystem {
       if (hitWing) continue;
 
       if (Math.hypot(b.x - boss.x, b.y - boss.y) < boss.r + b.r) {
-        if (b.kind !== "auto") {
-          if (boss.beat === "SHOWTIME") sfx.shieldClink();
-          else if (boss.beat === "RECOVERY") sfx.critHit();
-        }
+        if (boss.beat === "SHOWTIME") sfx.shieldClink();
+        else if (boss.beat === "RECOVERY") sfx.critHit();
         boss.hp -= b.dmg * dmgMult;
         boss.hitFlash = 0.05;
-        if (b.kind !== "auto" && boss.beat !== "SHOWTIME") boss.squash = 0.7;
+        if (boss.beat !== "SHOWTIME") boss.squash = 0.7;
         this.ctx.game.addScore(boss.beat === "RECOVERY" ? 24 : 12);
-        fx.spawnParticles(b.x, b.y, sparkColor, b.kind === "auto" ? 1 : 4, 150, 90);
+        fx.spawnParticles(b.x, b.y, sparkColor, 4, 150, 90);
         pBullets.splice(j, 1);
       }
     }
@@ -959,15 +937,12 @@ export class EncounterSystem {
       this.ctx.game.bumpNoHitMultiplier();
       const baseBonus = 4500 * (boss.loop + 1);
       this.ctx.game.addScore(baseBonus);
-      s.feedback.victoryBannerBonus = baseBonus * s.run.noHitMult;
 
       this.ctx.game.clearEnemyThreats();
       this.ctx.combat.awardKillProgress(true);
       s.feedback.hitstop = 0.14;
       fx.triggerSlowMo(0.75, 0.35);
       sfx.bossFanfare();
-      s.feedback.victoryBannerName = boss.name;
-      s.feedback.victoryBannerTimer = 2.15;
     }
   }
 
@@ -980,7 +955,7 @@ export class EncounterSystem {
     const sfx = this.ctx.sfx;
     const combat = this.ctx.combat;
 
-    const speedBase = (222 + boss.loop * 20) * (boss.phaseBroken ? 1.1 : 1.0);
+    const speedBase = (222 + boss.loop * 20) * boss.pace * (boss.phaseBroken ? 1.1 : 1.0);
     const liveWings = this.getAliveWings();
 
     const spawnHomingSeeker = (x, y, speed) => {
@@ -997,10 +972,10 @@ export class EncounterSystem {
       });
     };
 
-    const fireBulletWall = (speed, gapHalf = 64, withSeeker = false) => {
+    const fireBulletWall = (speed, gapHalf = 64, withSeeker = false, spacing = 46) => {
       boss.wallGapY += (Math.random() < 0.5 ? -1 : 1) * 76;
       boss.wallGapY = Math.max(TOP_BOUND + 76, Math.min(BOTTOM_BOUND - 76, boss.wallGapY));
-      for (let y = TOP_BOUND + 18; y <= BOTTOM_BOUND - 18; y += 46) {
+      for (let y = TOP_BOUND + 18; y <= BOTTOM_BOUND - 18; y += spacing) {
         if (Math.abs(y - boss.wallGapY) < gapHalf) continue;
         combat.addEnemyBullet({ x: boss.x - 40, y, vx: -speed, vy: 0, r: 7.8 });
       }
@@ -1055,8 +1030,10 @@ export class EncounterSystem {
 
     if (t === "rex_cluck") {
       if (patternIdx % 2 === 0) {
-        boss.attackStepTimer = 0.78 / paceMult;
-        fireBulletWall(speedBase * 0.9, 68, true);
+        // First time you meet this boss: thinner walls, further apart, and no missiles.
+        const gentle = boss.loop === 0;
+        boss.attackStepTimer = (gentle ? 1.25 : 0.78) / paceMult;
+        fireBulletWall(speedBase * 0.9, gentle ? 92 : 68, !gentle, gentle ? 72 : 46);
       } else {
         boss.attackStepTimer = 1.25 / paceMult;
         spawnClusterBomb(boss.y);

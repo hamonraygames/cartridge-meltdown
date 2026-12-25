@@ -16,8 +16,7 @@ import {
   TOP_BOUND,
   BOTTOM_BOUND,
   PARRY_RADIUS,
-  STYLE_RANKS,
-  isEnemyVulnerable
+  STYLE_RANKS
 } from "../config.js";
 import { Scene3D } from "./Scene3D.js";
 import { Overlay } from "../ui/Overlay.js";
@@ -68,104 +67,62 @@ export class Renderer {
       return;
     }
 
-    // 1. Wild swooper warning chevrons
+    const now = performance.now();
+    const p = state.player;
+
+    // Swooper about to fly in on this row
     for (const w of state.hazards.swoopWarnings) {
       if (w.delay > 0) continue;
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.05);
-      ctx.save();
-      ctx.globalAlpha = pulse;
-      ctx.fillStyle = "#ffe600";
-      ctx.font = "bold 18px Fredoka, sans-serif";
-      ctx.fillText("<!", GAME_W - 36, w.y + 6);
-      ctx.restore();
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(now * 0.014 + i));
+        this.chevron(GAME_W - 26 - i * 20, w.y, 12, "#ff2a4d");
+      }
+      ctx.globalAlpha = 1;
     }
 
-    // 2. Static enemy laser guns
+    // Laser about to fire: a band that narrows onto the beam
     for (const l of state.hazards.lasers) {
-      if (l.telegraph > 0) {
-        const ratio = Math.max(0, Math.min(1, 1 - l.telegraph / l.maxTelegraph));
-        const pulse = 0.45 + 0.5 * Math.sin(performance.now() * 0.04);
-        ctx.save();
-        ctx.setLineDash([14, 8]);
-        ctx.strokeStyle = `rgba(255, 42, 133, ${pulse})`;
-        ctx.lineWidth = 2 + ratio * 3;
-        ctx.beginPath();
-        ctx.moveTo(0, l.y);
-        ctx.lineTo(GAME_W, l.y);
-        ctx.stroke();
-        ctx.restore();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 12px Fredoka, sans-serif";
-        ctx.fillText("LASER!", GAME_W - 74, l.y + 4);
-      }
+      if (l.telegraph <= 0) continue;
+      const left = Math.max(0, l.telegraph / l.maxTelegraph);
+      ctx.fillStyle = `rgba(255, 31, 74, ${0.16 + 0.12 * Math.sin(now * 0.04)})`;
+      ctx.fillRect(0, l.y - 13 - left * 26, GAME_W, 26 + left * 52);
+      this.dashes([[0, l.y, GAME_W, l.y]], "#ff1f4a", 2 + (1 - left) * 3);
     }
 
-    // 3. Sweeping laser gates
+    // Sweeping gates: the green lane is safe
     for (const g of state.hazards.sweepingGates) {
-      const yTop = g.centerY - g.halfGap;
-      const yBot = g.centerY + g.halfGap;
-      if (g.telegraph > 0) {
-        const pulse = 0.45 + 0.5 * Math.sin(performance.now() * 0.045);
-        ctx.save();
-        ctx.fillStyle = "rgba(56, 249, 255, 0.07)";
-        ctx.fillRect(0, yTop, GAME_W, g.halfGap * 2);
-        ctx.setLineDash([12, 8]);
-        ctx.strokeStyle = `rgba(255, 42, 133, ${pulse})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(0, yTop);
-        ctx.lineTo(GAME_W, yTop);
-        ctx.moveTo(0, yBot);
-        ctx.lineTo(GAME_W, yBot);
-        ctx.stroke();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = "rgba(82, 255, 156, 0.14)";
-        ctx.fillRect(0, yTop, GAME_W, g.halfGap * 2);
-      }
+      const top = g.centerY - g.halfGap;
+      const bottom = g.centerY + g.halfGap;
+      ctx.fillStyle = "rgba(82, 255, 156, 0.14)";
+      ctx.fillRect(0, top, GAME_W, g.halfGap * 2);
+      if (g.telegraph > 0) this.dashes([[0, top, GAME_W, top], [0, bottom, GAME_W, bottom]], "#ff1f4a", 3);
     }
 
-    // 4. Enemies, boss & enemy bullets (before the parry spotlight dim)
     for (const e of state.entities.enemies) this.drawEnemy(e);
-    this.drawBoss(state);
+    this.drawBossWings(state.encounter.boss);
 
-    const p = state.player;
     for (const b of state.entities.enemyBullets) {
-      const inParry = state.phase === "PLAYING" && Math.hypot(b.x - p.x, b.y - p.y) <= PARRY_RADIUS;
+      const distance = Math.hypot(b.x - p.x, b.y - p.y);
+      const inReach = state.phase === "PLAYING" && distance <= PARRY_RADIUS;
 
       if (b.isRicochet && b.bouncesLeft > 0) {
-        const targetWallY = b.vy < 0 ? TOP_BOUND + 6 : BOTTOM_BOUND - 6;
-        const tWall = (targetWallY - b.y) / b.vy;
-        if (tWall > 0 && tWall < 1.3) {
-          const hitX = b.x + b.vx * tWall;
-          ctx.save();
-          ctx.setLineDash([5, 6]);
-          ctx.strokeStyle = "rgba(56, 249, 255, 0.32)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(b.x, b.y);
-          ctx.lineTo(hitX, targetWallY);
-          ctx.lineTo(hitX + b.vx * 0.45, targetWallY - b.vy * 0.45);
-          ctx.stroke();
-          ctx.restore();
+        const wallY = b.vy < 0 ? TOP_BOUND + 6 : BOTTOM_BOUND - 6;
+        const t = (wallY - b.y) / b.vy;
+        if (t > 0 && t < 1.3) {
+          const hitX = b.x + b.vx * t;
+          this.dashes([[b.x, b.y, hitX, wallY], [hitX, wallY, hitX + b.vx * 0.45, wallY - b.vy * 0.45]], "rgba(255, 90, 120, 0.6)", 1.5);
         }
       }
-
-      if (inParry) {
-        ctx.strokeStyle = "#ffe047";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r + 8, 0, Math.PI * 2);
-        ctx.stroke();
+      // The ring closes on the coin; when it touches, flip.
+      if (b.isParryOrb && b.x > p.x - 20 && !inReach && distance < 270) {
+        const gap = Math.min(60, (distance - PARRY_RADIUS) * 0.28);
+        this.circle(b.x, b.y, b.r + 9 + gap, "#ffcf3f", 3, 1 - gap / 80);
       }
-      if (b.isClusterBomb) {
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 10px Fredoka, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("SHOOT!", b.x, b.y - b.r - 8);
-        ctx.textAlign = "left";
-      }
+      if (inReach) this.circle(b.x, b.y, b.r + 9, "#ffffff", 4);
+      if (b.isClusterBomb) this.crosshair(b.x, b.y, b.r + 14 + Math.sin(now * 0.01) * 2);
+    }
+    if (state.tutorial && state.tutorial.step === 2) {
+      for (const e of state.entities.enemies) this.crosshair(e.x, e.y, e.r + 16 + Math.sin(now * 0.01) * 3);
     }
 
     // 5. Anime parry micro-spotlight dim + diagonal speed lines
@@ -239,20 +196,7 @@ export class Renderer {
       this.drawPlayer(state);
     }
 
-    // 8. Floating callouts
-    ctx.textAlign = "center";
-    for (const f of state.effects.floatTexts) {
-      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
-      ctx.fillStyle = f.color;
-      ctx.font = `700 ${f.size}px Fredoka, sans-serif`;
-      ctx.lineWidth = 4;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#2b1650";
-      ctx.strokeText(f.text, f.x, f.y);
-      ctx.fillText(f.text, f.x, f.y);
-    }
-    ctx.globalAlpha = 1;
-    ctx.textAlign = "left";
+    for (const r of state.effects.rewards) this.drawSpark(r.x, r.y, 6);
 
     // END world shake transform
     ctx.restore();
@@ -273,64 +217,101 @@ export class Renderer {
     this.drawDebugOverlay(state);
   }
 
+  circle(x, y, r, color, width, alpha = 1) {
+    const ctx = this.ctx;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // "Shoot this"
+  crosshair(x, y, r) {
+    this.circle(x, y, r, "#8fe8ff", 2.5);
+    const ctx = this.ctx;
+    ctx.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      ctx.moveTo(x + dx * (r - 6), y + dy * (r - 6));
+      ctx.lineTo(x + dx * (r + 7), y + dy * (r + 7));
+    }
+    ctx.stroke();
+  }
+
+  chevron(x, y, size, color) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    ctx.moveTo(x + size * 0.6, y - size);
+    ctx.lineTo(x - size * 0.5, y);
+    ctx.lineTo(x + size * 0.6, y + size);
+    ctx.lineJoin = ctx.lineCap = "round";
+    for (const [width, stroke] of [[10, "#2b1650"], [5.5, color]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+  }
+
+  dashes(lines, color, width) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setLineDash([14, 8]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of lines) {
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // A green four-point star: "this is good for you".
+  drawSpark(x, y, r) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const d = i % 2 ? r * 0.42 : r;
+      ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#10482a";
+    ctx.stroke();
+    ctx.fillStyle = "#62f28f";
+    ctx.fill();
+  }
+
   // ===================================================================
   // ENEMY & BOSS LABELS (bodies are drawn by Scene3D)
   // ===================================================================
   drawEnemy(e) {
-    if (e.isBloater || e.maxHp < 14 || !isEnemyVulnerable(e)) return;
-    const ctx = this.ctx;
-    const bw = 42;
-    const x = e.x + e.knockX - bw / 2;
-    const y = e.y - e.r - 16;
-    ctx.fillStyle = "rgba(0,0,0,0.72)";
-    ctx.fillRect(x, y, bw, 5);
-    ctx.fillStyle = "#ffe047";
-    ctx.fillRect(x, y, bw * Math.max(0, e.hp / e.maxHp), 5);
+    this.healthBar(e.x + e.knockX, e.y - e.r * 1.25 - 20, e.r * 2, e.hp / e.maxHp, "#ff3b5c");
   }
 
-  // ===================================================================
-  // BOSSES
-  // ===================================================================
-  drawBossWings(boss) {
+  healthBar(x, y, width, ratio, color) {
     const ctx = this.ctx;
+    const bar = (inset, w, fill) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2 + inset, y + inset, w, 9 - inset * 2, 5);
+      ctx.fill();
+    };
+    bar(0, width, "#2b1650");
+    if (ratio > 0) bar(2, Math.max(5, (width - 4) * Math.min(1, ratio)), color);
+  }
+
+  drawBossWings(boss) {
+    if (!boss) return;
     for (const w of boss.wings || []) {
       if (w.destroyed) continue;
-      const bw = 38;
-      const by = w.dy + (w.id === "top" ? -w.r - 12 : w.r + 7);
-      ctx.fillStyle = "rgba(0,0,0,0.8)";
-      ctx.fillRect(w.dx - bw / 2, by, bw, 5);
-      ctx.fillStyle = "#38f9ff";
-      ctx.fillRect(w.dx - bw / 2, by, bw * Math.max(0, w.hp / w.maxHp), 5);
+      const y = boss.y + boss.jitterY + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
+      this.healthBar(boss.x + boss.jitterX + w.dx, y, 46, w.hp / w.maxHp, "#38f9ff");
     }
-  }
-
-  drawBoss(state) {
-    const ctx = this.ctx;
-    const boss = state.encounter.boss;
-    if (!boss) return;
-    ctx.save();
-    // Jitter was rolled in EncounterSystem.updateBoss — read-only here.
-    ctx.translate(boss.x + boss.jitterX, boss.y + boss.jitterY);
-    this.drawBossWings(boss);
-
-    if (!boss.dying) {
-      ctx.font = "bold 13px Fredoka, sans-serif";
-      ctx.textAlign = "center";
-      const beatLabel =
-        boss.beat === "SHOWTIME"
-          ? "SHIELDED — WATCH THIS!"
-          : boss.beat === "ATTACK"
-            ? boss.phaseBroken
-              ? "PHASE 2 — DODGE!"
-              : "DODGE & PARRY!"
-            : "VULNERABLE! 1.5x CRIT!";
-      ctx.fillStyle =
-        boss.beat === "SHOWTIME" ? "#4ef2ff" : boss.beat === "ATTACK" ? "#ff2a85" : "#ffe600";
-      const labelY = boss.wings && !boss.wings[1].destroyed ? boss.r + 56 : boss.r + 36;
-      ctx.fillText(beatLabel, 0, labelY);
-      ctx.textAlign = "left";
-    }
-    ctx.restore();
   }
 
   // ===================================================================
@@ -355,8 +336,8 @@ export class Renderer {
     }
 
     if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0) return;
-    ctx.fillStyle = "rgba(78, 242, 255, 0.58)";
-    const arrowY = p.y + p.dir * 27;
+    ctx.fillStyle = "#ffffff";
+    const arrowY = p.y + p.dir * 36;
     ctx.beginPath();
     ctx.moveTo(px, arrowY + p.dir * 6);
     ctx.lineTo(px - 5, arrowY);

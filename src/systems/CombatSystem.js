@@ -17,7 +17,6 @@ import {
   GAME_W,
   GAME_H,
   PLAYER_X,
-  PLAYER_SPEED,
   TOP_BOUND,
   BOTTOM_BOUND,
   PARRY_RADIUS,
@@ -28,8 +27,7 @@ import {
   SHAPE_TIERS,
   STYLE_RANKS,
   isEnemyVulnerable,
-  getEdgeAimTilt,
-  pickQuip
+  getEdgeAimTilt
 } from "../config.js";
 
 /** Creates the fresh player object used at the start of every run. */
@@ -45,7 +43,6 @@ export function createPlayer() {
     momentum: 0,
     overdriveTimer: 0,
     invuln: 0,
-    fireTimer: 0,
     burstCooldown: 0,
     flipAnim: 0,
     squashX: 1,
@@ -101,7 +98,7 @@ export class CombatSystem {
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
     if (p.trail.length > 7) p.trail.shift();
 
-    p.y += p.dir * PLAYER_SPEED * dt;
+    p.y += p.dir * this.ctx.director.playerSpeed * dt;
 
     if (p.y <= TOP_BOUND) {
       p.y = TOP_BOUND;
@@ -135,14 +132,6 @@ export class CombatSystem {
     // Exhaust-flame jitter is decided here, in the simulation, so the
     // renderer stays free of Math.random().
     p.exhaustJit = Math.random() * 7;
-
-    // Light continuous sidearm (auto-fire)
-    p.fireTimer -= dt;
-    if (p.fireTimer <= 0) {
-      const rateMult = p.overdriveTimer > 0 ? 0.72 : 1;
-      p.fireTimer = SHAPE_TIERS[p.tier].autoRate * rateMult;
-      this.fireLightSidearm();
-    }
   }
 
   // ===================================================================
@@ -265,7 +254,7 @@ export class CombatSystem {
       this.gainMomentum(42);
       this.advanceShapeProgress(2);
       this.fireCounterLaser(p.y);
-      this.grantBubble("GOLD PARRY — BUBBLE!");
+      this.grantBubble();
     } else {
       this.ctx.game.addScore(190 * caught);
       s.feedback.hitstop = 0.048;
@@ -277,12 +266,11 @@ export class CombatSystem {
       fx.spawnRing(p.x, p.y, 14, 92, "#ffe047", 0.28);
       fx.spawnRing(p.x, p.y, 8, 62, style.color, 0.22);
       fx.spawnParticles(p.x, p.y, "#ffe047", 16, 245);
-      fx.spawnFloatText(p.x + 18, p.y - 36, `${style.name} ${pickQuip("parry")}`, style.color, 19);
 
       if (!p.hasBubble) {
         p.parryBubbleProgress++;
         if (p.parryBubbleProgress >= 3) {
-          this.grantBubble("3x PARRY — BUBBLE!");
+          this.grantBubble();
         }
       }
     }
@@ -290,7 +278,7 @@ export class CombatSystem {
     return true;
   }
 
-  grantBubble(reasonText) {
+  grantBubble() {
     const s = this.ctx.state;
     const p = s.player;
     if (p.hasBubble) return;
@@ -298,7 +286,6 @@ export class CombatSystem {
     p.parryBubbleProgress = 0;
     this.ctx.sfx.bubbleGain();
     this.ctx.fx.spawnRing(p.x, p.y, 12, 68, "#38f9ff", 0.32);
-    this.ctx.fx.spawnFloatText(p.x + 15, p.y - 54, reasonText || "SHIELD BUBBLE UP!", "#38f9ff", 15);
   }
 
   /** Gold-orb parry reward: a full-width counter-laser that shreds the row. */
@@ -321,7 +308,6 @@ export class CombatSystem {
     fx.triggerShake(0.32, 11);
     fx.triggerEdgeFlash("#ffe600", 0.32);
     fx.spawnRing(p.x, y, 16, 134, "#ffe600", 0.34);
-    fx.spawnFloatText(p.x + 88, y - 28, `MEGA COUNTER! ${pickQuip("parry")}`, "#ffe600", 20);
 
     const beamDmg = 50 + p.tier * 7;
 
@@ -368,6 +354,14 @@ export class CombatSystem {
 
     if (p.invuln > 0) return;
 
+    if (s.tutorial) {
+      s.tutorial.hit = true;
+      p.invuln = 0.8;
+      sfx.heavyHurt();
+      fx.triggerEdgeFlash("#ff2a55", 0.3);
+      return;
+    }
+
     if (p.hasBubble) {
       p.hasBubble = false;
       p.invuln = 1.2;
@@ -379,7 +373,6 @@ export class CombatSystem {
       fx.triggerEdgeFlash("#38f9ff", 0.32);
       fx.spawnRing(p.x, p.y, 14, 240, "#38f9ff", 0.35);
       fx.spawnParticles(p.x, p.y, "#38f9ff", 28, 290);
-      fx.spawnFloatText(p.x + 20, p.y - 34, pickQuip("bubble"), "#38f9ff", 20);
       return;
     }
 
@@ -406,13 +399,6 @@ export class CombatSystem {
 
       fx.spawnRing(p.x, p.y, 12, 235, "#ff3b6b", 0.35);
       fx.spawnParticles(p.x, p.y, "#ff5c77", 28, 280);
-      fx.spawnFloatText(
-        p.x + 16,
-        p.y - 30,
-        p.tier === 0 ? "LAST CORNER!! 1 HIT LEFT!" : pickQuip("hurt"),
-        p.tier === 0 ? "#ff3b6b" : "#ffe047",
-        20
-      );
     } else {
       fx.spawnBrokenPolygonShards(p.x, p.y, "#ff3b6b", 16);
       fx.spawnParticles(p.x, p.y, "#ff3b6b", 48, 350);
@@ -443,7 +429,6 @@ export class CombatSystem {
       fx.triggerEdgeFlash("#ffe047", 0.3);
       fx.spawnRing(p.x, p.y, 12, 120, "#ffe047", 0.4);
       fx.spawnParticles(p.x, p.y, "#ffe047", 20, 240);
-      fx.spawnFloatText(p.x + 15, p.y - 34, "OVERDRIVE!", "#ffe047", 22);
     }
   }
 
@@ -466,13 +451,6 @@ export class CombatSystem {
       fx.triggerEdgeFlash(SHAPE_TIERS[p.tier].color, 0.25);
       fx.spawnRing(p.x, p.y, 12, 95, SHAPE_TIERS[p.tier].color, 0.35);
       fx.spawnParticles(p.x, p.y, SHAPE_TIERS[p.tier].color, 18, 220);
-      fx.spawnFloatText(
-        p.x + 22,
-        p.y - 30,
-        `SHAPE UP! ${SHAPE_TIERS[p.tier].blast}!`,
-        SHAPE_TIERS[p.tier].color,
-        18
-      );
     }
   }
 
@@ -484,7 +462,7 @@ export class CombatSystem {
   // ===================================================================
   // WEAPONS
   // ===================================================================
-  addPlayerBullet(x, y, vx, vy, dmg, r, color, kind = "auto", pierce = false, homing = 0, knockMult = 1.0) {
+  addPlayerBullet(x, y, vx, vy, dmg, r, color, kind = "blast", pierce = false, homing = 0, knockMult = 1.0) {
     const pBullets = this.ctx.state.entities.playerBullets;
     // Safe: player bullets are never added while pBullets is being iterated.
     if (pBullets.length >= MAX_PLAYER_BULLETS) pBullets.shift();
@@ -520,42 +498,6 @@ export class CombatSystem {
     bullet.grazed = false;
     eBullets.push(bullet);
     return true;
-  }
-
-  fireLightSidearm() {
-    const p = this.ctx.state.player;
-    const t = p.tier;
-    const bx = p.x + 18;
-    const by = p.y;
-    const tilt = getEdgeAimTilt(p);
-    this.ctx.sfx.lightShoot(t);
-
-    if (t <= 1) {
-      for (const a of [-0.14, 0.14]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(bx, by, Math.cos(ang) * 820, Math.sin(ang) * 820, 0.42, 3.0, "#4ef2ff", "auto");
-      }
-    } else if (t === 2) {
-      for (const a of [-0.2, 0, 0.2]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(bx, by, Math.cos(ang) * 840, Math.sin(ang) * 840, 0.38, 3.0, "#52ff9c", "auto");
-      }
-    } else if (t === 3) {
-      for (const a of [-0.25, -0.08, 0.08, 0.25]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(bx, by, Math.cos(ang) * 860, Math.sin(ang) * 860, 0.36, 2.8, "#ffe047", "auto");
-      }
-    } else if (t === 4) {
-      for (const a of [-0.3, -0.13, 0, 0.13, 0.3]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(bx, by, Math.cos(ang) * 880, Math.sin(ang) * 880, 0.38, 2.9, "#d4a6ff", "auto");
-      }
-    } else {
-      for (const a of [-0.34, -0.17, -0.05, 0.05, 0.17, 0.34]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(bx, by, Math.cos(ang) * 900, Math.sin(ang) * 900, 0.38, 2.9, "#8bf7ff", "auto");
-      }
-    }
   }
 
   fireShapeBlast(superheated = false) {
@@ -741,7 +683,6 @@ export class CombatSystem {
             this.ctx.sfx.pop(s.combat.comboChain);
             fx.spawnRing(eb.x, eb.y, 6, eb.isClusterBomb ? 58 : 34, "#ffe047", 0.24);
             fx.spawnParticles(eb.x, eb.y, "#ff9f1c", 12, 200);
-            if (eb.isClusterBomb) fx.spawnFloatText(eb.x, eb.y - 16, "DEFUSED!", "#52ff9c", 15);
             eBullets.splice(k, 1);
           }
           if (consumed) break;
