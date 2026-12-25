@@ -1,12 +1,15 @@
-# Cartridge Meltdown: Shape Up!
+# Last Corner: Shape Up!
 
-A one-button shoot-'em-up. Play: https://hamonraygames.github.io/cartridge-meltdown/
+A one-button 3D shoot-'em-up. Play: https://hamonraygames.github.io/cartridge-meltdown/
 
-The Evil Genius has trapped you in a haunted 1994 console and swaps the cartridge without warning.
+- Tap / click / Space: flip direction and fire. You only shoot when you flip.
+- Dodge red spikes. Flip into gold coins to fire a beam and earn a shield.
+- Kills grow your shape, and every new shape adds a heart.
+- Four worlds, each ending in a boss.
+- S mutes
 
-- Tap / click / Space: flip direction and fire a shape burst
-- Hold: stop and fire a laser
-- Grab green Shape Orbs to power up
-- M mutes
+Run locally: `python3 -m http.server`, then open http://localhost:8000 (needs internet for Three.js and fonts).
+
+Rebuild the models and icons with Blender: `blender -b -P assets/build_models.py`
 
 Built by Hamonray Games.

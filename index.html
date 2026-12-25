@@ -15,15 +15,17 @@
   <p id="loading">Loading…</p>
 
   <div id="ui" data-phase="TITLE">
+    <div class="corner">
+      <button class="round" id="homeBtn" type="button" title="Title screen" aria-label="Title screen"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
+      <button class="round" id="learnBtn" type="button" title="Practice" aria-label="Practice"><img src="./assets/icons/hand.png" alt="" /></button>
+      <button class="round" id="muteBtn" type="button" title="Sound" aria-label="Sound">
+        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.500 5.500c3.500 3.500 3.500 9.500 0 13"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+    </div>
+
     <section class="screen title">
       <h1 class="logo"><span>LAST</span> <span>CORNER</span><em>SHAPE UP!</em></h1>
       <div class="best"><img src="./assets/icons/trophy.png" alt="Best score" /><strong id="best"></strong></div>
-      <div class="corner">
-        <button class="round" id="learnBtn" type="button" title="Practice" aria-label="Practice"><img src="./assets/icons/hand.png" alt="" /></button>
-        <button class="round" id="muteBtn" type="button" title="Sound" aria-label="Sound">
-          <svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.500 5.500c3.500 3.500 3.500 9.500 0 13"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
-        </button>
-      </div>
       <div class="play">PLAY</div>
     </section>
 

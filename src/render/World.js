@@ -127,11 +127,12 @@ export class World {
 
     const map = canvasTexture(512, def.ground);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(9000 / TILE, 2400 / TILE);
+    map.repeat.set(9000 / TILE, 2700 / TILE);
     map.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 2400).rotateX(-Math.PI / 2),
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 2700).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
-    ground.position.set(0, FLOOR, -700);
+    // Reaches almost to the camera, which tall windows can see.
+    ground.position.set(0, FLOOR, -550);
     ground.receiveShadow = true;
     group.add(ground);
 

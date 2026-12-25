@@ -74,14 +74,18 @@ export class Tutorial {
     } else if (t.step === 1) {
       const [spike] = enemyBullets;
       if (!t.spawned) {
-        const y = this.meetY(GAME_W, 200);
-        // Only when a flip leads to open space instead of bouncing back off a wall.
-        const goingDown = predictPlayerY(p.y, p.dir, (GAME_W - p.x) / 200 + 0.02, this.ctx.director.playerSpeed, TOP_BOUND, BOTTOM_BOUND) > y;
-        if (goingDown ? y > 300 && y < 460 : y < 270 && y > 110) {
-          t.spawned = this.ctx.combat.addEnemyBullet({ x: GAME_W, y, vx: -200, vy: 0, r: 11 });
-        }
+        t.spawned = this.ctx.combat.addEnemyBullet({ x: GAME_W, y: this.meetY(GAME_W, 200), vx: -200, vy: 0, r: 11 });
       } else if (spike) {
-        if (!t.tapped && spike.x - p.x < 115) t.frozen = true;
+        if (!t.tapped) {
+          // Stays on a collision course however often you tap.
+          spike.y += (this.meetY(spike.x, 200) - spike.y) * Math.min(1, dt * 6);
+          // Not right after a wall bounce: a flip there would come straight back.
+          const room = p.dir > 0 ? p.y - TOP_BOUND : BOTTOM_BOUND - p.y;
+          if (spike.x - p.x < 115 && room > 40) {
+            spike.y = this.meetY(spike.x, 200);
+            t.frozen = true;
+          }
+        }
       } else if (t.tapped && !t.hit) {
         this.next();
       } else {
@@ -98,12 +102,14 @@ export class Tutorial {
       const orb = enemyBullets.find((b) => b.isParryOrb);
       if (!enemies.length && !t.tapped) for (const x of [600, 690, 780]) this.dodo(x, 45, GAME_W + x - 560);
       if (!t.spawned) {
-        // Launched so ship and orb meet in the middle, in front of the row of dodos.
-        if (Math.abs(this.meetY(540, 200) - MIDDLE) < 8) {
-          t.spawned = this.ctx.combat.addEnemyBullet({ x: 540, y: MIDDLE, vx: -200, vy: 0, r: 12, isParryOrb: true });
-        }
+        t.spawned = this.ctx.combat.addEnemyBullet({ x: 540, y: p.y, vx: -200, vy: 0, r: 12, isParryOrb: true });
       } else if (orb) {
-        if (!t.tapped && Math.hypot(orb.x - p.x, orb.y - p.y) < PARRY_RADIUS - 4) t.frozen = true;
+        if (!t.tapped) {
+          // Coin and dodos line up with you, so only the timing matters.
+          orb.y += (p.y - orb.y) * Math.min(1, dt * 8);
+          for (const e of enemies) e.y += (orb.y - e.y) * Math.min(1, dt * 10);
+          if (Math.hypot(orb.x - p.x, orb.y - p.y) < PARRY_RADIUS - 4) t.frozen = true;
+        }
       } else if (t.tapped && !t.hit) {
         this.next();
       } else {

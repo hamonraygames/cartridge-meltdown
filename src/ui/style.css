@@ -66,8 +66,8 @@ html, body {
 .round {
   display: grid;
   place-items: center;
-  width: calc(50 * var(--u));
-  height: calc(50 * var(--u));
+  width: max(40px, calc(50 * var(--u)));
+  height: max(40px, calc(50 * var(--u)));
   background: linear-gradient(#8f6bff, #6a3fe0);
   border: calc(3.5 * var(--u)) solid var(--ink);
   border-radius: 50%;
@@ -82,7 +82,7 @@ html, body {
 .round svg .on, .round svg .off { fill: none; stroke-width: 2.4; }
 .round .off, .muted .on { display: none; }
 .muted .off { display: inline; }
-[data-phase="TITLE"] .corner .round, [data-phase="PLAYING"][data-tutorial] #skipBtn, #copyCardBtn { pointer-events: auto; }
+[data-phase="TITLE"] .corner .round, [data-phase="GAMEOVER"] .corner .round, [data-phase="PLAYING"][data-tutorial] #skipBtn, #copyCardBtn { pointer-events: auto; }
 
 /* ---------- title ---------- */
 .logo {
@@ -118,7 +118,8 @@ html, body {
   rotate: -3deg;
 }
 .title .play { position: absolute; left: 50%; bottom: calc(32 * var(--u)); translate: -50% 0; }
-.corner { position: absolute; right: calc(16 * var(--u)); top: calc(14 * var(--u)); display: flex; gap: calc(10 * var(--u)); }
+[data-phase="PLAYING"] .corner, [data-phase="TITLE"] #homeBtn { display: none; }
+.corner { position: absolute; z-index: 1; right: calc(16 * var(--u)); top: calc(14 * var(--u)); display: flex; gap: calc(10 * var(--u)); }
 .best {
   position: absolute;
   left: calc(16 * var(--u));
@@ -209,10 +210,10 @@ html, body {
 
 /* ---------- practice ---------- */
 #hand, #keys, #steps, #skipBtn { position: absolute; display: none; }
-#hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
+[data-tutorial] #hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
 #hand img { width: 100%; rotate: -20deg; filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); animation: tap 0.75s ease-in-out infinite; }
 #hand b { position: absolute; left: 4%; top: -10%; width: 46%; aspect-ratio: 1; border: calc(4 * var(--u)) solid #fff; border-radius: 50%; animation: ripple 0.75s ease-out infinite; }
-#keys.show { display: flex; align-items: center; gap: calc(14 * var(--u)); left: calc(345 * var(--u)); top: calc((var(--y) + 18) * var(--u)); }
+[data-tutorial] #keys.show { display: flex; align-items: center; gap: calc(14 * var(--u)); left: calc(345 * var(--u)); top: calc((var(--y) + 18) * var(--u)); }
 #keys kbd { padding: calc(8 * var(--u)) calc(34 * var(--u)) calc(10 * var(--u)); font: 700 calc(15 * var(--u)) "Fredoka", sans-serif; color: var(--ink); background: #fff; border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(9 * var(--u)); animation: key 0.75s ease-in-out infinite; }
 #keys svg { width: calc(28 * var(--u)); fill: #fff; stroke: var(--ink); stroke-width: 3; }
 #keys .press { fill: var(--pink); }
@@ -264,7 +265,7 @@ html, body {
 #stats dd { font-size: calc(23 * var(--u)); }
 #again { font-size: calc(32 * var(--u)); padding-inline: calc(48 * var(--u)); transition: opacity 0.2s; }
 #again.wait { opacity: 0.4; }
-#copyCardBtn { display: none; margin-top: calc(17 * var(--u)); padding: calc(2 * var(--u)) calc(12 * var(--u)); font: 600 calc(11.5 * var(--u)) "Fredoka", sans-serif; color: #d9ccff; background: none; border: 0; border-radius: 99px; cursor: pointer; }
+#copyCardBtn { display: none; margin-top: calc(17 * var(--u)); padding: calc(2 * var(--u)) calc(12 * var(--u)); font: 600 max(12px, calc(11.5 * var(--u))) "Fredoka", sans-serif; color: #d9ccff; background: none; border: 0; border-radius: 99px; cursor: pointer; }
 #copyCardBtn:hover { color: #fff; }
 #copyCardBtn.copied { color: var(--green); }
 #copyCardBtn.failed { color: var(--gold); }

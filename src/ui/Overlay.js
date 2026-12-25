@@ -108,7 +108,7 @@ export class Overlay {
     [...$("steps").children].forEach((dot, i) => dot.classList.toggle("done", i < t.step));
   }
 
-  gameOver({ run, feedback, encounter }) {
+  gameOver({ run, feedback, encounter, era: world }) {
     this.count += (run.score - this.count) * 0.12;
     if (run.score - this.count < 5) this.count = run.score;
     text($("finalScore"), Math.floor(this.count).toLocaleString());
@@ -118,11 +118,11 @@ export class Overlay {
     $("again").classList.toggle("wait", feedback.gameOverLockout > 0);
 
     // The road through all four worlds, filled up to where you fell.
-    const waves = WAVES[run.highestEra].length;
+    const waves = WAVES[world.id].length;
     const inWorld = encounter.boss ? waves : Math.max(0, encounter.beatIndex - 1);
-    const done = run.bossesCracked >= ERAS.length ? 100 : ((run.highestEra + inWorld / (waves + 0.6)) / ERAS.length) * 100;
+    const done = ((world.id + inWorld / (waves + 0.6)) / ERAS.length) * 100;
     html($("journey"), `<div class="road"><i style="width:${done.toFixed(1)}%"></i></div>` +
-      ERAS.map((era, i) => img(era.bossType, i < run.bossesCracked ? "beaten" : i === run.highestEra ? "here" : "")).join(""));
+      ERAS.map((era, i) => img(era.bossType, i < world.id ? "beaten" : i === world.id ? "here" : "")).join(""));
 
     const stats = [["clock", formatTime(run.runTime).slice(0, 5)], ["flame", `x${run.maxNoHitMult}`], ["coin", run.perfectFlips]];
     html($("stats"), stats.map(([name, value]) => `<div>${img(name)}<dd>${value}</dd></div>`).join(""));

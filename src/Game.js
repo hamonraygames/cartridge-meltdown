@@ -201,7 +201,8 @@ export class Game {
     this.state.run.bestScore = this.shareCard.loadBestScore();
 
     for (const [id, action] of [["learnBtn", () => { setTutorialDone(false); this.startRun(); }],
-      ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["muteBtn", () => this.toggleMute()]]) {
+      ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["muteBtn", () => this.toggleMute()],
+      ["homeBtn", () => this.showTitle()]]) {
       const button = document.getElementById(id);
       button?.addEventListener("click", () => {
         button.blur(); // a focused button would swallow Space
@@ -350,6 +351,12 @@ export class Game {
     s.player.hasBubble = !s.tutorial;
     if (!s.tutorial) this.showWorldCard();
     s.phase = "PLAYING";
+  }
+
+  showTitle() {
+    this.state.phase = "TITLE";
+    this.state.era = ERAS[0];
+    this.shareCard.showCopyButton(false);
   }
 
   enterGameOver() {
