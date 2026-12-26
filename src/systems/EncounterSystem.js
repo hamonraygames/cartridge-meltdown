@@ -21,7 +21,7 @@
  *  - swoopWarnings / lasers / sweepingGates are hard-capped.
  * ---------------------------------------------------------------------------
  */
-import { LAST_WORDS, MOVES, spawnBat } from "./Specials.js";
+import { LAST_WORDS, MOVES, spawnBat, spawnMinion } from "./Specials.js";
 import {
   GAME_W,
   GAME_H,
@@ -1314,6 +1314,25 @@ export class EncounterSystem {
         boss.attackStepTimer = 0.9 / paceMult;
         spawnBat(this.ctx, { x: boss.x - 40, y: boss.attackTick % 2 ? p.y : TOP_BOUND + 70 + random() * 300, hp: 1, r: 17 });
         if (boss.attackTick % 3 === 2) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase, vy: ((p.y - boss.y) / (boss.x - p.x)) * speedBase, r: 8 });
+      }
+    } else if (t === "pharaoh") {
+      if (patternIdx % 2 === 0) {
+        // Flying pyramids, right at you.
+        boss.attackStepTimer = 1.05 / paceMult;
+        const top = Math.max(TOP_BOUND + 90, Math.min(BOTTOM_BOUND - 90, p.y));
+        for (let row = 0; row < 4; row++) {
+          for (let k = -row; k <= row; k += 2) {
+            const gold = row === 2 && k === 0;
+            combat.addEnemyBullet({ x: boss.x - 60 + row * 32, y: top + k * 21, vx: -speedBase, vy: 0, r: gold ? 10.5 : 8, isParryOrb: gold });
+          }
+        }
+      } else {
+        boss.attackStepTimer = 1.7 / paceMult;
+        spawnMinion(this.ctx, { archetype: "scarab", x: boss.x - 40, y: boss.y, hp: 9, r: 22, vy: boss.attackTick % 2 ? 215 : -215 });
+        const aim = Math.atan2(p.y - boss.y, p.x - boss.x);
+        for (const turn of [-0.2, 0, 0.2]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim + turn) * speedBase, vy: Math.sin(aim + turn) * speedBase, r: 8 });
+        }
       }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {

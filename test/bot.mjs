@@ -38,7 +38,7 @@ function rate(game, plan, horizon) {
     const hit = (x, by, r) => Math.hypot(x - p.x, by - y) < r + p.hurtR + 5;
     const danger =
       entities.enemyBullets.some((b) => hit(b.x + b.vx * t, b.waveAmp ? b.baseY + Math.sin(b.wavePhase + t * b.waveFreq) * b.waveAmp : b.y + b.vy * t, b.r)) ||
-      entities.enemies.some((e) => (e.x < 480 || e.stage === "DASH") && hit(e.x + e.exitVx * t, e.stage === "SNAKE" ? e.slotY + Math.sin((960 - e.x - e.exitVx * t) * 0.0098) * e.waveAmp : e.y, e.r)) ||
+      entities.enemies.some((e) => (e.x < 480 || e.stage === "DASH") && hit(e.x + e.exitVx * t, e.vy ? e.y + e.vy * t : e.stage === "SNAKE" ? e.slotY + Math.sin((960 - e.x - e.exitVx * t) * 0.0098) * e.waveAmp : e.y, e.r)) ||
       hazards.lasers.some((l) => t > l.telegraph && t < l.telegraph + l.duration + 0.05 && Math.abs(l.y - y) < 28) ||
       hazards.sweepingGates.some((g) => t > g.telegraph && t < g.telegraph + g.duration &&
         [-1, 1].some((k) => Math.abs(g.centerY + g.sweepVy * (t - Math.max(0, g.telegraph)) + k * g.halfGap - y) < 28));
@@ -83,6 +83,7 @@ function play(bot, limit, middle) {
       else if (t.kind === "egg" && t.dir < 0 && t.x - s.player.x < 72 && frames % 4 === 0 && !slip) game.onTap();
       else if (t.kind === "pump" && frames % 14 === 0 && (t.air < 0.76 || slip)) game.onTap();
       else if (t.kind === "knock" && t.yours && t.times.some((time, i) => !t.dots[i] && Math.abs(time - t.at) < 0.06) && !(slip && Math.random() < 0.3)) game.onTap();
+      else if (t.kind === "jars" && t.light >= 0 && t.wait < 0.4 && frames % 20 === 0 && (t.light === t.spots[t.egg]) !== slip) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
     } else if (frames % bot.think === 0) {
       planned = null;

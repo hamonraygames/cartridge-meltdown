@@ -306,6 +306,13 @@ export class Renderer {
     }
   }
 
+  // Where a sphinx aims: thin while it follows you, thick once it is about to fire.
+  drawSight(e) {
+    const x = e.x + this.scene3d.outward(e).dx, y = e.y;
+    const far = (x + 200) / (x - e.aimX);
+    this.dashes([[x, y, x + (e.aimX - x) * far, y + (e.aimY - y) * far]], "#ff1f4a", e.locked ? 6 : 2);
+  }
+
   // The beat as dots on a line, with a marker running along.
   drawKnocks({ times, dots, at, heard, yours }) {
     const ctx = this.ctx;
@@ -501,6 +508,7 @@ export class Renderer {
   // ENEMY & BOSS LABELS (bodies are drawn by Scene3D)
   // ===================================================================
   drawEnemy(e) {
+    if (e.aimY !== undefined && e.stage === "HOLD") this.drawSight(e);
     if (e.hp >= e.maxHp) return;
     this.healthBar(e.x + e.knockX + this.scene3d.outward(e).dx, e.y - e.r * 1.25 - 20, e.r * 2, e.hp / e.maxHp, "#ff3b5c");
   }

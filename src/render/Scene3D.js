@@ -542,6 +542,10 @@ export class Scene3D {
     if (e.archetype === "soap" && e.slip) look.rot += e.slip * 0.0012;
     if (e.heap < 0.5) look.rot += Math.sin(this.time * 45) * 0.12 * (e.heap > 0);
     if (e.archetype === "spider") this.put(GEO.box, "#e9e4ff", x, e.y / 2 - 40, -6, 2.4, e.y + 80, 2.4, { glow: 0.4 });
+    if (e.archetype === "cobra") {
+      look.rot = 0;
+      this.foe("cobra_neck", x, e.y, 0, e.r * 1.25, 0);
+    }
     const item = this.foe(e.heap > 0 ? "bone_heap" : e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
     if (e.bubbled) {
       const size = e.r * 1.75 * (1 + Math.sin(e.phase * 3) * 0.04);
@@ -665,6 +669,7 @@ export class Scene3D {
     } else if (trick?.kind === "stare") {
       this.batch.halo.add("#ff1f3a", x - r * 0.4, y - r * 0.6, 60, trick.watching ? 90 + Math.sin(this.time * 9) * 10 : 40);
     }
+    if (trick?.kind === "jars") this.jars(trick, x, GAME_H / 2 + 30);
     if (trick) return;
 
     // Shielded: a bubble. Weak: dizzy stars.
@@ -678,6 +683,24 @@ export class Scene3D {
         this.put(GEO.star, "#ffffff", x + Math.cos(a) * r * 0.9, y - r * 1.45 + Math.sin(a) * 12, 30, 11, 11, 8,
           { rot: this.time * 4, glow: 0.8 });
       }
+    }
+  }
+
+  jars({ egg, spots, pair, slide, up, light, picked }, bossX, y) {
+    for (const [jar, spot] of spots.entries()) {
+      let at = spot, arc = 0;
+      if (pair?.includes(jar)) {
+        const other = spots[pair[0] === jar ? pair[1] : pair[0]];
+        const k = slide * slide * (3 - 2 * slide);
+        at += (other - spot) * k;
+        arc = Math.sin(k * Math.PI) * (other > spot ? 84 : -84);
+      }
+      const x = bossX - 345 + at * 105;
+      const lift = picked === undefined || picked === jar || egg === jar ? up * 78 : 0;
+      const lit = light === spot;
+      if (lit) this.batch.halo.add("#ffe98a", x, y, -10, 95);
+      if (jar === egg && lift > 6) this.model("gold_egg", x, y + arc + 8, 20, 26);
+      this.model("jar", x, y + arc - lift, 40, lit ? 44 : 38, { rot: lit ? Math.sin(this.time * 14) * 0.06 : 0 });
     }
   }
 

@@ -144,6 +144,28 @@ export const WORLDS = [
       ["fence", -640, 95, [-760, -480, 620, 1400]], ["grave", -500, 74, [-250, 330, 1050]],
       ["dead_tree", -430, 84, [-1050, 780], { yaw: 0.5 }], ["pumpkin", -330, 48, [-560, 80, 560, 1330]]
     ]
+  },
+  {
+    sky: ["#123a7a", "#2fa3b0", "#ffd9a0"], fog: "#e0b48c", rim: "#b87a3a",
+    flakes: ["#ffe9b0", 0.12, 0.6],
+    disc: ["#fff0c2", 300, 95, 88], light: ["#ffe2b0", 2.4, "#bfe6ff", "#b0744a", 1.2],
+    ground(ctx) {
+      ctx.fillStyle = "#e3b26c";
+      ctx.fillRect(0, 0, 512, 512);
+      blotches(ctx, ["#d9a660", "#edc182"], 26, 30, 90);
+      ctx.strokeStyle = "#cf9a55";
+      ctx.lineWidth = 5;
+      for (let y = 32; y < 512; y += 64) {
+        ctx.beginPath();
+        for (let x = 0; x <= 512; x += 16) ctx.lineTo(x, y + Math.sin((x / 512) * Math.PI * 4 + y) * 12);
+        ctx.stroke();
+      }
+    },
+    props: [
+      ["pyramid", -1450, 300, [-1100, 250, 1500], { speed: 0.5 }], ["pyramid", -1200, 150, [-350, 900], { speed: 0.7 }],
+      ["colossus", -900, 150, [-750, 620]], ["obelisk", -780, 125, [-200, 1250]], ["pillar", -640, 92, [-980, 380, 1560]],
+      ["camel", -480, 64, [-480, 980]], ["brazier", -380, 58, [-780, 100, 760, 1450]]
+    ]
   }
 ];
 

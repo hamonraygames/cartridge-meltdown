@@ -1,18 +1,24 @@
 // The one thing that sets each special enemy apart. Runs every step while it holds its place.
 import { TOP_BOUND, BOTTOM_BOUND, MAX_ENEMIES, random } from "../config.js";
 
+const SIGHT_LOCK = 0.55; // seconds between the last look and the shot
 const inside = (y, edge = 24) => Math.max(TOP_BOUND + edge, Math.min(BOTTOM_BOUND - edge, y));
 
-export function spawnBat({ state: s, sfx }, { x, y, hp, r, formationId = 0 }) {
+// One more enemy in the middle of a wave or a boss fight.
+export function spawnMinion({ state: s }, minion) {
   const { enemies } = s.entities;
   if (enemies.length >= MAX_ENEMIES) return;
-  const formation = s.encounter.activeFormations.get(formationId);
+  const formation = s.encounter.activeFormations.get(minion.formationId);
   if (formation) formation.remaining++;
   enemies.push({
-    formationId, pattern: "swooper", archetype: "bat", x, y, slotX: 0, slotY: inside(y, 70), r, hp, maxHp: hp, stage: "SWOOP", holdTimer: 0,
-    phase: 0, shootTimer: Infinity, fireInterval: Infinity, bulletSpeed: 0, waveAmp: 58, waveFreq: 2.6, exitVx: -215, hitFlash: 0, knockX: 0, squash: 1
+    formationId: 0, pattern: "minion", maxHp: minion.hp, slotX: 0, slotY: minion.y, stage: "HOLD", holdTimer: 9, phase: 0, shootTimer: Infinity,
+    fireInterval: Infinity, bulletSpeed: 0, waveAmp: 0, waveFreq: 0, exitVx: 0, hitFlash: 0, knockX: 0, squash: 1, ...minion
   });
-  sfx.squeak();
+}
+
+export function spawnBat(ctx, bat) {
+  spawnMinion(ctx, { archetype: "bat", stage: "SWOOP", slotY: inside(bat.y, 70), waveAmp: 58, waveFreq: 2.6, exitVx: -215, ...bat });
+  ctx.sfx.squeak();
 }
 
 // Enemies that are not done when they are knocked out. Return true to keep it in the game.
@@ -174,5 +180,66 @@ export const MOVES = {
     e.squash = 1.5;
     ctx.fx.spawnParticles(e.x, e.y - e.r, "#7dff4a", 10, 170);
     spawnBat(ctx, { x: e.x, y: e.y - e.r, hp: e.maxHp * 0.1, r: 15, formationId: e.formationId });
+  },
+
+  // Rolls its ball all the way across, bouncing off the ceiling and the floor.
+  scarab(e, dt, { fx, sfx }) {
+    e.holdTimer = 9;
+    e.exitVx = -125;
+    e.vy ??= (Math.round(e.phase * 10) % 2 ? 1 : -1) * 215;
+    e.x += e.exitVx * dt;
+    e.y += e.vy * dt;
+    if (e.y === inside(e.y)) return;
+    e.y = inside(e.y);
+    e.vy = -e.vy;
+    e.squash = 1.2;
+    fx.spawnParticles(e.x, e.y, "#ffd98a", 6, 130);
+    sfx.plop();
+  },
+
+  // Pops up out of the sand somewhere else, spits and ducks again.
+  cobra(e, dt, { state: s, fx, sfx, combat }) {
+    const under = BOTTOM_BOUND + 110;
+    e.wait = (e.wait ?? 0.2 + e.phase * 0.25) - dt;
+    if (e.wait <= 0) {
+      e.up = !e.up;
+      e.wait = e.up ? 2 : 1.2;
+      e.loaded = e.up;
+      e.goal = e.up ? inside(s.player.y + (random() - 0.5) * 120, 50) : under;
+      if (e.up) {
+        e.x = 520 + random() * 300;
+        sfx.spit();
+      }
+    }
+    // Sand flies where it is about to come up.
+    if (e.up && e.y > BOTTOM_BOUND - 30) fx.spawnParticles(e.x, BOTTOM_BOUND + 20, "#ffd98a", 2, 190);
+    e.y += ((e.goal ?? under) - e.y) * Math.min(1, dt * 5);
+    if (!e.loaded || e.wait > 1.1) return;
+    e.loaded = false;
+    e.squash = 1.2;
+    for (const vy of [-70, 0, 70]) combat.addEnemyBullet({ x: e.x - 24, y: e.y, vx: -e.bulletSpeed, vy, r: 7.2 });
+  },
+
+  // A line shows where it aims. When the line stops moving, move away.
+  sphinx(e, dt, { state: s, fx, sfx, combat }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 12;
+    e.wait = (e.wait ?? 1.6 + e.phase * 0.5) - dt;
+    if (e.wait > SIGHT_LOCK) {
+      e.aimY ??= e.y;
+      e.aimX = s.player.x;
+      e.aimY += (s.player.y - e.aimY) * Math.min(1, dt * 5);
+    } else if (!e.locked) {
+      e.locked = true;
+      sfx.laserWarn();
+    }
+    if (e.wait > 0) return;
+    e.wait = 2.6;
+    e.locked = false;
+    const angle = Math.atan2(e.aimY - e.y, e.aimX - e.x);
+    e.squash = 1.4;
+    e.knockX = 18;
+    combat.addEnemyBullet({ x: e.x - 30, y: e.y, vx: Math.cos(angle) * 760, vy: Math.sin(angle) * 760, r: 8 });
+    fx.spawnRing(e.x - 30, e.y, 6, 40, "#ff3b5c", 0.2);
+    sfx.zap();
   }
 };

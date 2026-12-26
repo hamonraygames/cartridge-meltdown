@@ -4,13 +4,17 @@
 //   mash   go wild: break the Perfect Circle
 //   pump   know when to stop: blow the duck up, but not too far
 //   knock  keep the beat: knock on the door the way it knocks
-import { GAME_W, GAME_H, PARRY_RADIUS } from "../config.js";
+//   jars   keep your eye on it: which jar has the golden egg?
+import { GAME_W, GAME_H, PARRY_RADIUS, random } from "../config.js";
 
 const EGG_RETURNS = 4;
 const STARE_WARN = 1.1;
 const STARE_WATCH = 2;
 const MASH_TAPS = 18;
 const MASH_TIME = 6;
+const JAR_SWAPS = 4;
+const SWAP_TIME = 0.55;
+const JAR_STEP = 0.75; // seconds the light stays on one jar
 const KNOCKS = [[0, 0.5, 1], [0, 0.5, 0.75, 1, 1.5]]; // seconds
 const KNOCK_SLACK = 0.17; // seconds early or late that still count
 const KNOCK_SLIPS = 2; // mistakes until it slams
@@ -45,6 +49,7 @@ export class BossTricks {
     for (const e of this.ctx.state.entities.enemies) this.ctx.encounters.launch(e, 500, -200);
     if (boss.bossType === "admiral") this.startPump(boss);
     else if (boss.bossType === "hoo_door") this.startKnock(boss);
+    else if (boss.bossType === "pharaoh") this.startJars(boss);
     else this.startStare(boss);
     return true;
   }
@@ -71,6 +76,14 @@ export class BossTricks {
   nextKnocks(t, round) {
     const times = KNOCKS[round];
     Object.assign(t, { round, times, yours: false, at: -0.8, heard: 0, dots: times.map(() => "") });
+  }
+
+  // spots: where each jar stands, 0 to 2. up: how far they are lifted.
+  startJars(boss) {
+    const egg = Math.floor(random() * 3);
+    boss.trick = { kind: "jars", steers: true, egg, spots: [0, 1, 2], up: 1, swaps: JAR_SWAPS + Math.min(3, boss.loop), wait: 1.5, light: -1, steps: 0 };
+    this.ctx.sfx.shapeUp();
+    this.shout("WATCH THE EGG!", "#ffcf4a", 64);
   }
 
   // The trick worked: a big hit, and time for more.
@@ -148,6 +161,9 @@ export class BossTricks {
     } else if (t.kind === "knock") {
       if (t.yours) this.knock(t);
       return true;
+    } else if (t.kind === "jars") {
+      if (t.light >= 0 && t.picked === undefined) this.pickJar(t);
+      return true;
     }
     return false;
   }
@@ -197,6 +213,13 @@ export class BossTricks {
     this.ctx.game.addScore(300);
   }
 
+  pickJar(t) {
+    t.picked = t.spots.indexOf(t.light);
+    t.wait = 0.7;
+    this.ctx.state.player.x += 60;
+    this.ctx.sfx.plop();
+  }
+
   slip(t) {
     this.ctx.sfx.shieldClink();
     this.ctx.fx.triggerShake(0.12, 6);
@@ -227,6 +250,7 @@ export class BossTricks {
     else if (t.kind === "stare") this.updateStare(boss, t, dt);
     else if (t.kind === "pump") this.updatePump(boss, t, dt);
     else if (t.kind === "knock") this.updateKnock(boss, t, dt);
+    else if (t.kind === "jars") this.updateJars(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -316,6 +340,44 @@ export class BossTricks {
     } else if (t.at >= end) {
       if (t.round + 1 < KNOCKS.length) this.nextKnocks(t, t.round + 1);
       else this.win(boss, "COME IN!", "#7dff6a", 4000);
+    }
+  }
+
+  // Shows the egg, shuffles, then a light walks along the jars until you tap.
+  updateJars(boss, t, dt) {
+    const { sfx } = this.ctx;
+    this.steer(boss, 465, dt);
+    t.wait -= dt;
+    const open = t.picked !== undefined || (!t.pair && t.light < 0 && t.wait > 0.5);
+    t.up += ((open ? 1 : 0) - t.up) * Math.min(1, dt * 12);
+    if (t.pair) t.slide = Math.min(1, 1 - t.wait / SWAP_TIME);
+    if (t.wait > 0) return;
+
+    if (t.picked !== undefined) {
+      if (t.picked === t.egg) this.win(boss, "GOOD EYE!", "#ffcf4a", 4000);
+      else this.lose(boss, "EMPTY!");
+      return;
+    }
+    if (t.pair) {
+      const [a, b] = t.pair;
+      [t.spots[a], t.spots[b]] = [t.spots[b], t.spots[a]];
+      t.pair = null;
+    }
+    if (t.swaps > 0) {
+      t.swaps--;
+      const still = Math.floor(random() * 3);
+      t.pair = [0, 1, 2].filter((jar) => jar !== still);
+      t.slide = 0;
+      t.wait = SWAP_TIME;
+      sfx.slip();
+    } else if (t.steps++ < 9) {
+      if (t.light < 0) this.shout("WHICH ONE?", "#ffcf4a", 64);
+      t.light = (t.light + 1) % 3;
+      t.wait = JAR_STEP;
+      sfx.starChange(t.light);
+    } else {
+      boss.trick = null;
+      this.shout("TOO SLOW!", "#ff5fd2", 64);
     }
   }
 
