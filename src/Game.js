@@ -37,6 +37,7 @@ import { CombatSystem, createPlayer } from "./systems/CombatSystem.js";
 import { EncounterSystem } from "./systems/EncounterSystem.js";
 import { PickupSystem } from "./systems/PickupSystem.js";
 import { BossTricks } from "./systems/BossTricks.js";
+import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Meta, today } from "./systems/Meta.js";
 import { Renderer } from "./render/Renderer.js";
 import { ShareCard } from "./ui/ShareCard.js";
@@ -110,6 +111,10 @@ function createGameState() {
       busted: 0,
       letters: 0, // of S-H-A-P-E
       words: 0,
+      tokens: 0, // turns of the capsule machine
+      revived: false,
+      banked: 0, // fruit already added to the lifetime total
+      settled: {}, // this run's counters when it was last settled
       grazes: 0,
       waveClears: 0,
       wingsDestroyed: 0,
@@ -167,6 +172,7 @@ function createGameState() {
       newHat: null,
       cardTimer: 0,
       cardBoss: false, // the card announces a boss, not a world
+      bonus: null, // { stage, left, prize } of the capsule machine
       goals: null, // how the goals stood when the run ended
       panel: null, // "settings" or "album" while one is open
       toasts: [], // { icon, text, fruit, left } shown one at a time
@@ -222,6 +228,7 @@ export class Game {
     this.encounters = new EncounterSystem(gameCtx);
     this.pickups = new PickupSystem(gameCtx);
     this.tricks = new BossTricks(gameCtx);
+    this.machine = new CapsuleMachine(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
     gameCtx.fx = this.fx;
     gameCtx.combat = this.combat;
@@ -241,7 +248,7 @@ export class Game {
       ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["settingsBtn", () => this.setPanel("settings")],
       ["albumBtn", () => this.setPanel("album")], ["closeSettings", () => this.setPanel(null)], ["closeAlbum", () => this.setPanel(null)],
       ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["hatBtn", () => this.meta.cycleHat()],
-      ["pauseBtn", () => this.setPaused(true)], ["quitBtn", () => this.showTitle()]]) {
+      ["pauseBtn", () => this.setPaused(true)], ["quitBtn", () => this.showTitle()], ["skipBonusBtn", () => this.machine.skip()]]) {
       const button = document.getElementById(id);
       button?.addEventListener("click", () => {
         button.blur(); // a focused button would swallow Space
@@ -317,7 +324,9 @@ export class Game {
       return;
     }
     if (s.phase === "GAMEOVER") {
-      if (s.feedback.gameOverLockout <= 0) this.startRun(s.run.daily !== null);
+      if (s.feedback.gameOverLockout > 0) return;
+      if (this.machine.running) this.machine.onTap();
+      else this.startRun(s.run.daily !== null);
       return;
     }
     if (s.ui.paused) {
@@ -353,6 +362,7 @@ export class Game {
     const { ui, phase } = this.state;
     if (ui.panel) this.setPanel(null);
     else if (phase === "PLAYING" && !ui.paused) this.setPaused(true);
+    else if (this.machine.running) this.machine.skip();
     else return false;
     return true;
   }
@@ -477,6 +487,10 @@ export class Game {
     s.run.busted = 0;
     s.run.letters = 0;
     s.run.words = 0;
+    s.run.tokens = 0;
+    s.run.revived = false;
+    s.run.banked = 0;
+    s.run.settled = {};
     s.run.grazes = 0;
     s.run.waveClears = 0;
     s.run.wingsDestroyed = 0;
@@ -507,6 +521,7 @@ export class Game {
     s.ui.panel = null;
     s.ui.newHat = null;
     s.ui.goals = null;
+    s.ui.bonus = null;
     s.ui.toasts.length = 0;
     s.ui.cardTimer = 0;
     this.toasted = new Set();
@@ -517,9 +532,25 @@ export class Game {
     s.player.hasBubble = !s.tutorial;
     if (!s.tutorial) this.showCard();
     s.phase = "PLAYING";
+    if (!daily && !s.tutorial) this.machine.giveHeadStart();
+  }
+
+  // The same run goes on where it ended.
+  revive() {
+    const s = this.state;
+    this.shareCard.showCopyButton(false);
+    s.run.revived = true;
+    s.ui.goals = null;
+    s.ui.bonus = null;
+    this.accumulator = 0;
+    s.phase = "PLAYING";
+    this.combat.revive();
+    this.fx.spawnPopup(GAME_W / 2, GAME_H * 0.36, "SECOND CHANCE!", "#ff7a9c", 76);
   }
 
   showTitle() {
+    this.machine.cashTokens();
+    this.state.ui.bonus = null;
     if (this.state.phase === "PLAYING" && !this.state.tutorial) this.settle();
     this.state.combat.rescue = null;
     this.state.phase = "TITLE";
@@ -539,24 +570,31 @@ export class Game {
     s.effects.grazeArcs.length = 0;
     this.sfx.gameOver();
     this.settle();
+    this.machine.start();
     this.shareCard.showCopyButton(true);
   }
 
-  // Banks a finished or abandoned run.
+  // Adds the fruit that is not saved yet to the lifetime total.
+  bankFruit(prize = 0) {
+    const { run, ui, meta } = this.state;
+    ui.newHat = meta.bank(run.fruit - run.banked + prize) || ui.newHat;
+    run.banked = run.fruit;
+  }
+
+  // Banks a finished or abandoned run. A revived run is settled again for what it added.
   settle() {
     const s = this.state;
     s.ui.goals = this.meta.goals(s.run);
     this.meta.saveGoals(s.ui.goals);
     const prize = s.ui.goals.reduce((sum, g) => sum + (g.done ? g.goal.fruit : 0), 0);
-    s.ui.newHat = this.meta.bank(s.run.fruit + prize) || s.ui.newHat;
+    this.bankFruit(prize);
+    s.run.settled = { ...s.run, settled: null };
     if (s.run.daily !== null) {
       s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
     } else if (s.run.score > s.run.bestScore) {
       s.run.bestScore = Math.floor(s.run.score);
       s.run.isNewBest = true;
       this.shareCard.saveBestScore(s.run.bestScore);
-    } else {
-      s.run.isNewBest = false;
     }
   }
 
@@ -689,6 +727,7 @@ export class Game {
     // ---- GAME OVER: lockout + FX only ----
     if (s.phase === "GAMEOVER") {
       if (fb.gameOverLockout > 0) fb.gameOverLockout -= realDt;
+      this.machine.update(realDt);
       this.fx.update(realDt * (fb.gameOverLockout > 0.6 ? 0.4 : 1));
       if (fb.gameOverLockout <= 0.6) this.clearEnemyThreats();
       // The flock dances on your grave.

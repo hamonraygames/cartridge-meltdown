@@ -80,6 +80,11 @@ export class PickupSystem {
     this.list.push({ type: "capsule", boss, world: this.ctx.state.era.id, x, y, vx: 0, vy: -160, r: 21, phase: 0, homing: 0.5 });
   }
 
+  // One turn of the capsule machine when the run ends. Passes before the doors do.
+  spawnToken(x, y) {
+    this.list.push({ type: "token", x, y, baseY: y, vx: -210, vy: 0, r: 21, phase: 0 });
+  }
+
   // Two doors fill the whole height: wherever you are when they arrive is your choice.
   spawnDoors(delay) {
     const { state: s, director } = this.ctx;
@@ -157,6 +162,7 @@ export class PickupSystem {
         else if (k.type === "item") this.takeItem(k.kind);
         else if (k.type === "letter") this.takeLetter(k.kind);
         else if (k.type === "capsule") this.openCapsule(k);
+        else if (k.type === "token") this.takeToken();
         else this.eat(k);
       } else if (k.x < -40) {
         this.list.splice(i, 1);
@@ -230,6 +236,12 @@ export class PickupSystem {
     combat.gainMomentum(100);
     this.spawnBurst(p.x + 200, p.y, 24, 6);
     this.spawnCapsule(p.x + 260, 270);
+  }
+
+  takeToken() {
+    this.ctx.state.run.tokens++;
+    this.ctx.game.addScore(1000);
+    this.celebrate({ name: "TOKEN!", color: "#5ff0d0" });
   }
 
   openCapsule({ boss = false, world = this.ctx.state.era.id }) {

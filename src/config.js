@@ -140,6 +140,16 @@ export const STICKERS = [
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
 
+// In the capsule machine. chance: how many of these are in it. daily: also in a daily run, where nobody may get ahead.
+export const PRIZES = [
+  { id: "revive", icon: "heart", name: "SECOND CHANCE!", note: "Get back in there", chance: 3 },
+  { id: "fruit", icon: "fruit_cherry", name: "FRUIT!", note: "For your next hat", chance: 2, fruit: 50, daily: true },
+  { id: "sticker", chance: 2, daily: true },
+  { id: "shape", icon: "hero_4", name: "HEAD START!", note: "Start your next run as a square", chance: 1, headStart: true },
+  { id: "weapon", icon: "bolt", name: "HEAD START!", note: "Start your next run with thunder", chance: 1, headStart: true }
+];
+export const TOKEN_FRUIT = 25; // for a token you did not use
+
 // Behind the doors: an upgrade for the rest of the run, up to `max` times.
 // What each one does is in CombatSystem (look for perk("...")).
 export const PERKS = [

@@ -566,6 +566,14 @@ export class Scene3D {
       this.model("capsule", k.x, k.y, 20, 23, { rot: Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
       return;
     }
+    if (k.type === "token") {
+      const size = 22 + Math.sin(this.time * 6) * 1.5;
+      halo.add("#5ff0d0", k.x, k.y, -10, 70);
+      this.put(GEO.ball, "#220a3a", k.x, k.y, 10, size + 4, size + 4, 5);
+      this.put(GEO.ball, "#22c9a8", k.x, k.y, 18, size, size, 6);
+      this.put(GEO.star, "#fff4e0", k.x, k.y, 26, size * 0.62, size * 0.62, 5, { rot: Math.PI / 2 + Math.sin(this.time * 3) * 0.3, glow: 0.4 });
+      return;
+    }
     if (k.type === "item") {
       halo.add(k.kind.color, k.x, k.y, -10, 58 + Math.sin(this.time * 6) * 8);
       this.batch.ring.add("#ffffff", k.x, k.y, 4, 36 + Math.sin(this.time * 6) * 2);

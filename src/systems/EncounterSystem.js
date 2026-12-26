@@ -990,6 +990,7 @@ export class EncounterSystem {
           this.ctx.director.onGunshipDown();
           this.ctx.pickups.spawnStar();
           this.ctx.pickups.spawnDoors(0);
+          this.ctx.pickups.spawnToken(boss.x, boss.y);
           return;
         }
         this.ctx.pickups.spawnCapsule(boss.x, boss.y, true);
