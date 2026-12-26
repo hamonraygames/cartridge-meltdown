@@ -352,7 +352,7 @@ html, body {
 .page figure b { position: absolute; right: calc(5 * var(--u)); top: calc(2 * var(--u)); font: 400 calc(13 * var(--u)) "Lilita One", sans-serif; color: var(--pink); }
 
 /* ---------- wardrobe: the hero stands on the left, in the 3D scene ---------- */
-[data-panel="wardrobe"] :is(.screen, #goals, .corner) { visibility: hidden; }
+#ui[data-panel="wardrobe"] :is(.screen, #goals, .corner) { visibility: hidden; transition: none; }
 .panel.wardrobe { background: linear-gradient(90deg, #1a0a3500 calc(50% - 120 * var(--u)), #1a0a35cc calc(50% + 60 * var(--u))); }
 .wardrobe .sheet { width: calc(530 * var(--u)); margin-left: calc(400 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); gap: calc(10 * var(--u)); }
 #mannequin { position: absolute; left: calc(50% - 440 * var(--u)); top: calc(50% - 170 * var(--u)); width: calc(350 * var(--u)); height: calc(330 * var(--u)); cursor: grab; touch-action: none; }
@@ -526,7 +526,12 @@ html, body {
 .prizeRow b { display: flex; align-items: center; font: 400 calc(18 * var(--u)) "Lilita One", sans-serif; color: var(--gold); }
 .prizeRow b img { width: calc(26 * var(--u)); }
 [data-phase="GAMEOVER"]:not([data-bonus="ready"], [data-bonus="roll"], [data-bonus="open"]) :is(.prizeRow, #wearBtn) { pointer-events: auto; }
-.unlock { position: absolute; left: calc(50% - 454 * var(--u)); top: 50%; display: grid; justify-items: center; gap: calc(100 * var(--u)) 0; width: calc(200 * var(--u)); translate: 0 -50%; text-align: center; }
+.unlock { position: absolute; left: calc(50% - 459 * var(--u)); top: calc(50% - 170 * var(--u)); display: grid; grid-template-rows: calc(240 * var(--u)) auto auto; justify-items: center; width: calc(210 * var(--u)); text-align: center; }
+#unlockIcon { position: absolute; top: calc(90 * var(--u)); height: calc(120 * var(--u)); opacity: 0; }
+.fresh #unlockIcon { animation: putOn 0.7s ease-in; }
+@keyframes putOn { 0% { opacity: 1; scale: 0; translate: calc(150 * var(--u)) 0; } 45%, 60% { opacity: 1; scale: 1.5; translate: 0 0; } 100% { opacity: 0; scale: 0.5; translate: 0 0; } }
+#unlockName { margin: calc(8 * var(--u)) 0; font: 400 calc(24 * var(--u)) "Lilita One", sans-serif; color: #fff; -webkit-text-stroke: calc(6 * var(--u)) var(--ink); paint-order: stroke fill; }
+#wearBtn { min-width: 0; padding: calc(10 * var(--u)) calc(30 * var(--u)); font-size: calc(28 * var(--u)); }
 .unlock strong { position: relative; font: 400 calc(40 * var(--u)) "Lilita One", sans-serif; color: var(--gold); -webkit-text-stroke: calc(8 * var(--u)) var(--ink); paint-order: stroke fill; animation: pulse 0.7s ease-in-out infinite; }
 #unlockMore { margin-left: calc(6 * var(--u)); font-weight: 400; font-size: calc(24 * var(--u)); color: #fff; }
 #again { font-size: calc(32 * var(--u)); padding-inline: calc(48 * var(--u)); transition: opacity 0.2s; }

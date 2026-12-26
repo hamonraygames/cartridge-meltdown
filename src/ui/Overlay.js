@@ -230,7 +230,7 @@ export class Overlay {
     const [won] = ui.newItems;
     $("unlock").hidden = !won;
     if (won) {
-      if ($("unlockIcon").shown !== won.icon) kick($("unlock"), "burst");
+      if ($("unlockIcon").shown !== won.icon) kick($("unlock"), "fresh");
       source($("unlockIcon"), won.icon);
       text($("unlockName"), won.name);
       text($("unlockMore"), ui.newItems.length > 1 ? `+${ui.newItems.length - 1}` : "");

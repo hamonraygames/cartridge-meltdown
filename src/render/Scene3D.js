@@ -139,7 +139,7 @@ const FIT = {
   toast: { head: 0.86, belt: [0, -0.62, 0.78] },
   dice: { head: 0.78, belt: [0, -0.62, 0.8] },
   cactus: { head: 0.92, belt: [0, -0.5, 0.74] },
-  cloud: { head: 0.86, belt: [0, -0.5, 0.88] },
+  gloomy: { head: 0.86, belt: [0, -0.5, 0.88] },
   washer: { head: 0.88, belt: [0, -0.76, 0.8] },
   teapot: { head: 0.82, belt: [0, -0.56, 0.76] },
   robot: { head: 0.72, belt: [0, -0.62, 0.8] },
@@ -153,7 +153,7 @@ const FIDGETS = {
   toast: (t) => ({ hop: Math.sin(pulse(t, 2.6, 0.5) * Math.PI) * 0.6 }), // pops up
   dice: (t) => ({ rot: pulse(t, 3, 0.7) * Math.PI * 2, hop: Math.sin(pulse(t, 3, 0.7) * Math.PI) * 0.5 }),
   cactus: (t) => ({ rot: Math.sin(t * 2.4) * 0.1, wave: Math.sin(t * 7) * 0.25 }),
-  cloud: (t) => ({ squash: Math.sin(t * 1.8) * 0.06, hop: Math.sin(t * 1.3) * 0.12, wave: Math.sin(t * 9) * 0.12 }),
+  gloomy: (t) => ({ squash: Math.sin(t * 1.8) * 0.06, hop: Math.sin(t * 1.3) * 0.12, wave: Math.sin(t * 9) * 0.12 }),
   washer: (t) => ({ rot: Math.sin(t * 38) * 0.02 * (Math.sin(t * 1.5) > 0), wave: t * 5 }),
   teapot: (t) => ({ rot: Math.sin(pulse(t, 3.2, 1.1) * Math.PI) * 0.3, wave: Math.sin(t * 30) * 0.07 }),
   robot: (t) => ({ rot: Math.round(Math.sin(t * 2.2) * 2) * 0.07, wave: Math.round(Math.sin(t * 4) * 2) * 0.22 }),
@@ -1459,9 +1459,30 @@ export class Scene3D {
     show("santa_chicken", 5, 30);
     show("disco_bot", 6, 0);
     show("bandit", 7, 0, 8, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
+    if (this.looks.ready) this.teasers(state.meta, bob(4));
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.45 + i / 3) % 1;
       this.enemyBullet({ x: 570 - k * 190, y: 270 + i * 46, vx: -1, vy: 0, r: 8 * Math.sin(k * Math.PI), isParryOrb: i === 1 });
     }
+  }
+
+  // Things to want: the dodo wears a hat you do not have, and a character you do not have peeks over the PLAY button.
+  teasers(meta, bob) {
+    const pick = (slot, n) => {
+      const locked = ITEMS.filter((item) => item.slot === slot && !meta.have(item));
+      return locked[n % locked.length];
+    };
+    const t = this.time;
+    const hat = pick("hat", Math.floor(t / 8));
+    const [x, y, r] = GANG.clay_dodo;
+    if (hat) this.model(hat.id, x - r * 0.1, y + bob - this.poked("clay_dodo").hop - r * 0.95, 40, r * 0.75, { rot: 0.1, yaw: -0.3 });
+
+    const who = pick("body", Math.floor(t / 11));
+    const up = Math.sin(pulse(t - 5, 11, 3.5) * Math.PI);
+    if (!who || t < 5 || up <= 0) return;
+    const { meshes, eyes, giant, hurt } = this.model(who.id, 534, 500 - up * 105, -40, 38, { yaw: Math.sin(t * 2) * 0.4, mode: "shadow" });
+    if (giant) giant.visible = false;
+    if (hurt) hurt.visible = false;
+    for (const mesh of meshes) if (mesh.parent === eyes) mesh.material = mesh.userData.base;
   }
 }

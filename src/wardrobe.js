@@ -18,7 +18,7 @@ export const ITEMS = [
     { id: "toast", name: "TOASTY", need: ["runs", 5], voice: 3, crumbs: "#d99a4f", hurt: "crunch" },
     { id: "dice", name: "LUCKY", need: ["strikes", 5], voice: 7, crumbs: "#7a3fe0", hurt: "clack" },
     { id: "cactus", name: "PRICKLES", need: ["fruit", 1000], voice: -2, crumbs: "#3fae5a", hurt: "squish" },
-    { id: "cloud", name: "GLOOMY", need: ["grazes", 120], voice: -6, crumbs: "#bcd2f2", hurt: "splash" },
+    { id: "gloomy", name: "GLOOMY", need: ["grazes", 120], voice: -6, crumbs: "#bcd2f2", hurt: "splash" },
     { id: "washer", name: "SPINNY", need: ["goals", 12], voice: -9, crumbs: "#e6fbff", hurt: "splash", rare: true },
     { id: "teapot", name: "WHISTLE", need: ["stickers", 16], voice: 10, crumbs: "#8fd0ff", hurt: "clink", rare: true },
     { id: "robot", name: "BOLTS", need: ["mecha_rooster", 1], voice: -4, crumbs: "#cfd9ea", hurt: "beep", rare: true },

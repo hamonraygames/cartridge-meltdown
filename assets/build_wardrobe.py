@@ -488,7 +488,7 @@ for s in (-1, 1):
 spring = part(robot, "hurt")
 tube(spring, steel, [(-0.5 + math.cos(i * 1.2) * 0.13, -0.3 + math.sin(i * 1.2) * 0.13, 0.66 + i * 0.026) for i in range(22)], [0.035] * 22, 5)
 
-cloud = character("cloud", lid="#bcd2f2", iris="#3f5fae", brows=0.12)
+cloud = character("gloomy", lid="#bcd2f2", iris="#3f5fae", brows=0.12)
 fluff = mat("#e2eeff", 0.85)
 fuse(cloud, fluff, [((0, 0, 0), (0.78, 0.56, 0.52)), ((-0.62, 0, -0.14), (0.42, 0.42, 0.38)), ((0.66, 0, -0.14), (0.42, 0.42, 0.38)), ((-0.32, 0, 0.44), (0.42, 0.42, 0.38)), ((0.3, 0, 0.5), (0.48, 0.44, 0.42)), ((0, 0, -0.34), (0.66, 0.44, 0.26))], 0.06)
 noodle(cloud, ink, [(FACE[0] - 0.18, -0.6, -0.32), (FACE[0], -0.62, -0.24), (FACE[0] + 0.18, -0.6, -0.32)], [0.04, 0.055, 0.04], 8)
