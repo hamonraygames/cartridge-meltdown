@@ -8,6 +8,8 @@ const $ = (id) => document.getElementById(id);
 const icon = (name) => `./assets/icons/${name}.png`;
 const img = (name, cls = "") => `<img class="${cls}" src="${icon(name)}" alt="" />`;
 
+const TOKEN = `<svg class="token"><use href="#token" /></svg>`;
+
 // Writes to the DOM only when a value changes.
 function text(el, value) {
   if (el.textContent !== value) el.textContent = value;
@@ -131,6 +133,7 @@ export class Overlay {
 
     if (String(run.fruit) !== $("fruit").textContent) kick($("fruit").parentElement, "bump");
     text($("fruit"), String(run.fruit));
+    html($("tokens"), TOKEN.repeat(run.tokens));
 
     html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
     const [toast] = ui.toasts;

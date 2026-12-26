@@ -23,6 +23,8 @@
 
   <div id="intro"><img src="./assets/studio.png" alt="Ham on Ray" /></div>
 
+  <svg style="display: none"><symbol id="token" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#22c9a8" stroke="#2b1650" stroke-width="4"/><path d="m20 8 3.700 7.600 8.300 1.200-6 5.800 1.400 8.300-7.400-3.900-7.400 3.900 1.400-8.300-6-5.800 8.300-1.200z" fill="#fff4e0"/></symbol></svg>
+
   <div id="ui" data-phase="TITLE">
     <div class="corner">
       <button class="round" id="homeBtn" type="button" title="Title screen" aria-label="Title screen"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
@@ -49,7 +51,7 @@
         <div id="perks"></div>
       </div>
       <button class="round" id="pauseBtn" type="button" title="Pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="5"/></svg></button>
-      <div class="basket"><img src="./assets/icons/fruit_cherry.png" alt="Fruit" /><b id="fruit"></b></div>
+      <div class="basket"><span id="tokens"></span><img src="./assets/icons/fruit_cherry.png" alt="Fruit" /><b id="fruit"></b></div>
       <div class="track" id="track"></div>
       <div class="points"><strong id="score"></strong><b id="mult"></b></div>
       <div class="abilities">

@@ -111,6 +111,7 @@ function createGameState() {
       busted: 0,
       letters: 0, // of S-H-A-P-E
       words: 0,
+      tokens: 0, // turns of the capsule machine
       grazes: 0,
       waveClears: 0,
       wingsDestroyed: 0,
@@ -479,6 +480,7 @@ export class Game {
     s.run.busted = 0;
     s.run.letters = 0;
     s.run.words = 0;
+    s.run.tokens = 0;
     s.run.grazes = 0;
     s.run.waveClears = 0;
     s.run.wingsDestroyed = 0;

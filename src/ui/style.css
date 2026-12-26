@@ -245,6 +245,9 @@ html, body {
 .basket { position: absolute; right: calc(max(40px, 50 * var(--u)) + 26 * var(--u)); bottom: calc(14 * var(--u)); display: flex; align-items: center; font: 400 calc(26 * var(--u)) "Lilita One", sans-serif; color: #fff; -webkit-text-stroke: calc(6 * var(--u)) var(--ink); paint-order: stroke fill; }
 .basket img { width: calc(38 * var(--u)); filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
 .basket.bump { animation: pop 0.25s; }
+#tokens { display: flex; margin-right: calc(10 * var(--u)); }
+.token { width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
+#tokens .token { margin-left: calc(-10 * var(--u)); animation: pop 0.4s; }
 #pauseBtn { position: absolute; right: calc(16 * var(--u)); bottom: calc(12 * var(--u)); pointer-events: none; }
 [data-phase="PLAYING"]:not([data-paused]) #pauseBtn { pointer-events: auto; }
 
