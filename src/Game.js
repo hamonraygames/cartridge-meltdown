@@ -2,7 +2,7 @@
  * LAST CORNER: SHAPE UP! — Game.js
  * ---------------------------------------------------------------------------
  * The conductor. Owns the single authoritative game state object, the
- * lifecycle (title -> run -> game over -> run), the fixed-timestep
+ * lifecycle (title -> run -> game over -> run), the
  * simulation and the render/update orchestration.
  *
  * Architecture rule: Game owns the state. Systems operate on that state.
@@ -10,8 +10,8 @@
  *
  *  - The state object and its collection references are STABLE across
  *    resets: arrays are cleared with `.length = 0`, never replaced.
- *  - The simulation runs at a FIXED 1/60 s timestep via an accumulator
- *    (fix E: fast projectiles can no longer tunnel at low frame rates).
+ *  - Every frame simulates exactly the time that passed, in steps of about
+ *    1/60 s or less: smooth on any screen, and nothing tunnels when slow.
  *    Slow-motion scales the dt inside each step, so real-time cosmetic
  *    timers keep their original rates.
  *  - The animation loop stops scheduling frames after the FIRST fatal
@@ -24,8 +24,7 @@ import {
   GAME_W,
   GAME_H,
   PLAYER_X,
-  FIXED_DT,
-  MAX_SIM_STEPS,
+  SIM_DT,
   MAX_FRAME_DT,
   ERAS,
   DEBUG,
@@ -272,7 +271,6 @@ export class Game {
     });
 
     // --- loop bookkeeping ---
-    this.accumulator = 0;
     this.lastTime = performance.now();
     this.fatalShown = false;
   }
@@ -515,7 +513,6 @@ export class Game {
     this.sfx.setCalm(false);
 
     s.era = ERAS[0];
-    this.accumulator = 0;
     s.tutorial = daily || tutorialDone() ? null : createTutorial();
     s.player.hasBubble = !s.tutorial;
     if (!s.tutorial) this.showCard();
@@ -736,19 +733,10 @@ export class Game {
     this.combat.updatePlayerBeams(realDt);
     this.fx.update(realDt);
 
-    // ---- Fixed-step simulation (fix E: no tunneling at low FPS) ----
-    this.accumulator += realDt;
-    const maxAccum = FIXED_DT * MAX_SIM_STEPS;
-    if (this.accumulator > maxAccum) this.accumulator = maxAccum; // drop backlog, never spiral
-    let steps = 0;
-    while (this.accumulator >= FIXED_DT && steps < MAX_SIM_STEPS) {
-      this.accumulator -= FIXED_DT;
-      this.stepSimulation(FIXED_DT, dtScale);
-      steps++;
-      if (s.phase !== "PLAYING" || s.combat.rescue) {
-        this.accumulator = 0;
-        break;
-      }
+    // ---- Simulation: the whole frame, in steps small enough that nothing tunnels ----
+    const steps = Math.ceil(realDt / SIM_DT - 0.2); // a frame that is a little late still takes one step
+    for (let i = 0; i < steps && s.phase === "PLAYING" && !s.combat.rescue; i++) {
+      this.stepSimulation(realDt / steps, dtScale);
     }
   }
 
@@ -762,15 +750,14 @@ export class Game {
     return { world: era.id, energy, giant: p.overdriveTimer > 0 };
   }
 
-  /** One fixed simulation step. Order preserved from the original update(). */
-  stepSimulation(fixedDt, dtScale) {
+  /** One simulation step. Order preserved from the original update(). */
+  stepSimulation(rawStep, dtScale) {
     const s = this.state;
     const p = s.player;
     // Slow-motion scales the simulation dt inside the step; cosmetic decays
     // embedded in entity updates keep real time via rawStep (per-second
     // rates are identical to the original 60 fps behaviour).
-    const dt = fixedDt * dtScale;
-    const rawStep = fixedDt;
+    const dt = rawStep * dtScale;
 
     if (p.overdriveTimer > 0) {
       p.overdriveTimer = Math.max(0, p.overdriveTimer - dt);

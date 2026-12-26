@@ -26,14 +26,11 @@ export const GRAZE_PAD = 24;
 // ---------------------------------------------------------------------------
 // Simulation timing
 // ---------------------------------------------------------------------------
-// Fixed simulation timestep (1/60 s). Fast projectiles (~1000 px/s) travel
-// ~17 px per step, which is inside every collision envelope — no tunneling,
-// even at low display frame rates. Slow-motion is applied by scaling the dt
-// inside each step, so cosmetic timers keep their real-time rates.
-export const FIXED_DT = 1 / 60;
-// Never simulate more than 3 steps per frame (= 50 ms, identical to the old
-// per-frame dt clamp). Excess backlog is dropped instead of spiraling.
-export const MAX_SIM_STEPS = 3;
+// Longest simulation step, give or take a fifth. Fast projectiles (~1000 px/s)
+// travel ~17 px per step, which is inside every collision envelope — no
+// tunneling, even at low display frame rates. Slow-motion is applied by scaling
+// the dt inside each step, so cosmetic timers keep their real-time rates.
+export const SIM_DT = 1 / 60;
 // Clamp for a single displayed frame's real delta time.
 export const MAX_FRAME_DT = 0.05;
 
