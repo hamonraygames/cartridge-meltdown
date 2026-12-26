@@ -112,6 +112,8 @@ function createGameState() {
       letters: 0, // of S-H-A-P-E
       words: 0,
       tokens: 0, // turns of the capsule machine
+      banked: 0, // fruit already added to the lifetime total
+      settled: {}, // this run's counters when it was last settled
       grazes: 0,
       waveClears: 0,
       wingsDestroyed: 0,
@@ -481,6 +483,8 @@ export class Game {
     s.run.letters = 0;
     s.run.words = 0;
     s.run.tokens = 0;
+    s.run.banked = 0;
+    s.run.settled = {};
     s.run.grazes = 0;
     s.run.waveClears = 0;
     s.run.wingsDestroyed = 0;
@@ -547,21 +551,27 @@ export class Game {
     this.shareCard.showCopyButton(true);
   }
 
-  // Banks a finished or abandoned run.
+  // Adds the fruit that is not saved yet to the lifetime total.
+  bankFruit(prize = 0) {
+    const { run, ui, meta } = this.state;
+    ui.newHat = meta.bank(run.fruit - run.banked + prize) || ui.newHat;
+    run.banked = run.fruit;
+  }
+
+  // Banks a finished or abandoned run. A revived run is settled again for what it added.
   settle() {
     const s = this.state;
     s.ui.goals = this.meta.goals(s.run);
     this.meta.saveGoals(s.ui.goals);
     const prize = s.ui.goals.reduce((sum, g) => sum + (g.done ? g.goal.fruit : 0), 0);
-    s.ui.newHat = this.meta.bank(s.run.fruit + prize) || s.ui.newHat;
+    this.bankFruit(prize);
+    s.run.settled = { ...s.run, settled: null };
     if (s.run.daily !== null) {
       s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
     } else if (s.run.score > s.run.bestScore) {
       s.run.bestScore = Math.floor(s.run.score);
       s.run.isNewBest = true;
       this.shareCard.saveBestScore(s.run.bestScore);
-    } else {
-      s.run.isNewBest = false;
     }
   }
 
