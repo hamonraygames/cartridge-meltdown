@@ -233,19 +233,6 @@ export const COSTUMES = [
   { id: "cowboy", name: "COWBOY!", hint: "TAP TO CATCH, TAP TO THROW", model: "pow_cowboy", color: "#e39a4f", time: 12, head: "hat_cowboy", held: "revolver", tap: "lasso" }
 ];
 
-export const HATS = [
-  { id: "hat_party", fruit: 60 },
-  { id: "hat_propeller", fruit: 200 },
-  { id: "hat_chef", fruit: 450 },
-  { id: "hat_viking", fruit: 800 },
-  { id: "hat_top", fruit: 1300 },
-  { id: "hat_wizard", fruit: 2000 },
-  { id: "hat_crown", fruit: 3000 },
-  { id: "hat_cowboy", fruit: 4200 },
-  { id: "hat_cake", fruit: 5600 },
-  { id: "hat_halo", fruit: 7500 }
-];
-
 export const DAILY_TWISTS = [
   { id: "turbo", name: "TURBO", speed: 1.22 },
   { id: "gold", name: "GOLD RUSH", gold: 3 },

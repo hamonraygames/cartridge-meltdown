@@ -1,8 +1,10 @@
-// Everything that outlives a run: lifetime fruit, hats, the daily run and settings.
-import { HATS, GOALS, STICKERS, DAILY_TWISTS } from "../config.js";
+// Everything that outlives a run: lifetime fruit, the wardrobe, the daily run and settings.
+import { GOALS, STICKERS, DAILY_TWISTS } from "../config.js";
+import { ITEMS, NEEDS, RUN_COUNTS } from "../wardrobe.js";
 
 const KEY = "lastCorner_meta";
 const DAY = 864e5;
+const NEW = 1, SEEN = 2; // in data.got, for each item you own
 
 // The player's own calendar date, so no server is needed.
 export function today(d = new Date()) {
@@ -11,12 +13,23 @@ export function today(d = new Date()) {
 
 export class Meta {
   constructor() {
-    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, stickers: {}, worlds: {}, headStart: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
+    this.data = { fruit: 0, outfit: {}, got: {}, counts: {}, daily: {}, goals: {}, stickers: {}, worlds: {}, headStart: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
     try {
       Object.assign(this.data, JSON.parse(localStorage.getItem(KEY) || "{}"));
     } catch (_) {
       /* start fresh */
     }
+    this.keepOldHat();
+  }
+
+  // Saves from before the wardrobe know one hat, bought with fruit.
+  keepOldHat() {
+    const { data } = this;
+    if (data.hat === undefined) return;
+    if (data.hat) data.outfit.hat = data.hat;
+    for (const item of ITEMS) if (item.slot === "hat" && this.earned(item)) data.got[item.id] = SEEN;
+    delete data.hat;
+    this.save();
   }
 
   save() {
@@ -27,14 +40,67 @@ export class Meta {
     }
   }
 
-  // Banks a run's fruit and wears the best hat it unlocked. Returns that hat, or null.
-  bank(fruit) {
-    const before = this.data.fruit;
-    this.data.fruit += fruit;
-    const won = HATS.filter((h) => h.fruit > before && h.fruit <= this.data.fruit).pop() || null;
-    if (won) this.data.hat = won.id;
+  // How many of something you have, over all runs.
+  have(what) {
+    const { fruit, goals, stickers, daily, counts } = this.data;
+    if (what === "fruit") return fruit;
+    if (what === "goals") return GOALS.filter((g) => goals[g.id] >= g.need).length;
+    if (what === "stickers") return this.stickerCount;
+    if (what === "pages") return STICKERS.filter((page) => page.every(([id]) => stickers[id])).length;
+    if (what === "daily") return Object.keys(daily).length;
+    return counts[what] || 0;
+  }
+
+  count(what, n = 1) {
+    this.data.counts[what] = this.have(what) + n;
     this.save();
+  }
+
+  // Adds what a run brought since it was last settled.
+  countRun(run) {
+    const { settled } = run;
+    if (!settled.runTime && run.runTime > 10) this.count("runs");
+    for (const stat of RUN_COUNTS) this.count(stat, run[stat] - (settled[stat] || 0));
+    for (const [foe, n] of Object.entries(run.beaten)) this.count(foe, n - (settled.beaten?.[foe] || 0));
+  }
+
+  // A capsule machine item is counted under its own name.
+  progress({ id, need: [what, need] }) {
+    return { now: Math.min(need, this.have(what === "capsule" ? id : what)), need };
+  }
+
+  earned(item) {
+    const { now, need } = this.progress(item);
+    return now >= need;
+  }
+
+  // Hands out what was earned since the last time.
+  collect() {
+    const won = ITEMS.filter((item) => !this.data.got[item.id] && this.earned(item));
+    for (const { id } of won) this.data.got[id] = NEW;
+    if (won.length) this.save();
     return won;
+  }
+
+  wear(slot, id) {
+    this.data.outfit[slot] = id;
+    this.save();
+  }
+
+  isNew(item) {
+    return this.data.got[item.id] === NEW;
+  }
+
+  see(items) {
+    for (const item of items) if (this.isNew(item)) this.data.got[item.id] = SEEN;
+    this.save();
+  }
+
+  // The locked item you are closest to. Secrets and machine prizes stay a surprise.
+  get nextItem() {
+    const share = (item) => { const { now, need } = this.progress(item); return now / need; };
+    return ITEMS.filter((item) => !this.data.got[item.id] && NEEDS[item.need[0]]?.[0] !== null && item.need[0] !== "capsule")
+      .sort((a, b) => share(b) - share(a))[0] || null;
   }
 
   // The three goals to chase now, and how far a run has brought them.
@@ -75,17 +141,6 @@ export class Meta {
 
   get stickerCount() {
     return Object.keys(this.data.stickers).length;
-  }
-
-  get nextHat() {
-    return HATS.find((h) => h.fruit > this.data.fruit) || null;
-  }
-
-  // none -> each unlocked hat -> none
-  cycleHat() {
-    const ids = [null, ...HATS.filter((h) => h.fruit <= this.data.fruit).map((h) => h.id)];
-    this.data.hat = ids[(ids.indexOf(this.data.hat) + 1) % ids.length];
-    this.save();
   }
 
   get twist() {

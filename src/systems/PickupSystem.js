@@ -270,7 +270,7 @@ export class PickupSystem {
     this.award(id, `${fresh ? "NEW STICKER: " : ""}${name.toUpperCase()}`, fresh ? 0 : DOUBLE_PRIZE);
     if (!pageDone) return;
     // Saved at once, like the sticker, so closing the app cannot lose it.
-    s.ui.newHat = s.meta.bank(PAGE_PRIZE) || s.ui.newHat;
+    this.ctx.game.bankFruit(PAGE_PRIZE);
     this.ctx.game.toast("trophy", "ALBUM PAGE DONE!", PAGE_PRIZE);
   }
 
