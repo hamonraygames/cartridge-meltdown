@@ -26,14 +26,6 @@ def mirror_tiles(parent, colors, r, loc=(0, 0, 0), seg=18, rings=11):
             poly.use_smooth = False
 
 
-def santa_hat(parent, x, z, size, lean=-0.35):
-    red, white = mat("#e8323c", 0.6), mat("#fffaf0", 0.8)
-    tube(parent, red, [(x, 0, z), (x + lean * 0.35 * size, 0, z + 0.5 * size), (x + lean * 1.1 * size, 0, z + 0.85 * size),
-                       (x + lean * 2.0 * size, 0, z + 0.7 * size)], [0.48 * size, 0.34 * size, 0.18 * size, 0.07 * size], 16)
-    ring(parent, white, (x, 0, z), 0.46 * size, 0.13 * size, rot=(math.pi / 2, 0, 0))
-    ball(parent, white, (x + lean * 2.1 * size, 0, z + 0.66 * size), (0.17 * size,) * 3, 0.02)
-
-
 # ---------------------------------------------------------------- heroes
 HEROES = {
     1: ("#ff5c77", "#ff9bae", [(1.35, 0), (-0.9, 0.9), (-0.45, 0), (-0.9, -0.9)]),

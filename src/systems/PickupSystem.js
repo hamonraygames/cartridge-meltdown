@@ -1,12 +1,14 @@
 // Fruit trails, power stars and the weapons they give.
-import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
+import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
+import { today } from "./Meta.js";
 
 const TRAIL_SPEED = 430;
 const TRAIL_STEP = 0.17; // seconds between two fruits
 const CATCH_RADIUS = 36;
 const MAX_PICKUPS = 60;
 const DOOR_SPEED = 300;
+const SLEIGH_LOAD = 6; // hits until it is empty
 export const DOOR_SPLIT = (TOP_BOUND + BOTTOM_BOUND) / 2;
 
 export class PickupSystem {
@@ -71,6 +73,25 @@ export class PickupSystem {
 
   floatIn(type, extra) {
     this.list.push({ type, x: GAME_W + 30, y: 270, baseY: 200 + random() * 140, vx: -150, vy: 0, r: 21, phase: random() * 6, ...extra });
+  }
+
+  // Flies over the wave. Every hit knocks a present out of it.
+  spawnSleigh() {
+    this.list.push({ type: "sleigh", x: GAME_W + 220, y: 120, baseY: 160 + random() * 60, vx: -190, vy: 0, r: 50, phase: random() * 6, hits: 0, hitTimer: 0 });
+  }
+
+  // One a day, from the player's own calendar.
+  spawnPresent() {
+    if (HOLIDAY && this.ctx.director.seed === null && this.ctx.state.meta.data.gift !== today()) this.floatIn("present");
+  }
+
+  openPresent({ x, y }) {
+    const { state: s, combat, game } = this.ctx;
+    s.meta.data.gift = today();
+    s.meta.save();
+    game.toast("present", "TODAY'S PRESENT!", 0);
+    this.spawnBurst(x, y, 20, 5);
+    [() => this.takeToken(), () => this.openCapsule({}), () => combat.gainTier(), () => this.takeItem(COSTUMES[today() % COSTUMES.length])][today() % 4]();
   }
 
   // The next letter of S-H-A-P-E, or a capsule with a sticker inside.
@@ -152,6 +173,10 @@ export class PickupSystem {
         k.vx += (-128 - k.vx) * Math.min(1, dt * 4);
         k.hitTimer -= dt;
         if (k.hitTimer <= 0) this.shootStar(k);
+      } else if (k.type === "sleigh") {
+        k.y = k.baseY + Math.sin(k.phase * 0.7) * 40;
+        k.hitTimer -= dt;
+        if (k.hitTimer <= 0) this.shootSleigh(k);
       } else if (k.baseY && k.homing === undefined) {
         k.y = k.baseY + Math.sin(k.phase * 0.5) * 90;
       } else if (p.magnet > 0 && k.x < 780) {
@@ -172,7 +197,7 @@ export class PickupSystem {
       }
       k.x += k.vx * dt;
 
-      const near = (y) => Math.hypot(k.x - p.x, k.y - y) < reach + k.r * 0.4;
+      const near = (y) => k.type !== "sleigh" && Math.hypot(k.x - p.x, k.y - y) < reach + k.r * 0.4;
       if (near(p.y) || (p.weapon?.id === "twin" && near(mirrorY(p.y)))) {
         this.list.splice(i, 1);
         if (k.type === "star") this.takeWeapon(k);
@@ -180,8 +205,9 @@ export class PickupSystem {
         else if (k.type === "letter") this.takeLetter(k.kind);
         else if (k.type === "capsule") this.openCapsule(k);
         else if (k.type === "token") this.takeToken();
+        else if (k.type === "present") this.openPresent(k);
         else this.eat(k);
-      } else if (k.x < -40) {
+      } else if (k.x < (k.type === "sleigh" ? -240 : -40)) {
         this.list.splice(i, 1);
         if (k.trail) {
           k.trail.missed = true;
@@ -191,12 +217,32 @@ export class PickupSystem {
     }
   }
 
-  shootStar(star) {
+  // Whether a shot of yours just hit it.
+  isShot(target) {
     const { playerBullets } = this.ctx.state.entities;
-    const j = playerBullets.findIndex((b) => b.kind !== "tracer" && Math.hypot(b.x - star.x, b.y - star.y) < star.r + b.r + 6);
-    if (j < 0) return;
+    const j = playerBullets.findIndex((b) => b.kind !== "tracer" && Math.hypot(b.x - target.x, b.y - target.y) < target.r + b.r + 6);
+    if (j < 0) return false;
     if (!playerBullets[j].pierce) playerBullets.splice(j, 1);
-    this.changeStar(star);
+    return true;
+  }
+
+  shootStar(star) {
+    if (this.isShot(star)) this.changeStar(star);
+  }
+
+  shootSleigh(sleigh) {
+    if (sleigh.hits === SLEIGH_LOAD || !this.isShot(sleigh)) return;
+    const { fx, sfx, game } = this.ctx;
+    sleigh.hitTimer = 0.12;
+    sleigh.hits++;
+    this.spawnBurst(sleigh.x, sleigh.y, 1);
+    game.addScore(100);
+    sfx.fruit(sleigh.hits * 2);
+    if (sleigh.hits < SLEIGH_LOAD) return;
+    fx.spawnPopup(sleigh.x, sleigh.y - 50, "HO HO HO!", "#ff5a5f", 44);
+    this.spawnBurst(sleigh.x, sleigh.y, 8, 1);
+    sleigh.vx = -520;
+    sfx.waveClear();
   }
 
   changeStar(star) {
