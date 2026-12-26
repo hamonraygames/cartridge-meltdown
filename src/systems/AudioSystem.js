@@ -40,6 +40,7 @@ export class SoundFX {
     this.lastGraze = 0;
     this.step = 0;
     this.nextTime = 0;
+    this.beat = 0.5; // whole numbers are on the kick drum
     this.world = 0;
   }
 
@@ -624,6 +625,7 @@ export class SoundFX {
       this.nextTime += dur;
       this.step++;
     }
+    this.beat = (this.step - (this.nextTime - now) / dur) / 4;
   }
 
   playStep(song, step, t, dur, energy, giant) {

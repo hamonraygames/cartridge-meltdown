@@ -40,6 +40,7 @@ import { Costumes } from "./systems/Costumes.js";
 import { BossTricks } from "./systems/BossTricks.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
+import { CALM, createSway } from "./systems/springs.js";
 import { Meta, today } from "./systems/Meta.js";
 import { Renderer } from "./render/Renderer.js";
 import { ShareCard } from "./ui/ShareCard.js";
@@ -189,7 +190,10 @@ function createGameState() {
     background: {
       stars: createStars(),
       bgScroll: 0,
-      discoPulse: 0
+      discoPulse: 0,
+      sway: createSway(),
+      pulse: 0, // 1 on every beat of the music
+      shed: 0 // seconds snow still falls from the trees
     },
 
     debug: {
@@ -256,6 +260,9 @@ export class Game {
       ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["hatBtn", () => this.meta.cycleHat()],
       ["pauseBtn", () => this.setPaused(true)], ["quitBtn", () => this.showTitle()], ["skipBonusBtn", () => this.machine.skip()]]) {
       const button = document.getElementById(id);
+      button?.addEventListener("pointerdown", () => {
+        if (this.state.phase === "TITLE") this.fx.blast(this.renderer.toGameX(button), 0, 160);
+      });
       button?.addEventListener("click", () => {
         button.blur(); // a focused button would swallow Space
         this.sfx.unlock();
@@ -329,7 +336,9 @@ export class Game {
       return;
     }
     if (s.phase === "TITLE") {
-      if (!e || !this.funny.poke(e)) this.startRun();
+      if (e && this.funny.poke(e)) return;
+      this.fx.blast(GAME_W / 2, GAME_H / 2, 200);
+      this.startRun();
       return;
     }
     if (s.phase === "GAMEOVER") {
@@ -695,12 +704,16 @@ export class Game {
     const fb = s.feedback;
     this.funny.update(realDt);
     if (s.ui.paused) return;
-    this.sfx.updateMusic(this.musicMood());
+    const mood = this.musicMood();
+    this.sfx.updateMusic(mood);
+    const still = mood.energy < 0 || CALM || !this.meta.data.shake;
+    s.background.pulse = still ? 0 : Math.max(0, Math.cos(this.sfx.beat * Math.PI * 2)) ** 3;
 
     // ---- TITLE: only the scenery moves ----
     if (s.phase === "TITLE") {
       s.background.bgScroll += realDt * 85;
       this.updateStars(realDt * 0.7);
+      this.fx.updateWobbles(realDt);
       return;
     }
 
