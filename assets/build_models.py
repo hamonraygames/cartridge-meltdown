@@ -848,9 +848,14 @@ tube(wizard, mat("#5a3fe0", 0.6), [(0, 0, 0), (-0.02, 0, 0.55), (-0.2, 0, 1.0), 
 tube(wizard, mat("#5a3fe0", 0.6), [(0, 0, -0.03), (0, 0, 0.05)], [0.78, 0.74], 24, caps=False)
 tube(wizard, metal("#ffcf3f", 0.35), [(0, 0, 0.07), (0, 0, 0.19)], [0.445, 0.41], 18, caps=False)
 plate(wizard, mat("#ffe14a", 0.3, 0.4), [(x * 0.15, z * 0.15) for x, z in five(1)], 0.08, (0.02, -0.36, 0.42))
-chef = empty("hat_chef")
-fuse(chef, mat("#ffffff", 0.8), [((x, 0, z), (r, r, r * 0.8)) for x, z, r in ((-0.32, 0.6, 0.34), (0.32, 0.6, 0.34), (0, 0.72, 0.4), (0, 0.4, 0.38))], 0.06)
-tube(chef, mat("#f1f4ff", 0.7), [(0, 0, 0), (0, 0, 0.36)], [0.42, 0.42], 20, caps=False)
+
+
+def chef_hat(parent):
+    fuse(parent, mat("#ffffff", 0.8), [((x, 0, z), (r, r, r * 0.8)) for x, z, r in ((-0.32, 0.6, 0.34), (0.32, 0.6, 0.34), (0, 0.72, 0.4), (0, 0.4, 0.38))], 0.06)
+    tube(parent, mat("#f1f4ff", 0.7), [(0, 0, 0), (0, 0, 0.36)], [0.42, 0.42], 20, caps=False)
+
+
+chef_hat(empty("hat_chef"))
 crown = empty("hat_crown")
 goldM = metal("#ffc21a", 0.22)
 ring(crown, goldM, (0, 0, 0.08), 0.46, 0.13, rot=(math.pi / 2, 0, 0))
@@ -858,15 +863,20 @@ for i in range(6):
     a = i / 6 * math.tau
     tube(crown, goldM, [(math.cos(a) * 0.46, math.sin(a) * 0.46, 0.1), (math.cos(a) * 0.54, math.sin(a) * 0.54, 0.62)], [0.17, 0.03], 8)
     ball(crown, mat(["#ff2a55", "#38d9ff", "#4fe88a"][i % 3], 0.2, 0.2), (math.cos(a) * 0.55, math.sin(a) * 0.55, 0.66), (0.09,) * 3, sub=2)
-cowboy = empty("hat_cowboy")
-leather = mat("#a8622c", 0.6)
-tube(cowboy, leather, [(0, 0, 0), (0, 0, 0.35), (0, 0, 0.62), (0, 0, 0.7)], [0.47, 0.42, 0.36, 0.2], 20, caps=False)
-for sx in (-1, 1):
-    ball(cowboy, leather, (sx * 0.2, 0, 0.62), (0.22, 0.34, 0.16), sub=3)
-    tube(cowboy, leather, [(0, 0, 0.02), (sx * 0.6, 0, 0.02), (sx * 0.98, 0, 0.26)], [0.2, 0.17, 0.09], 12)
-ball(cowboy, leather, (0, 0, 0.02), (0.82, 0.62, 0.09))
-tube(cowboy, mat("#e8323c", 0.5), [(0, 0, 0.09), (0, 0, 0.22)], [0.48, 0.46], 20, caps=False)
-plate(cowboy, metal("#ffcf3f", 0.3), [(x * 0.17, z * 0.17) for x, z in five(1)], 0.08, (0, -0.49, 0.18))
+
+
+def cowboy_hat(parent):
+    leather = mat("#a8622c", 0.6)
+    tube(parent, leather, [(0, 0, 0), (0, 0, 0.35), (0, 0, 0.62), (0, 0, 0.7)], [0.47, 0.42, 0.36, 0.2], 20, caps=False)
+    for sx in (-1, 1):
+        ball(parent, leather, (sx * 0.2, 0, 0.62), (0.22, 0.34, 0.16), sub=3)
+        tube(parent, leather, [(0, 0, 0.02), (sx * 0.6, 0, 0.02), (sx * 0.98, 0, 0.26)], [0.2, 0.17, 0.09], 12)
+    ball(parent, leather, (0, 0, 0.02), (0.82, 0.62, 0.09))
+    tube(parent, mat("#e8323c", 0.5), [(0, 0, 0.09), (0, 0, 0.22)], [0.48, 0.46], 20, caps=False)
+    plate(parent, metal("#ffcf3f", 0.3), [(x * 0.17, z * 0.17) for x, z in five(1)], 0.08, (0, -0.49, 0.18))
+
+
+cowboy_hat(empty("hat_cowboy"))
 cake = empty("hat_cake")
 tube(cake, mat("#ffb3d1", 0.6), [(0, 0, 0), (0, 0, 0.42)], [0.56, 0.54], 22, caps=False)
 ball(cake, mat("#fffaf0", 0.5), (0, 0, 0.42), (0.6, 0.58, 0.13))
@@ -956,6 +966,31 @@ def kunai(parent):
     ring(parent, metal("#dfe6ff", 0.2), (-0.82, 0, 0), 0.2, 0.07)
 
 
+def fried_egg(parent, x=0, y=0, k=1.0):
+    fuse(parent, mat("#fffdf4", 0.4), [((x + dx * k, y, z * k), (r * k, 0.16 * k, r * k)) for dx, z, r in
+                                       ((0, 0, 0.62), (0.44, 0.24, 0.4), (-0.4, 0.34, 0.38), (-0.3, -0.42, 0.42), (0.36, -0.4, 0.36))], 0.06 * k)
+    ball(parent, mat("#ffb51f", 0.2), (x, y - 0.14 * k, 0), (0.36 * k, 0.22 * k, 0.36 * k))
+    ball(parent, mat("#ffffff", 0.2, 0.5), (x - 0.12 * k, y - 0.34 * k, 0.14 * k), (0.08 * k, 0.04 * k, 0.06 * k), sub=2)
+
+
+def frying_pan(parent):
+    iron = mat("#4a4468", 0.35)
+    tube(parent, mat("#d9483a", 0.5), [(-0.3, 0, 0), (0.55, 0, 0)], [0.12, 0.09], 12)
+    disc(parent, iron, 0.74, 0.26, (1.25, 0, 0))
+    ring(parent, metal("#aab2d0", 0.25), (1.25, -0.08, 0), 0.72, 0.08)
+    fried_egg(parent, 1.25, -0.2, 0.6)
+
+
+def revolver(parent):
+    steel = metal("#c3cbe6", 0.22)
+    plate(parent, mat("#8a4a26", 0.55), [(0.12, 0.08), (-0.26, 0.12), (-0.5, -0.62), (-0.12, -0.68)], 0.24)
+    slab(parent, steel, 0.7, 0.34, 0.26, (0.2, 0, 0.12))
+    tube(parent, steel, [(0.5, 0, 0.2), (1.45, 0, 0.2)], [0.12, 0.12], 14, caps=False)
+    tube(parent, metal("#8790b5", 0.3), [(0.06, 0, 0.12), (0.5, 0, 0.12)], [0.24, 0.24], 8, caps=False)
+    tube(parent, steel, [(-0.14, 0, 0.24), (-0.28, 0, 0.44)], [0.07, 0.05], 8)
+    ring(parent, steel, (0.16, 0, -0.18), 0.15, 0.04)
+
+
 def costume(name, head, head_at, arms, arms_at, arms_turn, size=0.8):
     root = empty(name)
     for part, build, loc, turn, scale in (("arms", arms, arms_at, arms_turn, size), ("head", head, head_at, 0, 0.95)):
@@ -966,11 +1001,13 @@ def costume(name, head, head_at, arms, arms_at, arms_turn, size=0.8):
 
 headband(empty("headband"), "headband")
 hood(empty("hood"), "hood")
-for build in (machine_gun, kabuto, katana, kunai):
+for build in (machine_gun, kabuto, katana, kunai, fried_egg, frying_pan, revolver):
     build(empty(build.__name__))
 costume("pow_commando", headband, (0.3, -0.1, -0.1), machine_gun, (-0.25, -0.3, -0.3), -0.35, 0.85)
 costume("pow_samurai", kabuto, (0, -0.5, 0.0), katana, (-0.85, 0, -0.75), -0.5, 0.95)
 costume("pow_ninja", hood, (0, 0.1, 0.15), kunai, (-0.3, -0.95, -0.35), -0.6, 0.85)
+costume("pow_chef", chef_hat, (0.1, 0, 0.05), frying_pan, (-0.95, -0.4, -0.7), -0.25, 0.9)
+costume("pow_cowboy", cowboy_hat, (0, 0, 0.15), revolver, (-0.45, -0.4, -0.55), -0.2, 0.95)
 
 slash = empty("slash")
 for color, thin, y in (("#8fe0ff", 0.42, 0.05), ("#ffffff", 0.24, -0.05)):
@@ -978,7 +1015,7 @@ for color, thin, y in (("#8fe0ff", 0.42, 0.05), ("#ffffff", 0.24, -0.05)):
     outer = [(math.cos(a), math.sin(a)) for a in arc]
     inner = [(math.cos(a) - thin * math.cos(a / 1.35 * math.pi / 2), math.sin(a) * 0.98) for a in arc[1:-1]]
     plate(slash, glow(color), outer + inner[::-1], 0.04, (0, y, 0))
-COSTUMES = ["pow_commando", "pow_samurai", "pow_ninja"]
+COSTUMES = ["pow_commando", "pow_samurai", "pow_ninja", "pow_chef", "pow_cowboy"]
 
 # ---------------------------------------------------------------- letters and capsules
 STROKES = {
