@@ -83,6 +83,8 @@ export function createPlayer() {
     armFlash: 0,
     slash: null, // { left, from, y } while a cut is on screen
     kunai: [], // stuck in someone, about to burst
+    roped: null, // the enemy on the cowboy's rope
+    ropeEnd: null, // { x, y, left } a rope that caught nobody
     magnet: 0, // seconds left of fruit flying to you
     double: 0, // seconds left of double score
     slow: 0, // seconds left of slow motion

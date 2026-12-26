@@ -399,6 +399,24 @@ export class SoundFX {
     this.tone(240, 0.12, "sine", 0.18, 60);
   }
 
+  // A good heavy pan rings when it hits something.
+  pan(hits) {
+    this.noise(0.12, 0.18, 700, "bandpass", 2600);
+    if (!hits) return;
+    for (const [f, vol] of [[523, 0.2], [1247, 0.12], [1980, 0.07]]) this.tone(f, 0.45, "triangle", vol, f * 0.97);
+    this.noise(0.05, 0.3, 3000, "bandpass");
+  }
+
+  revolver() {
+    this.noise(0.18, 0.36, 3000, "lowpass", 160);
+    this.tone(210, 0.14, "square", 0.12, 45);
+  }
+
+  lasso() {
+    this.noise(0.2, 0.2, 900, "bandpass", 4200);
+    this.voice(this.note(3, 12), 0.22, "ee", 0.14, this.note(6, 12), 0.04);
+  }
+
   costumeOff() {
     this.voice(this.note(4, 12), 0.35, "oh", 0.18, this.note(0, 12));
     this.noise(0.2, 0.16, 1800, "lowpass", 300);

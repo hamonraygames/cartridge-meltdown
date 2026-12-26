@@ -665,7 +665,12 @@ export class Scene3D {
       this.model("kunai", b.x, b.y, 14, 15, { rot: ang });
       return;
     }
-    if (b.kind === "tracer") {
+    if (b.kind === "egg") {
+      halo.add("#ffcf3f", b.x, b.y, 6, 32);
+      this.model("fried_egg", b.x, b.y, 14, 17, { rot: this.time * 14 });
+      return;
+    }
+    if (b.kind === "tracer" || b.kind === "slug") {
       shot.add("#ff8a1f", b.x, b.y, 10, 26, 6, ang);
       shot.add("#fff6c8", b.x, b.y, 16, 20, 3, ang);
       return;
@@ -718,7 +723,7 @@ export class Scene3D {
     this.hero(sides, px, p.y, 5, r * 1.25, p.weapon?.head || state.meta?.data.hat, {
       sx: pop * p.squashX, sy: pop * p.squashY, rot: aim * 0.65 + p.dir * 0.14,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
-      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : ""
+      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
     if (p.weapon?.held) this.arms(p, px, r * 1.25);
     if (p.weapon?.id === "twin" && cramped) {
@@ -749,14 +754,20 @@ export class Scene3D {
   arms(p, px, size) {
     const { held } = p.weapon;
     const x = px + size * 0.35, y = p.y + size * 0.42, z = size * 1.1;
-    if (held === "machine_gun") {
+    if (p.roped || p.ropeEnd) this.rope(x, y, p.roped || p.ropeEnd);
+    if (held === "machine_gun" || held === "revolver") {
       const c = Math.cos(p.armAim), n = Math.sin(p.armAim);
       const kick = p.armFlash * size * 0.18;
       this.model(held, x - c * kick, y - n * kick, z, size * 0.95, { rot: p.armAim, yaw: 0.12 });
       if (p.armFlash <= 0) return;
-      const mx = x + c * size * 2, my = y + n * size * 2;
+      const long = held === "revolver" ? 1.6 : 2;
+      const mx = x + c * size * long, my = y + n * size * long;
       this.batch.halo.add("#ffb12e", mx, my, z, size * 1.7 * p.armFlash);
       this.put(GEO.star, "#fff0a0", mx, my, z, size * 0.6 * p.armFlash, size * 0.6 * p.armFlash, 4, { rot: this.time * 40, glow: 1.4 });
+      return;
+    }
+    if (held === "frying_pan") {
+      this.model(held, x, y, z, size * 0.95, { rot: -1.1 + Math.min(1, p.armFlash) * 1.5, yaw: 0.12 });
       return;
     }
     const swing = p.slash ? 1 - p.slash.left * 4 : 0;
@@ -769,13 +780,27 @@ export class Scene3D {
     this.model("slash", px + 4, p.slash.y, 60, 74, { sx: fade, rot: -0.5 + swing * 0.8 });
   }
 
+  rope(x, y, end) {
+    const n = 7;
+    const at = (i) => [x + ((end.x - x) * i) / n, y + ((end.y - y) * i) / n + Math.sin((i / n) * Math.PI) * 10];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = at(i), [bx, by] = at(i + 1);
+      const long = Math.hypot(bx - ax, by - ay) / 2 + 1, rot = Math.atan2(by - ay, bx - ax);
+      this.batch.bolt.add("#5a2f1a", (ax + bx) / 2, (ay + by) / 2, 30, long + 1, 7, rot);
+      this.batch.bolt.add("#f0c878", (ax + bx) / 2, (ay + by) / 2, 38, long, 3.5, rot);
+    }
+    if (end.r) this.foe(end.archetype, end.x, end.y, 20, end.r * 1.25, 0, { rot: end.rot, tint: end.tint });
+    this.batch.ring.add("#f0c878", end.x, end.y, 50, (end.r || 18) * 1.15);
+  }
+
   hero(sides, x, y, z, scale, hat, options = {}) {
     this.model(`hero_${sides}`, x, y, z, scale, options);
     if (!hat) return;
     const { rot = 0, sy = 1, mode = "" } = options;
     const cloth = hat === "headband" || hat === "hood";
-    const up = cloth ? 0 : HEAD[sides] * scale * sy;
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, scale, cloth ? options : { rot: rot - 0.1, yaw: options.yaw, mode });
+    const { hatSize = 1 } = options;
+    const up = cloth ? 0 : (HEAD[sides] + (hatSize - 1) * 0.5) * scale * sy;
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, cloth ? scale : scale * hatSize, cloth ? options : { rot: rot - 0.1, yaw: options.yaw, mode });
     if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }

@@ -446,7 +446,7 @@ export class EncounterSystem {
     if (e.small || !formation || enemies.length + 2 > MAX_ENEMIES) return;
     for (const side of [-1, 1]) {
       const y = Math.max(TOP_BOUND + 24, Math.min(BOTTOM_BOUND - 24, e.y + side * 52));
-      enemies.push({ ...e, small: true, launch: null, cut: false, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
+      enemies.push({ ...e, small: true, launch: null, cut: false, roped: false, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
         phase: e.phase + side, hitFlash: 0, knockX: 12, squash: 1, stage: "HOLD", holdTimer: Math.max(4, e.holdTimer) });
       formation.remaining++;
     }
@@ -790,8 +790,10 @@ export class EncounterSystem {
           const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
           // The samurai leaves two halves.
           for (const half of e.cut ? [1, -1] : [0]) {
-            s.entities.tumblers.push({ archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
-              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 });
+            const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
+              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
+            if (e.roped) s.player.roped = t;
+            else s.entities.tumblers.push(t);
           }
         }
         if (e.isBloater) this.ctx.pickups.spawnBurst(e.x, e.y, 5);
