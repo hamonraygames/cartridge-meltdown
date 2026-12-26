@@ -39,15 +39,14 @@ export class Renderer {
     this.resize();
   }
 
-  // Scales the playfield to the window; drawing stays in 960x540 units.
+  // The playfield is centred in the window; drawing stays in its 960x540 units.
   resize() {
     const scale = Math.min(window.innerWidth / GAME_W, window.innerHeight / GAME_H);
     this.unit = scale;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.style.width = `${GAME_W * scale}px`;
-    this.canvas.style.height = `${GAME_H * scale}px`;
-    this.canvas.width = Math.round(GAME_W * scale * dpr);
-    this.canvas.height = Math.round(GAME_H * scale * dpr);
+    this.pixels = scale * dpr;
+    this.canvas.width = Math.round(window.innerWidth * dpr);
+    this.canvas.height = Math.round(window.innerHeight * dpr);
     this.scene3d.resize(window.innerWidth, window.innerHeight, scale);
   }
 
@@ -60,8 +59,9 @@ export class Renderer {
 
     this.scene3d.render(state);
     // Set every frame: the browser forgets it when it resets a canvas.
-    ctx.setTransform(this.canvas.width / GAME_W, 0, 0, this.canvas.height / GAME_H, 0, 0);
-    ctx.clearRect(0, 0, GAME_W, GAME_H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(this.pixels, 0, 0, this.pixels, (this.canvas.width - GAME_W * this.pixels) / 2, (this.canvas.height - GAME_H * this.pixels) / 2);
     this.zoom(state);
 
     // ---------------- LAYER 1: shaken labels & line FX -------------
@@ -90,7 +90,7 @@ export class Renderer {
       if (w.delay > 0) continue;
       for (let i = 0; i < 3; i++) {
         ctx.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(now * 0.014 + i));
-        this.chevron(GAME_W - 26 - i * 20, w.y, 12, "#ff2a4d");
+        this.chevron(GAME_W + this.scene3d.side - 26 - i * 20, w.y, 12, "#ff2a4d");
       }
       ctx.globalAlpha = 1;
     }
@@ -100,8 +100,8 @@ export class Renderer {
       if (l.telegraph <= 0) continue;
       const left = Math.max(0, l.telegraph / l.maxTelegraph);
       ctx.fillStyle = `rgba(255, 31, 74, ${0.16 + 0.12 * Math.sin(now * 0.04)})`;
-      ctx.fillRect(0, l.y - 13 - left * 26, GAME_W, 26 + left * 52);
-      this.dashes([[0, l.y, GAME_W, l.y]], "#ff1f4a", 2 + (1 - left) * 3);
+      ctx.fillRect(-GAME_W, l.y - 13 - left * 26, GAME_W * 3, 26 + left * 52);
+      this.dashes([[-GAME_W, l.y, GAME_W * 2, l.y]], "#ff1f4a", 2 + (1 - left) * 3);
     }
 
     // Sweeping gates: the green lane is safe
@@ -109,8 +109,8 @@ export class Renderer {
       const top = g.centerY - g.halfGap;
       const bottom = g.centerY + g.halfGap;
       ctx.fillStyle = "rgba(82, 255, 156, 0.14)";
-      ctx.fillRect(0, top, GAME_W, g.halfGap * 2);
-      if (g.telegraph > 0) this.dashes([[0, top, GAME_W, top], [0, bottom, GAME_W, bottom]], "#ff1f4a", 3);
+      ctx.fillRect(-GAME_W, top, GAME_W * 3, g.halfGap * 2);
+      if (g.telegraph > 0) this.dashes([[-GAME_W, top, GAME_W * 2, top], [-GAME_W, bottom, GAME_W * 2, bottom]], "#ff1f4a", 3);
     }
 
     for (const e of state.entities.enemies) this.drawEnemy(e);
@@ -144,8 +144,7 @@ export class Renderer {
     if (state.combat.parrySpotlightTimer > 0) {
       const spAlpha = Math.min(1, state.combat.parrySpotlightTimer / 0.14);
       ctx.save();
-      ctx.fillStyle = `rgba(4, 2, 14, ${0.24 * spAlpha})`;
-      ctx.fillRect(-20, -20, GAME_W + 40, GAME_H + 40);
+      this.tint(`rgba(4, 2, 14, ${0.24 * spAlpha})`);
 
       ctx.strokeStyle = `rgba(255, 230, 0, ${0.42 * spAlpha})`;
       ctx.lineWidth = 2;
@@ -196,8 +195,9 @@ export class Renderer {
     const { boss, doors } = state.encounter;
     if (doors) {
       for (const [perk, y] of [[doors.top, DOOR_SPLIT - 109], [doors.bottom, DOOR_SPLIT + 109]]) {
-        this.word(perk.name, doors.x, y + 50, Math.min(30, 210 / perk.name.length), "#ffffff");
-        this.word(perk.hint, doors.x, y + 74, 14, "#fff4e0");
+        const x = doors.x + this.scene3d.outward(doors).dx;
+        this.word(perk.name, x, y + 50, Math.min(30, 210 / perk.name.length), "#ffffff");
+        this.word(perk.hint, x, y + 74, 14, "#fff4e0");
       }
     }
     if (boss?.trick && !boss.dying) this.drawTrick(boss, p);
@@ -209,14 +209,12 @@ export class Renderer {
 
     // ---------------- LAYER 2: rock-solid unshaken UI ----------------
     if (fb.slowMoTimer > 0) {
-      ctx.fillStyle = "rgba(63, 216, 245, 0.08)";
-      ctx.fillRect(0, 0, GAME_W, GAME_H);
+      this.tint("rgba(63, 216, 245, 0.08)");
     }
     if (fb.edgeFlashTimer > 0) {
       ctx.save();
-      ctx.fillStyle = fb.edgeFlashColor;
       ctx.globalAlpha = Math.min(0.18, fb.edgeFlashTimer * 0.5);
-      ctx.fillRect(0, 0, GAME_W, GAME_H);
+      this.tint(fb.edgeFlashColor);
       ctx.restore();
     }
 
@@ -234,9 +232,14 @@ export class Renderer {
     if (!scale || !combat.rescue) return;
     const flip = Math.cos(feedback.roll) < 0 ? -1 : 1;
     const dx = (p.x - GAME_W / 2) * flip, dy = (p.y - GAME_H / 2) * flip;
-    const u = this.unit;
-    this.canvas.style.transformOrigin = `${(GAME_W / 2 + dx) * u}px ${(GAME_H / 2 + dy) * u}px`;
-    this.scene3d.gl.domElement.style.transformOrigin = `${window.innerWidth / 2 + dx * u}px ${window.innerHeight / 2 + dy * u}px`;
+    const origin = `${window.innerWidth / 2 + dx * this.unit}px ${window.innerHeight / 2 + dy * this.unit}px`;
+    for (const canvas of [this.canvas, this.scene3d.gl.domElement]) canvas.style.transformOrigin = origin;
+  }
+
+  // The whole window, however wide and even while it rolls.
+  tint(color) {
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(-GAME_W, -GAME_H, GAME_W * 3, GAME_H * 3);
   }
 
   drawTrick(boss, p) {
@@ -247,8 +250,7 @@ export class Renderer {
       const gap = Math.hypot(t.x - p.x, t.y - p.y) - PARRY_RADIUS - 46;
       if (gap < 260) this.circle(t.x, t.y, 44 + Math.max(0, gap) * 0.4, gap <= 0 ? "#52ff9c" : "#ffffff", gap <= 0 ? 8 : 4);
     } else if (t.kind === "stare") {
-      ctx.fillStyle = t.watching ? "rgba(60, 0, 16, 0.5)" : "rgba(60, 0, 16, 0.22)";
-      ctx.fillRect(-GAME_W, -GAME_H, GAME_W * 3, GAME_H * 3);
+      this.tint(t.watching ? "rgba(60, 0, 16, 0.5)" : "rgba(60, 0, 16, 0.22)");
       const x = boss.x - boss.r * 0.4, y = boss.y - boss.r * 0.6;
       const wide = t.watching ? 46 : 14;
       ctx.fillStyle = t.watching ? "rgba(255, 40, 70, 0.38)" : "rgba(255, 40, 70, 0.2)";
@@ -424,7 +426,7 @@ export class Renderer {
   // ===================================================================
   drawEnemy(e) {
     if (e.hp >= e.maxHp) return;
-    this.healthBar(e.x + e.knockX, e.y - e.r * 1.25 - 20, e.r * 2, e.hp / e.maxHp, "#ff3b5c");
+    this.healthBar(e.x + e.knockX + this.scene3d.outward(e).dx, e.y - e.r * 1.25 - 20, e.r * 2, e.hp / e.maxHp, "#ff3b5c");
   }
 
   healthBar(x, y, width, ratio, color) {
@@ -444,7 +446,7 @@ export class Renderer {
     for (const w of boss.wings || []) {
       if (w.destroyed) continue;
       const y = boss.y + boss.jitterY + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
-      this.healthBar(boss.x + boss.jitterX + w.dx, y, 46, w.hp / w.maxHp, "#38f9ff");
+      this.healthBar(boss.x + boss.jitterX + w.dx + this.scene3d.outward(boss).dx, y, 46, w.hp / w.maxHp, "#38f9ff");
     }
   }
 

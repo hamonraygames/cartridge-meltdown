@@ -22,6 +22,17 @@ const CAM_Z = GAME_H / 2 / Math.tan((FOV * Math.PI) / 360);
 // Upper bound on rendered pixels, so large Retina windows stay at 60 fps.
 const PIXEL_BUDGET = 2.6e6;
 
+// Added to every position while one thing is drawn, see Scene3D.outward.
+let shift = { dx: 0, dy: 0 };
+const NO_SHIFT = shift;
+const past = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+
+function place(object, x, y, z) {
+  const k = (CAM_Z - z) / CAM_Z;
+  object.position.set((x + shift.dx - GAME_W / 2) * k, (GAME_H / 2 - y - shift.dy) * k, z);
+  return k;
+}
+
 function extrude(points) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const geo = new THREE.ExtrudeGeometry(shape, {
@@ -80,8 +91,7 @@ class Batch {
   // Same coordinates as Scene3D.put: x and y are game pixels.
   add(color, x, y, z, sx, sy = sx, rot = 0, tilt = 0) {
     if (this.count >= this.mesh.instanceMatrix.count) return;
-    const k = (CAM_Z - z) / CAM_Z;
-    this.dummy.position.set((x - GAME_W / 2) * k, (GAME_H / 2 - y) * k, z);
+    const k = place(this.dummy, x, y, z);
     this.dummy.scale.set(sx * k, sy * k, sx * k);
     this.dummy.rotation.set(tilt, 0, -rot);
     this.dummy.updateMatrix();
@@ -278,9 +288,28 @@ export class Scene3D {
     this.gl.setPixelRatio(this.quality * Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (width * height))));
     this.gl.setSize(width, height, false);
     // Keep the 960x540 playfield centred at `scale`; extra window shows more world.
+    this.side = (width / scale - GAME_W) / 2;
+    this.over = (height / scale - GAME_H) / 2;
     this.camera.aspect = width / height;
     this.camera.fov = (2 * Math.atan(height / scale / 2 / CAM_Z) * 180) / Math.PI;
     this.camera.updateProjectionMatrix();
+  }
+
+  // Things appear and vanish just past the playfield. On a wide or tall window that is in view, so out
+  // there, where nothing can hit or be hit, they are drawn further out: beyond the edge of the window.
+  outward({ x, y = GAME_H / 2 }) {
+    return {
+      dx: this.side * (past(x, GAME_W - 44, GAME_W + 24) - past(x, 120, -38)),
+      dy: this.over * (past(y, GAME_H - 10, GAME_H + 35) - past(y, 36, -35))
+    };
+  }
+
+  each(things, draw) {
+    for (const thing of things) {
+      shift = this.outward(thing);
+      draw(thing);
+    }
+    shift = NO_SHIFT;
   }
 
   // Swaps a model's own material for a flash, ghost or recoloured copy.
@@ -336,8 +365,7 @@ export class Scene3D {
     }
     const item = pool.items[pool.used++];
     item.root.visible = true;
-    const k = (CAM_Z - z) / CAM_Z;
-    item.root.position.set((x - GAME_W / 2) * k, (GAME_H / 2 - y) * k, z);
+    const k = place(item.root, x, y, z);
     item.root.scale.set(scale * sx * k, scale * sy * k, scale * k);
     for (const wing of item.wings) {
       wing.rotation.z = 0;
@@ -381,8 +409,7 @@ export class Scene3D {
     mesh.visible = true;
     mesh.geometry = geo;
     mesh.material = this.material(color, glow, opacity);
-    const k = (CAM_Z - z) / CAM_Z;
-    mesh.position.set((x - GAME_W / 2) * k, (GAME_H / 2 - y) * k, z);
+    const k = place(mesh, x, y, z);
     mesh.scale.set(sx * k, sy * k, sz * k);
     mesh.rotation.set(tilt, spin, -rot);
   }
@@ -403,13 +430,15 @@ export class Scene3D {
       this.keyArt(state.meta?.data.hat);
     } else {
       this.hazards(state);
-      for (const e of state.entities.enemies) this.enemy(e, state.combat.freeze > 0);
-      if (state.encounter.boss) this.boss(state.encounter.boss, state.combat.freeze > 0);
-      for (const b of state.entities.enemyBullets) this.enemyBullet(b);
-      for (const b of state.entities.playerBullets) this.playerBullet(b);
-      for (const t of state.entities.tumblers) this.tumbler(t);
-      for (const k of state.entities.pickups) this.pickup(k);
-      if (state.encounter.doors) this.doors(state.encounter.doors, state.player);
+      const { entities, encounter } = state;
+      const frozen = state.combat.freeze > 0;
+      this.each(entities.enemies, (e) => this.enemy(e, frozen));
+      if (encounter.boss) this.each([encounter.boss], (b) => this.boss(b, frozen));
+      this.each(entities.enemyBullets, (b) => this.enemyBullet(b));
+      this.each(entities.playerBullets, (b) => this.playerBullet(b));
+      this.each(entities.tumblers, (t) => this.tumbler(t));
+      this.each(entities.pickups, (k) => this.pickup(k));
+      if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
       if (state.phase === "PLAYING") this.player(state);
       this.effects(state.effects, state.player);
     }
@@ -431,8 +460,9 @@ export class Scene3D {
     const flakes = era.id === 0 ? [] : bg.stars;
     for (const st of flakes) {
       const drift = era.id === 1 ? 0 : this.time * st.v * (era.id === 2 ? 0.6 : -0.5);
-      const y = (((st.y + drift) % GAME_H) + GAME_H) % GAME_H;
-      this.batch.disc.add(["", "#cdb8ff", "#ffffff", "#ff9a4d"][era.id], st.x, y, -300, st.s * (era.id === 2 ? 1.1 : 0.6));
+      const x = (st.x / GAME_W) * (GAME_W + this.side * 2) - this.side;
+      const y = ((((st.y + drift) % GAME_H) + GAME_H) % GAME_H / GAME_H) * (GAME_H + this.over * 2) - this.over;
+      this.batch.disc.add(["", "#cdb8ff", "#ffffff", "#ff9a4d"][era.id], x, y, -300, st.s * (era.id === 2 ? 1.1 : 0.6));
     }
     for (const sp of effects.splatters) {
       const fade = Math.min(1, sp.life / sp.maxLife + 0.2);
@@ -751,8 +781,8 @@ export class Scene3D {
     const striking = charge >= 1;
     const size = 34 * Math.min(1, charge * 5, striking ? left * 10 : 1);
     if (size <= 0) return;
-    const x = GAME_W - 34 + Math.sin(this.time * 70) * charge * 2.5;
-    if (striking) this.bolt(x - 22, y, -500, y, "#ff2a55", 8, 10);
+    const x = GAME_W + this.side - 34 + Math.sin(this.time * 70) * charge * 2.5;
+    if (striking) this.bolt(x - 22, y, -this.side - 40, y, "#ff2a55", 8, 10);
     else for (const side of [-1, 1]) this.bolt(x - 20, y, x - 20 - 34 * charge, y + side * 16 * charge, "#ff2a55", 2.5, 5);
     this.batch.halo.add("#ff2a55", x, y, -5, size * (1.2 + charge));
     this.model("storm", x, y, 40, size, { mode: striking && Math.sin(this.time * 60) > 0.3 ? "flash" : "", rot: Math.sin(this.time * 9) * 0.06 });
@@ -767,7 +797,7 @@ export class Scene3D {
       const width = 3 + 7 * (beam.life / beam.maxLife);
       // Always starts at the ship, however far it has flown since.
       let from = { x: p.x - p.recoilX + 22, y: p.y };
-      const end = { x: GAME_W + 500, y: beam.y };
+      const end = { x: GAME_W + this.side + 40, y: beam.y };
       for (const to of [...beam.hits.toSorted((a, b) => a.x - b.x), end]) {
         if (to.x <= from.x) continue;
         this.bolt(from.x, from.y, to.x, to.y, beam.color, width);
