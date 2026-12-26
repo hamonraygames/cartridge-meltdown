@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir web
-          git archive HEAD index.html privacy.html src lib assets/fonts assets/icons assets/models.glb assets/studio.png | tar -x -C web
+          git archive HEAD index.html privacy.html src lib assets/fonts assets/icons assets/models.glb assets/worlds.glb assets/studio.png | tar -x -C web
           gh release download --pattern '*.apk' --output last-corner.apk
       - name: Publish
         env:

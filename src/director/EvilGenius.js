@@ -178,10 +178,11 @@ export class EvilGenius {
     if (this.stage === STAGES - 1) return [0, 0];
     if (this.stage === STAGES - 2) return [FINALE, FINALE];
     const daily = this.seed !== null;
-    const [a, b = a] = middle.filter(({ id, loading }) => !loading && !this.route.includes(id))
-      .map(({ id }) => ({ id, dice: random(), seen: daily ? 0 : visits[id] || 0 }))
-      .sort((x, y) => x.seen - y.seen || x.dice - y.dice);
-    return [a.id, daily ? a.id : b.id];
+    // A world you were just in only comes back if the others did not load.
+    const [a, b] = middle.map(({ id, loading }) => ({ id, loading, dice: random(), been: this.route.includes(id), seen: daily ? 0 : visits[id] || 0 }))
+      .filter(({ loading }) => !loading)
+      .sort((x, y) => x.been - y.been || x.seen - y.seen || x.dice - y.dice);
+    return [a.id, b.id];
   }
 
   // A daily run rolls the same dice for everyone at the start of every wave and pair of doors.

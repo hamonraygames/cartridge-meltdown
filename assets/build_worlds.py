@@ -1,14 +1,9 @@
 # blender -b -P assets/build_worlds.py  ->  assets/worlds.glb and icons for the worlds that load after the title
 # Add "-- preview.png name name ..." to only render a contact sheet of those models.
-import ast, os
+import os, sys
 
-here = os.path.dirname(os.path.abspath(__file__))
-# Only the helpers of build_models.py: importing it would run the whole build.
-tools = ast.parse(open(os.path.join(here, "build_models.py")).read())
-tools.body = [n for n in tools.body if isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef))
-              or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("MATERIALS", "SPHERE")]
-exec(compile(tools, "build_models.py", "exec"))
-bpy.ops.wm.read_factory_settings(use_empty=True)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from clay import *
 
 
 def eyes(root, loc, pair, lid=None, iris="#4a35b8", frown=0.1, brow_up=1.5):
@@ -611,57 +606,19 @@ ball(sweets, mat("#e85a6a", 0.4), (0, 0, 1.22), (0.55, 0.55, 0.05), sub=2)
 BAKERY = "muffin donut popcorn dough chef layer_cake"
 
 # ---------------------------------------------------------------- export
-roots = [o for o in bpy.context.scene.collection.objects if not o.parent]
-BOSSES = ("admiral", "hoo_door", "pharaoh", "chef")
 PREVIEW = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if PREVIEW[1:]:
-    for o in [o for o in roots if o.name not in PREVIEW[1:]]:
+    for o in [o for o in bpy.context.scene.collection.objects if not o.parent and o.name not in PREVIEW[1:]]:
         for part in [*o.children_recursive, o]:
             bpy.data.objects.remove(part)
-    roots = [bpy.data.objects[name] for name in PREVIEW[1:]]
-bpy.context.view_layer.update()
-for root in roots:
-    bake_shade(root)
-join_parts()
+roots = bake()
 if not PREVIEW:
-    # Fewer triangles in the game, as in build_models.py. The icons below still use the full models.
-    for o in [o for o in bpy.context.scene.collection.objects if o.type == "MESH"]:
-        if len(o.data.polygons) > 300 and not o.name.startswith(BOSSES) and not (o.parent and o.parent.name.startswith(BOSSES)):
-            o.modifiers.new("fewer", "DECIMATE").ratio = 0.4
-    out = os.path.join(here, "worlds.glb")
-    bpy.ops.export_scene.gltf(filepath=out, export_apply=True, export_yup=True, export_vertex_color="NAME", export_vertex_color_name="shade", export_all_vertex_colors=False,
-                              export_texcoords=False, export_meshopt_compression_enable=True)
-    print("wrote", out, os.path.getsize(out) // 1024, "KB")
-    for o in [o for o in bpy.context.scene.collection.objects if o.type == "MESH"]:
-        o.modifiers.clear()
+    export("worlds.glb", full=["admiral", "hoo_door", "pharaoh", "chef"])
 
 # ---------------------------------------------------------------- icons
-for m in MATERIALS.values():  # show the baked shading here too
-    nodes, links = m.node_tree.nodes, m.node_tree.links
-    shade, mix = nodes.new("ShaderNodeVertexColor"), nodes.new("ShaderNodeMix")
-    shade.layer_name, mix.data_type, mix.blend_type = "shade", "RGBA", "MULTIPLY"
-    mix.inputs[0].default_value = 1
-    mix.inputs[6].default_value = nodes["Principled BSDF"].inputs["Base Color"].default_value
-    links.new(shade.outputs[0], mix.inputs[7])
-    links.new(mix.outputs[2], nodes["Principled BSDF"].inputs["Base Color"])
-scene = bpy.context.scene
-cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-cam.data.type, cam.rotation_euler = "ORTHO", (math.pi / 2, 0, 0)
-scene.collection.objects.link(cam)
-scene.camera = cam
-for energy, rot in ((3.2, (50, 0, -30)), (1.0, (70, 0, 60))):
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy, sun.rotation_euler = energy, [math.radians(a) for a in rot]
-    scene.collection.objects.link(sun)
-scene.world = bpy.data.worlds.new("w")
-scene.world.use_nodes = True
-scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.5, 0.45, 0.6, 1)
-scene.render.engine = "BLENDER_EEVEE"
-scene.view_settings.view_transform = "Standard"
-scene.render.film_transparent = not PREVIEW
-scene.render.image_settings.color_mode = "RGBA"
-
+cam = studio()
 if PREVIEW:
+    bpy.context.scene.render.film_transparent = False
     cols = 6
     for i, o in enumerate(roots):
         o.location = ((i % cols) * 3.6, 0, -(i // cols) * 3.8)
@@ -672,12 +629,4 @@ if PREVIEW:
 else:
     for o in roots:
         o.location = (0, 0, 500)
-    for name in " ".join((BATH, ROOST, NILE, BAKERY)).split():  # framed to fit
-        o = bpy.data.objects[name]
-        points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" for c in m.bound_box]
-        left, right, low, high = (f(p[i] for p in points) for i in (0, 2) for f in (min, max))
-        o.location = (0, 0, 0)
-        cam.location = ((left + right) / 2, -30, (low + high) / 2)
-        cam.data.ortho_scale = max(right - left, high - low) * 1.12
-        render(os.path.join(here, "icons", f"{name}.png"), 160, 160)
-        o.location = (0, 0, 500)
+    framed_icons(cam, " ".join((BATH, ROOST, NILE, BAKERY)).split())
