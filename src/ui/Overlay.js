@@ -1,5 +1,5 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
-import { SHAPE_TIERS, ERAS, PERKS, LETTERS, STICKERS, formatTime } from "../config.js";
+import { SHAPE_TIERS, ERAS, PERKS, LETTERS, STICKERS, TOKEN_FRUIT, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
 import { today } from "../systems/Meta.js";
 import { WAVES } from "../director/EvilGenius.js";
@@ -55,12 +55,27 @@ export class Overlay {
     if (state.ui.panel === "settings") this.settings(state.meta.data);
     if (state.ui.panel === "album") this.album(state.meta);
     text($("albumCount"), `${state.meta.stickerCount}/${STICKERS.flat().length}`);
+    const { bonus } = state.ui;
+    const stage = bonus ? bonus.stage : "";
+    if (this.root.dataset.bonus !== stage) this.root.dataset.bonus = stage;
     this.root.toggleAttribute("data-paused", state.ui.paused);
     this.root.toggleAttribute("data-focus", !!state.combat.rescue);
     if (state.ui.paused || state.phase === "GAMEOVER") this.goals(state.ui.goals || state.meta.goals(state.run));
     if (state.phase === "TITLE") this.title(state.meta);
     if (state.phase === "PLAYING") this.hud(state);
-    if (state.phase === "GAMEOVER") this.gameOver(state);
+    if (stage && stage !== "done") this.machine(bonus, state.run.tokens);
+    else if (state.phase === "GAMEOVER") this.gameOver(state);
+  }
+
+  machine({ stage, prize }, tokens) {
+    html($("tokensLeft"), TOKEN.repeat(tokens));
+    text($("skipBonusBtn"), tokens ? `SKIP: +${tokens * TOKEN_FRUIT} FRUIT` : "SKIP");
+    if (stage === "ready") text($("bonusPlay"), "TURN!");
+    if (prize) source($("prizeIcon"), prize.icon); // loads while the capsule still rolls
+    if (stage !== "open") return;
+    text($("prizeName"), prize.name);
+    html($("prizeNote"), prize.note + (prize.fruit ? ` <b>+${prize.fruit}</b>${img("fruit_cherry")}` : ""));
+    text($("bonusPlay"), prize.id === "revive" ? "KEEP GOING" : tokens ? "TURN AGAIN" : "OK!");
   }
 
   goals(goals) {

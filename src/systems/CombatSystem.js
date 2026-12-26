@@ -535,16 +535,20 @@ export class CombatSystem {
     if (RESCUE_TIME - s.combat.rescue.left < 0.45) return;
     if (s.combat.rescue.left > RESCUE_WINDOW) return this.failRescue();
 
-    const p = s.player;
     s.combat.rescue = null;
     s.run.rescues++;
+    this.revive();
+    this.ctx.game.addScore(5000);
+    sfx.rescued();
+    fx.spawnPopup(GAME_W / 2, GAME_H * 0.36, "SAVED!", "#52ff9c", 84);
+  }
+
+  revive() {
+    const p = this.ctx.state.player;
     p.tier = 1;
     p.tierKills = 0;
     p.invuln = 2.4;
     this.blastAll();
-    this.ctx.game.addScore(5000);
-    sfx.rescued();
-    fx.spawnPopup(GAME_W / 2, GAME_H * 0.36, "SAVED!", "#52ff9c", 84);
   }
 
   // Clears the screen: spikes become fruit and the whole flock goes flying.

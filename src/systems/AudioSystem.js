@@ -373,6 +373,13 @@ export class SoundFX {
     this.tone(90, 0.3, "sine", 0.3, 45);
   }
 
+  // The crank clicks round, then the capsule rolls out and rattles.
+  crank() {
+    for (let i = 0; i < 6; i++) this.tone(300 + i * 40, 0.04, "square", 0.08, 160, i * 0.07);
+    this.noise(0.3, 0.2, 700, "bandpass", 300, 0.5);
+    [0, 2, 4, 6].forEach((n, i) => this.tone(this.note(n), 0.1, "triangle", 0.14, null, 0.8 + i * 0.18));
+  }
+
   // A boss is coming.
   roar() {
     this.voice(hz(-10), 1.1, "ah", 0.34, hz(-22), 0.2);
