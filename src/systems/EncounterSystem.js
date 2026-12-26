@@ -22,6 +22,7 @@
  * ---------------------------------------------------------------------------
  */
 import { startDeath, updateDeath } from "./BossDeaths.js";
+import { LAST_WORDS, lob, MOVES, spawnBat, spawnMinion } from "./Specials.js";
 import {
   GAME_W,
   GAME_H,
@@ -33,6 +34,7 @@ import {
   MAX_LASERS,
   MAX_SWEEPING_GATES,
   JUICE_COLORS,
+  JELLY_COLORS,
   SHAPE_TIERS,
   SPECIALS,
   isEnemyVulnerable,
@@ -65,7 +67,7 @@ export class EncounterSystem {
     const sfx = this.ctx.sfx;
 
     if (cmd.type === "ERA_SHIFT") {
-      s.run.highestEra = Math.max(s.run.highestEra, cmd.era.id);
+      s.run.highestStage = Math.max(s.run.highestStage, this.ctx.director.stage);
       s.era = cmd.era;
       game.clearEnemyThreats();
       s.feedback.hitstop = 0.08;
@@ -95,7 +97,7 @@ export class EncounterSystem {
     } else if (cmd.type === "SPAWN_LASER") {
       if (cmd.antiCamp) s.combat.edgeCampTimer = 0;
       sfx.laserWarn();
-      this.addLaser(cmd.y, cmd.telegraph, cmd.duration, cmd.eraId);
+      this.addLaser(cmd.y, cmd.telegraph, cmd.duration);
     } else if (cmd.type === "SPAWN_BOSS") {
       s.entities.enemies.length = 0;
       s.hazards.swoopWarnings.length = 0;
@@ -132,6 +134,8 @@ export class EncounterSystem {
         beatTimer: 0.9,
         patternIndex: 0,
         trick: null, // see BossTricks
+        air: 0,
+        spin: 0,
         attackStepTimer: 0,
         attackTick: 0,
         wallGapY: GAME_H * 0.5,
@@ -149,7 +153,7 @@ export class EncounterSystem {
   // ===================================================================
   // CAPPED HAZARD SPAWNERS (collection-boundary policy)
   // ===================================================================
-  addLaser(y, telegraph, duration, eraId) {
+  addLaser(y, telegraph, duration) {
     const lasers = this.ctx.state.hazards.lasers;
     if (lasers.length >= MAX_LASERS) return false; // preserve existing threats
     lasers.push({
@@ -157,7 +161,6 @@ export class EncounterSystem {
       telegraph,
       maxTelegraph: telegraph,
       duration,
-      eraId,
       fired: false
     });
     return true;
@@ -375,10 +378,10 @@ export class EncounterSystem {
   addCast({ cast, pattern, hp, size }, makeEnemy) {
     const kinds = Object.entries(cast).flatMap(([kind, n]) => Array(n).fill(kind));
     kinds.forEach((kind, i) => {
-      const { hp: tough, r, shoots } = SPECIALS[kind];
-      const tint = JUICE_COLORS[i % JUICE_COLORS.length];
+      const { hp: tough, r, shoots, apart } = SPECIALS[kind];
+      const tint = JELLY_COLORS[i % JELLY_COLORS.length];
       const stack = kind === "tiki" ? Math.floor(i / 3) : undefined;
-      const x = stack === undefined ? (pattern === "cast" ? 660 + (i % 2) * 95 : 830) : 640 + stack * 130;
+      const x = apart ? 540 + i * apart : stack === undefined ? (pattern === "cast" ? 660 + (i % 2) * 95 : 830) : 640 + stack * 130;
       const y = stack === undefined ? TOP_BOUND + ((i + 0.5) / kinds.length) * (BOTTOM_BOUND - TOP_BOUND) : BOTTOM_BOUND - 40 - (i % 3) * r * size * 1.7;
       makeEnemy({ archetype: kind, tint, stack, floor: i % 3, startX: GAME_W + 60 + i * 40, startY: y, slotX: x, slotY: y, r, hp: hp * tough, phase: i * 1.3, shootDelay: kind === "penguin" ? 1 + i * 0.95 : shoots ? 1 + i * 0.4 : Infinity, isParryShooter: shoots && i % 2 === 0 });
     });
@@ -391,48 +394,6 @@ export class EncounterSystem {
       r: r * size, hp: hp * tough, maxHp: hp * tough, stage: "LOOT", holdTimer: 7, phase: 0, shootTimer: Infinity, fireInterval: Infinity, bulletSpeed: 0,
       exitVx: 0, hitFlash: 0, knockX: 0, squash: 0 });
     this.ctx.sfx.sneer();
-  }
-
-  // The one thing that sets each special enemy apart.
-  updateSpecial(e, dt) {
-    const { state: s, fx, sfx, combat } = this.ctx;
-    const p = s.player;
-    if (e.archetype === "shelly") {
-      e.closed = s.combat.freeze <= 0 && Math.sin(e.phase * 0.85) > 0.05;
-      if (e.closed) e.shootTimer = Math.max(e.shootTimer, 0.35);
-    } else if (e.archetype === "tiki") {
-      const below = s.entities.enemies.filter((o) => o.formationId === e.formationId && o.stack === e.stack && o.floor < e.floor).length;
-      e.y += (e.slotY + (e.floor - below) * e.r * 1.7 - e.y) * Math.min(1, dt * 9);
-      e.x = e.slotX + Math.sin(s.run.runTime * 1.4 + e.stack * 2) * 26;
-    } else if (e.archetype === "jelly") {
-      e.y = Math.max(TOP_BOUND + 20, Math.min(BOTTOM_BOUND - 20, e.slotY + Math.sin(e.phase * 0.8) * 60));
-      e.x -= 14 * dt;
-    } else if (e.archetype === "penguin") {
-      if (e.shootTimer < 0.9) e.y += (p.y - e.y) * Math.min(1, dt * 5);
-      if (e.shootTimer < 0.25 && !e.warned) {
-        e.warned = true;
-        sfx.laserWarn();
-      }
-      if (e.shootTimer - dt <= 0) {
-        e.stage = "DASH";
-        e.exitVx = -(560 + this.ctx.director.eraIndex * 25);
-        sfx.zap();
-      }
-    } else if (e.archetype === "glitch") {
-      e.jump = (e.jump ?? 1.2) - dt;
-      if (e.jump <= 0) {
-        e.jump = 1.5;
-        fx.spawnRing(e.x, e.y, 6, 46, "#19e6a0", 0.25);
-        e.y = e.slotY = TOP_BOUND + 30 + random() * (BOTTOM_BOUND - TOP_BOUND - 60);
-        fx.spawnRing(e.x, e.y, 46, 8, "#ff2a85", 0.25);
-        fx.spawnParticles(e.x, e.y, "#19e6a0", 8, 160);
-        e.shootTimer = Math.max(e.shootTimer, 0.4);
-        sfx.starChange(3);
-      }
-    } else if (e.archetype === "gift" && e.shootTimer - dt <= 0) {
-      e.shootTimer = e.fireInterval;
-      combat.addEnemyBullet({ x: e.x - 20, y: e.y - 10, vx: -e.bulletSpeed * 0.8, vy: 0, r: 13, hp: 6, shootable: true, isClusterBomb: true, splitX: 400 + random() * 90 });
-    }
   }
 
   // Half a jelly is still a jelly.
@@ -661,8 +622,8 @@ export class EncounterSystem {
           e.orbitAngle += dt * 1.6;
           e.x = e.slotX + Math.cos(e.orbitAngle) * e.orbitRadius;
           e.y = e.slotY + Math.sin(e.orbitAngle) * e.orbitRadius;
-        } else if (SPECIALS[e.archetype]) {
-          this.updateSpecial(e, dt);
+        } else if (MOVES[e.archetype] && !e.isWheelCore) {
+          MOVES[e.archetype](e, dt, this.ctx);
         } else if (e.pattern === "v_wedge") {
           e.y = e.slotY + Math.sin(e.phase * 0.7) * 48;
         } else if (e.pattern === "firing_line") {
@@ -697,6 +658,14 @@ export class EncounterSystem {
               pBullets.splice(j, 1);
               continue;
             }
+            if (e.bubbled) {
+              e.bubbled = false;
+              sfx.bubblePop();
+              fx.spawnRing(e.x, e.y, e.r, e.r * 2.2, "#bff4ff", 0.25);
+              fx.spawnParticles(e.x, e.y, "#bff4ff", 8, 190);
+              pBullets.splice(j, 1);
+              continue;
+            }
             e.hp -= b.dmg;
             e.hitFlash = 0.08;
             e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
@@ -713,8 +682,9 @@ export class EncounterSystem {
         }
       }
 
-      if (e.hp <= 0) {
+      if (e.hp <= 0 && !LAST_WORDS[e.archetype]?.(e, this.ctx)) {
         s.run.kills++;
+        s.run.beaten[e.archetype] = (s.run.beaten[e.archetype] || 0) + 1;
         s.combat.comboChain++;
         s.combat.comboChainTimer = 2.0;
 
@@ -996,14 +966,12 @@ export class EncounterSystem {
         if (boss.mid) {
           this.ctx.director.onGunshipDown();
           this.ctx.pickups.spawnStar();
-          this.ctx.pickups.spawnDoors(0);
+          this.ctx.pickups.spawnDoors();
           this.ctx.pickups.spawnToken(boss.x, boss.y);
           return;
         }
         this.ctx.pickups.spawnCapsule(boss.x, boss.y, true);
-        const nextCmd = this.ctx.director.onBossMeltdownFinished();
-        this.executeCommand(nextCmd);
-        this.ctx.pickups.spawnDoors(1.4);
+        this.ctx.pickups.spawnDoors(true);
       }
       return;
     }
@@ -1065,7 +1033,7 @@ export class EncounterSystem {
         if (boss.beatTimer <= 0) {
           boss.beat = "RECOVERY";
           boss.beatTimer = boss.phaseBroken ? 1.1 : 1.3;
-          if (boss.stareIn > 0 && --boss.stareIn === 0) boss.stareNext = true;
+          if (boss.trickIn > 0 && --boss.trickIn === 0) boss.trickNext = true;
           fx.spawnRing(boss.x, boss.y, boss.r, boss.r + 65, "#4ef2ff", 0.35);
         }
       } else {
@@ -1146,6 +1114,7 @@ export class EncounterSystem {
       s.feedback.flipped = false;
       if (!boss.mid) s.run.bossesCracked++;
       s.run.kills++;
+      s.run.beaten[boss.bossType] = (s.run.beaten[boss.bossType] || 0) + 1;
       // Bump before awarding (same policy as wave clears) and remember the
       // real bonus — including the loop multiplier — for the banner, which
       // previously displayed a fixed 4500 * streak.
@@ -1275,7 +1244,7 @@ export class EncounterSystem {
         if (activeCampSide !== 0) s.combat.edgeCampTimer = 0;
         const tele = Math.max(0.58, 0.86 / paceMult);
         sfx.laserWarn();
-        this.addLaser(targetY, tele, 0.38, 0);
+        this.addLaser(targetY, tele, 0.38);
       }
     } else if (t === "dj_mirror") {
       if (patternIdx % 2 === 0) {
@@ -1284,6 +1253,77 @@ export class EncounterSystem {
       } else {
         boss.attackStepTimer = 3.6;
         spawnSweepingGate(0);
+      }
+    } else if (t === "admiral") {
+      if (patternIdx % 2 === 0) {
+        // Rows of spikes that roll like waves.
+        boss.attackStepTimer = 0.78 / paceMult;
+        const odd = boss.attackTick % 2;
+        const rows = odd ? [172, 304, 436] : [106, 238, 370, 482];
+        rows.forEach((y, i) => {
+          const gold = i === 1 && boss.attackTick % 3 === 2;
+          combat.addEnemyBullet({ x: boss.x - 50, y, baseY: y, vx: -speedBase * 0.86, vy: 0, waveAmp: 24, waveFreq: 3.4, wavePhase: odd * 2, r: gold ? 10.5 : 8, isParryOrb: gold });
+        });
+      } else {
+        boss.attackStepTimer = 1.2 / paceMult;
+        spawnClusterBomb(TOP_BOUND + 90 + random() * (BOTTOM_BOUND - TOP_BOUND - 180));
+        const aim = Math.atan2(p.y - boss.y, p.x - boss.x);
+        for (const turn of [-0.18, 0, 0.18]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim + turn) * speedBase, vy: Math.sin(aim + turn) * speedBase, r: 8 });
+        }
+      }
+    } else if (t === "hoo_door") {
+      if (patternIdx % 2 === 0) {
+        // Hoots: a column of spikes with an opening that wanders up and down.
+        boss.attackStepTimer = 1.15 / paceMult;
+        const gap = GAME_H / 2 + Math.sin(boss.attackTick * 1.9 + boss.loop) * 130;
+        for (let y = TOP_BOUND + 14; y < BOTTOM_BOUND; y += 44) {
+          if (Math.abs(y - gap) > 72) combat.addEnemyBullet({ x: boss.x - 50, y, vx: -speedBase * 0.9, vy: 0, r: 8 });
+        }
+        if (boss.attackTick % 2) combat.addEnemyBullet({ x: boss.x - 50, y: gap, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
+        sfx.hoot();
+      } else {
+        // The letter box is full of bats.
+        boss.attackStepTimer = 0.72 / paceMult;
+        spawnBat(this.ctx, { x: boss.x - 40, y: boss.attackTick % 2 ? p.y : TOP_BOUND + 70 + random() * 300, hp: 1, r: 17 });
+        for (const drift of boss.attackTick % 2 ? [-60, 60] : [0]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase, vy: ((p.y - boss.y) / (boss.x - p.x)) * speedBase + drift, r: 8 });
+        }
+      }
+    } else if (t === "pharaoh") {
+      if (patternIdx % 2 === 0) {
+        // Flying pyramids, right at you.
+        boss.attackStepTimer = 1.05 / paceMult;
+        const top = Math.max(TOP_BOUND + 90, Math.min(BOTTOM_BOUND - 90, p.y));
+        for (let row = 0; row < 4; row++) {
+          for (let k = -row; k <= row; k += 2) {
+            const gold = row === 2 && k === 0;
+            combat.addEnemyBullet({ x: boss.x - 60 + row * 32, y: top + k * 21, vx: -speedBase, vy: 0, r: gold ? 10.5 : 8, isParryOrb: gold });
+          }
+        }
+      } else {
+        boss.attackStepTimer = 1.7 / paceMult;
+        spawnMinion(this.ctx, { archetype: "scarab", x: boss.x - 40, y: boss.y, hp: 9, r: 22, vy: boss.attackTick % 2 ? 215 : -215 });
+        const aim = Math.atan2(p.y - boss.y, p.x - boss.x);
+        for (const turn of [-0.2, 0, 0.2]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim + turn) * speedBase, vy: Math.sin(aim + turn) * speedBase, r: 8 });
+        }
+      }
+    } else if (t === "chef") {
+      if (patternIdx % 2 === 0) {
+        // Rings of spikes, donut style, right at you: go around them.
+        boss.attackStepTimer = 0.9 / paceMult;
+        const y = Math.max(TOP_BOUND + 70, Math.min(BOTTOM_BOUND - 70, p.y));
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          combat.addEnemyBullet({ x: boss.x - 90 + Math.cos(a) * 62, y: y + Math.sin(a) * 62, vx: -speedBase * 0.95, vy: 0, r: 8 });
+        }
+        combat.addEnemyBullet({ x: boss.x - 90, y, vx: -speedBase * 0.95, vy: 0, r: 10.5, isParryOrb: true });
+      } else {
+        // Cookies in the air.
+        boss.attackStepTimer = 0.75 / paceMult;
+        for (const reach of boss.attackTick % 2 ? [0.7, 1, 1.3] : [0.85, 1.15]) lob(this.ctx, boss.x - 40, boss.y - 60, reach);
+        sfx.pop(2);
       }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {

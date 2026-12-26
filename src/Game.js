@@ -126,7 +126,9 @@ function createGameState() {
       noHitMult: 1,
       maxNoHitMult: 1,
       peakTier: 1,
-      highestEra: 0,
+      beaten: {}, // enemy or boss -> how many
+      route: [0], // the director's list of worlds, this one last
+      highestStage: 0,
       loop: 0,
       daily: null, // the day number of a daily run
       isNewBest: false,
@@ -520,7 +522,9 @@ export class Game {
     s.run.noHitMult = 1;
     s.run.maxNoHitMult = 1;
     s.run.peakTier = 1;
-    s.run.highestEra = 0;
+    s.run.beaten = {};
+    s.run.route = this.director.route;
+    s.run.highestStage = 0;
     s.run.loop = 0;
     s.run.isNewBest = false;
 
@@ -612,7 +616,7 @@ export class Game {
     this.meta.saveGoals(s.ui.goals);
     const prize = s.ui.goals.reduce((sum, g) => sum + (g.done ? g.goal.fruit : 0), 0);
     this.bankFruit(prize);
-    s.run.settled = { ...s.run, settled: null };
+    s.run.settled = { ...s.run, beaten: { ...s.run.beaten }, settled: null };
     if (s.run.daily !== null) {
       s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
     } else if (s.run.score > s.run.bestScore) {
@@ -690,7 +694,7 @@ export class Game {
       peakStyleRank: this.state.combat.peakStyleRank,
       grazes: r.grazes,
       wingsDestroyed: r.wingsDestroyed,
-      highestEra: r.highestEra,
+      highestStage: r.highestStage,
       fruit: r.fruit,
       rescues: r.rescues,
       twist: r.daily === null ? null : this.meta.twist.name,

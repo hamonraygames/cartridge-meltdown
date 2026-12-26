@@ -10,7 +10,7 @@ import { buddySpot } from "../systems/CombatSystem.js";
 import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { GANG } from "../systems/Funny.js";
-import { DEBUG, GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
+import { DEBUG, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
 // Dark toy outline: the back faces, pushed out 2 units along their normals.
@@ -222,25 +222,44 @@ function mergeMeshes(group, meshes, material) {
 }
 
 function merge(group) {
-  const meshes = group.children.filter((c) => c.isMesh && c.material.name !== "tint");
+  const meshes = group.children.filter((c) => c.isMesh && !c.material.name.startsWith("tint"));
   const glows = (mesh) => mesh.material.name.startsWith("glow_");
   mergeMeshes(group, meshes.filter((m) => !glows(m)), CLAY);
   mergeMeshes(group, meshes.filter(glows), GLOW);
   for (const mesh of group.children) {
-    if (!mesh.isMesh || mesh.material.name !== "tint") continue;
+    if (!mesh.isMesh || !mesh.material.name.startsWith("tint")) continue;
     mesh.geometry = plainGeometry(mesh);
     mesh.material.vertexColors = true;
     mesh.material.onBeforeCompile = toyShading;
   }
 }
 
+async function readModels(file) {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../../assets/${file}.glb`, import.meta.url).href);
+  return [...gltf.scene.children];
+}
+
+function addModel(root) {
+  for (const group of [root, ...root.children.filter((c) => !c.isMesh)]) merge(group);
+  library.set(root.name, root);
+}
+
 // Must finish before a Scene3D is created, so nothing is ever invisible.
 export async function loadModels() {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL("../../assets/models.glb", import.meta.url).href);
-  for (const root of gltf.scene.children) {
-    const groups = [root, ...root.children.filter((c) => !c.isMesh)];
-    groups.forEach(merge);
-    library.set(root.name, root);
+  (await readModels("models")).forEach(addModel);
+}
+
+const chores = []; // done one per frame, so the game stays smooth
+
+// The worlds you cannot reach in the first minute. Until one is ready, the doors do not offer it.
+export async function loadWorlds() {
+  for (const era of ERAS) era.loading = !library.has(era.bossType);
+  for (const root of await readModels("worlds")) {
+    chores.push(() => addModel(root));
+    chores.push((scene) => scene.model(root.name, GAME_W / 2, GAME_H / 2, 0, 0.001));
+  }
+  for (const era of ERAS) {
+    if (era.loading) chores.push((scene) => scene.addWorld(era.id), () => { era.loading = false; });
   }
 }
 
@@ -300,10 +319,13 @@ export class Scene3D {
       this.put(GEO.box, "#ffffff", 0, 0, 0, 1, 1, 1, { opacity });
       this.gl.render(this.scene, this.camera);
     }
-    WORLDS.forEach((_, id) => {
-      this.world.update(id, { bgScroll: 0, sway: createSway(), pulse: 0 }, GAME_W);
-      this.gl.render(this.world.scene, this.camera);
-    });
+    for (const { id } of ERAS) if (library.has(ERAS[id].bossType)) this.addWorld(id);
+  }
+
+  addWorld(id) {
+    this.world.add(id);
+    this.world.update(id, { bgScroll: 0, sway: createSway(), pulse: 0 }, GAME_W);
+    this.gl.render(this.world.scene, this.camera);
   }
 
   // On a slow phone: fewer pixels, as long as that makes it faster.
@@ -355,7 +377,7 @@ export class Scene3D {
 
   // Swaps a model's own material for a flash, ghost or recoloured copy.
   variant(base, mode, tint) {
-    const color = base.name === "tint" ? tint : null;
+    const color = base.name.startsWith("tint") ? tint : null;
     if (!mode && !color) return base;
     const key = `${base.uuid}|${mode}|${color}`;
     if (!this.variants.has(key)) {
@@ -398,7 +420,7 @@ export class Scene3D {
         meshes.push(o);
       });
       for (const mesh of meshes) {
-        const shell = mesh.material.name === "tint" ? mesh.geometry : shells.get(mesh.geometry);
+        const shell = mesh.material.name.startsWith("tint") ? mesh.geometry : shells.get(mesh.geometry);
         if (shell) mesh.add(new THREE.Mesh(shell, OUTLINE));
       }
       root.rotation.order = "ZYX";
@@ -465,6 +487,7 @@ export class Scene3D {
     this.watchSpeed();
     this.used = 0;
     for (const pool of this.models.values()) pool.used = 0;
+    chores.shift()?.(this);
     this.funny = state.funny;
     const fb = state.feedback;
     const shake = fb.shakeTime > 0;
@@ -505,16 +528,16 @@ export class Scene3D {
   }
 
   background({ era, background: bg, effects }) {
-    this.world.update(era.id, bg, GAME_W + this.side * 2);
+    this.world.update(era.id, bg, GAME_W + this.side * 2, this.time);
     this.pulse = bg.pulse;
     if (era.id === 2 && bg.shed > 0) this.shedSnow(bg.shed);
     // Stars over the disco, snow in the Christmas world, embers in the meltdown.
-    const flakes = era.id === 0 ? [] : bg.stars;
-    for (const st of flakes) {
-      const drift = era.id === 1 ? 0 : this.time * st.v * (era.id === 2 ? 0.6 : -0.5);
+    const { flakes: [color, fall, size] = [] } = WORLDS[era.id];
+    for (const st of color ? bg.stars : []) {
+      const drift = this.time * st.v * fall;
       const x = (st.x / GAME_W) * (GAME_W + this.side * 2) - this.side;
       const y = ((((st.y + drift) % GAME_H) + GAME_H) % GAME_H / GAME_H) * (GAME_H + this.over * 2) - this.over;
-      this.batch.disc.add(["", "#cdb8ff", "#ffffff", "#ff9a4d"][era.id], x, y, -300, st.s * (era.id === 2 ? 1.1 : 0.6));
+      this.batch.disc.add(color, x, y, -300, st.s * size);
     }
     for (const sp of effects.splatters) {
       const fade = Math.min(1, sp.life / sp.maxLife + 0.2);
@@ -565,9 +588,28 @@ export class Scene3D {
       this.batch.halo.add("#ffb12e", x + e.r * 2.1, e.y + e.r, 0, e.r * (0.6 + ready * 1.8 + Math.sin(this.time * 40) * 0.15));
       look.rot = ready * 0.16 + (e.tilt || 0);
     }
+    if (e.archetype === "plunger" && e.side) {
+      e.turn = (e.turn ?? 0) + ((e.side < 0 ? Math.PI : 0) - (e.turn ?? 0)) * 0.2;
+      look.rot = e.turn;
+    }
+    if (e.archetype === "soap" && e.slip) look.rot += e.slip * 0.0012;
+    if (e.heap < 0.5) look.rot += Math.sin(this.time * 45) * 0.12 * (e.heap > 0);
+    if (e.archetype === "donut") look.rot = e.loop ? -e.loop * Math.PI * 4 : Math.min(0, e.wait - 0.6);
+    if (e.archetype === "dough" && e.r > e.small * 1.75) look.rot += Math.sin(this.time * 45) * 0.08;
+    if (e.archetype === "spider") this.put(GEO.box, "#e9e4ff", x, e.y / 2 - 40, -6, 2.4, e.y + 80, 2.4, { glow: 0.4 });
+    if (e.archetype === "cobra") {
+      look.rot = 0;
+      this.foe("cobra_neck", x, e.y, 0, e.r * 1.25, 0);
+    }
     const scared = this.funny.scared === e;
     if (scared) look.rot = Math.sin(this.time * 45) * 0.12;
-    const item = this.foe(e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
+    const item = this.foe(e.heap > 0 ? "bone_heap" : e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
+    if (e.bubbled) {
+      const size = e.r * 1.75 * (1 + Math.sin(e.phase * 3) * 0.04);
+      this.put(GEO.ball, "#bff4ff", x, e.y, 0, size, size, size, { glow: 0.3, opacity: 0.2 });
+      this.batch.ring.add("#e9fdff", x, e.y, 40, size * 1.04);
+      this.batch.shot.add("#ffffff", x - size * 0.5, e.y - size * 0.6, 50, 9, 4, -0.7);
+    }
     if (scared) {
       if (item.eyes) item.eyes.scale.y = 1.6;
       for (let i = 0; i < 4; i++) {
@@ -654,12 +696,19 @@ export class Scene3D {
   }
 
   doors({ x, top, bottom }, player) {
-    for (const [perk, y] of [[top, DOOR_SPLIT - 109], [bottom, DOOR_SPLIT + 109]]) {
-      const yours = player.y < DOOR_SPLIT === (perk === top);
-      this.model("door", x, y, 0, 104, { tint: perk.color, yaw: -0.12 });
-      this.put(GEO.box, perk.color, x, y, -14, 140, 196, 6, { spin: -0.12, glow: yours ? 0.7 : 0.25, opacity: yours ? 0.6 : 0.4 });
-      if (yours) this.batch.halo.add(perk.color, x, y, -40, 190);
-      this.model(perk.model, x, y - 18 + Math.sin(this.time * 4) * 3, 40, 40 * (perk.size || 1) * (yours ? 1.12 : 1), { yaw: Math.sin(this.time * 2) * 0.4, blink: 1 });
+    for (const [door, y] of [[top, DOOR_SPLIT - 109], [bottom, DOOR_SPLIT + 109]]) {
+      const { perk, world } = door;
+      const era = ERAS[world];
+      const color = era ? era.accent : perk.color;
+      const yours = player.y < DOOR_SPLIT === (door === top);
+      const pop = yours ? 1.12 : 1;
+      const bob = Math.sin(this.time * 4) * 3;
+      this.model("door", x, y, 0, 104, { tint: color, yaw: -0.12 });
+      this.put(GEO.box, color, x, y, -14, 140, 196, 6, { spin: -0.12, glow: yours ? 0.7 : 0.25, opacity: yours ? 0.6 : 0.4 });
+      if (yours) this.batch.halo.add(color, x, y, -40, 190);
+      if (era) this.foe(era.bossType, x, y - 34 + bob, 40, 34 * pop, 0, { blink: 1 });
+      const [px, py, size] = era ? [x - 50, y + 70, 14] : [x, y - 18 + bob, 40 * pop];
+      this.model(perk.model, px, py, 40, size * (perk.size || 1), { yaw: Math.sin(this.time * 2) * 0.4, blink: 1 });
     }
   }
 
@@ -688,8 +737,8 @@ export class Scene3D {
     const lean = boss.tilt || 0;
     const { yawn, slip, calm } = this.funny;
     const sleepy = boss.dying ? 0 : Math.sin((yawn / 2.2) * Math.PI);
-    const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.14 + sleepy * 0.22,
-      { mode, yaw: 0.3 + yaw, rot: rot + lean + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) + sleepy * 0.3 });
+    const item = this.foe(boss.bossType, x, y, -10, r * 1.1 * (1 + boss.air * 0.55), boss.squash * 0.14 + sleepy * 0.22,
+      { mode, yaw: 0.3 + yaw, rot: rot + lean + boss.spin ** 2 * 14 + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) + sleepy * 0.3 });
     item.root.scale.x *= sx;
     item.root.scale.y *= sy;
     item.root.scale.z *= sx;
@@ -706,6 +755,8 @@ export class Scene3D {
       if (boss.mid) wing.rotation.x = this.time * 14;
       else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35 + boss.squash * 0.5 - lean * 2;
     }
+    // The knocker swings with every knock.
+    if (boss.bossType === "hoo_door") item.head.rotation.x = -boss.squash * 0.9;
     if (boss.dying) {
       const k = 1 - boss.deathTimer / DEATH_TIME;
       if (boss.bossType === "dj_mirror") this.discoBeams(x, y, k);
@@ -724,6 +775,8 @@ export class Scene3D {
     } else if (trick?.kind === "stare") {
       this.batch.halo.add("#ff1f3a", x - r * 0.4, y - r * 0.6, 60, trick.watching ? 90 + Math.sin(this.time * 9) * 10 : 40);
     }
+    if (trick?.kind === "jars") this.jars(trick, x, GAME_H / 2 + 30);
+    if (trick?.kind === "stack") this.pancakes(trick, x - 14, y - r * 2);
     if (trick) return;
 
     // Shielded: a bubble. Weak: dizzy stars.
@@ -742,6 +795,33 @@ export class Scene3D {
       const a = (i / 12) * Math.PI * 2 + k * k * 9;
       const long = 900 * k;
       this.batch.shot.add(colors[i % 4], x + Math.cos(a) * long, y + Math.sin(a) * long, -40, long, 3 + k * 6, a);
+    }
+  }
+
+  pancakes({ tower, x: offset, drop, misses }, x, top) {
+    const size = 46, thick = 17;
+    tower.forEach((dx, i) => this.model("pancake", x + dx * 0.5, top - i * thick, 10 + i, size));
+    const land = top - tower.length * thick;
+    const start = 92;
+    this.model("pancake", x + offset, start + (land - start) * drop * drop, 40, size, { rot: drop ? 0 : -offset * 0.002 });
+    for (let i = 0; i < 3 - misses; i++) this.model("pancake", x - 330 + i * 52, 112, 40, 20);
+  }
+
+  jars({ egg, spots, pair, slide, up, light, picked }, bossX, y) {
+    for (const [jar, spot] of spots.entries()) {
+      let at = spot, arc = 0;
+      if (pair?.includes(jar)) {
+        const other = spots[pair[0] === jar ? pair[1] : pair[0]];
+        const k = slide * slide * (3 - 2 * slide);
+        at += (other - spot) * k;
+        arc = Math.sin(k * Math.PI) * (other > spot ? 84 : -84);
+      }
+      const x = bossX - 345 + at * 105;
+      const lift = picked === undefined || picked === jar || egg === jar ? up * 78 : 0;
+      const lit = light === spot;
+      if (lit) this.batch.halo.add("#ffe98a", x, y, -10, 95);
+      if (jar === egg && lift > 6) this.model("gold_egg", x, y + arc + 8, 20, 26);
+      this.model("jar", x, y + arc - lift, 40, lit ? 44 : 38, { rot: lit ? Math.sin(this.time * 14) * 0.06 : 0 });
     }
   }
 

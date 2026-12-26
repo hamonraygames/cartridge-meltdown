@@ -56,6 +56,7 @@ export const MAX_PLAYER_BEAMS = 6;
 // Palette & persistence
 // ---------------------------------------------------------------------------
 export const JUICE_COLORS = ["#72ff47", "#ff47c2", "#ff9f1c", "#00f5d4", "#ffe600"];
+export const JELLY_COLORS = ["#ff9f1c", "#ff5a6e", "#ffd23f"];
 
 // Stable release key for the personal best. The old "_v9" score is migrated
 // on first load (see ui/ShareCard.js).
@@ -102,8 +103,8 @@ export const FRUITS = [
 ];
 export const GEM = { model: "fruit_gem", color: "#38d9ff", worth: 5 };
 
-// Special enemies. hp: times a normal enemy's. shoots: fires like the rest of the flock.
-// What each one does is in EncounterSystem.updateSpecial.
+// Special enemies. hp: times a normal enemy's. shoots: fires like the rest of the flock. apart: side by side, this far.
+// What each one does is in systems/Specials.js.
 export const SPECIALS = {
   tiki: { hp: 1.5, r: 23, shoots: true }, // three high: hit one and the others drop
   shelly: { hp: 3, r: 27, shoots: true }, // shots bounce off while it hides
@@ -111,7 +112,19 @@ export const SPECIALS = {
   penguin: { hp: 1.3, r: 21 }, // lines up with you, then rockets across
   gift: { hp: 3, r: 26, shoots: true }, // lobs bombs, full of fruit
   glitch: { hp: 1.3, r: 22, shoots: true }, // jumps to another row
-  bandit: { hp: 6, r: 25 } // steals fruit and runs: catch it
+  bandit: { hp: 6, r: 25 }, // steals fruit and runs: catch it
+  soap: { hp: 3, r: 25, shoots: true }, // slips to another row when hit
+  puffin: { hp: 2, r: 25 }, // blows protective bubbles around its friends
+  plunger: { hp: 2, r: 25 }, // leaps between the floor and the ceiling
+  bones: { hp: 1.8, r: 25, shoots: true }, // falls apart and gets up again, once
+  spider: { hp: 2, r: 25, apart: 90 }, // drops down its thread to your row
+  cauldron: { hp: 6, r: 31 }, // cooks up bats until it is gone
+  scarab: { hp: 2.2, r: 25 }, // rolls across, bouncing off floor and ceiling
+  cobra: { hp: 2.6, r: 25 }, // pops up out of the sand, spits and ducks
+  sphinx: { hp: 2.4, r: 28 }, // takes aim, then fires a very fast spike
+  donut: { hp: 2.2, r: 25 }, // loops out to you and back
+  popcorn: { hp: 2.4, r: 27 }, // lobs kernels that fall on you
+  dough: { hp: 5, r: 23 } // rises until it bursts
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -135,7 +148,11 @@ export const STICKERS = [
   [["clay_dodo", "Dodo"], ["ptero", "Ptero"], ["tiki", "Tiki"], ["shelly", "Shelly"], ["egg", "Bad Egg"], ["rex_cluck", "Rex-Cluck"]],
   [["disco_bot", "Boogie Bot"], ["mirror_ball", "Mirror Ball"], ["jelly", "Jelly"], ["speaker", "Subwoofer"], ["bloater", "Sour Lime"], ["dj_mirror", "DJ Doom"]],
   [["santa_chicken", "Santa Hen"], ["ginger_tank", "Ginger"], ["penguin", "Pengu-Jet"], ["gift", "Bad Gift"], ["snowman", "Frosty"], ["mecha_rooster", "Mecha-Santa"]],
-  [["glitch", "Glitch"], ["bandit", "Bandit"], ["storm", "Grump Cloud"], ["crt", "Old Telly"], ["cartridge", "Cartridge"], ["perfect_circle", "The Circle"]]
+  [["glitch", "Glitch"], ["bandit", "Bandit"], ["storm", "Grump Cloud"], ["crt", "Old Telly"], ["cartridge", "Cartridge"], ["perfect_circle", "The Circle"]],
+  [["squeaky", "Squeaky"], ["soap", "Slippy"], ["puffin", "Puffin"], ["plunger", "Plungy"], ["toy_boat", "Tiny Boat"], ["admiral", "Admiral Squeak"]],
+  [["boo_hen", "Boo Hen"], ["bones", "Rattles"], ["spider", "Sir Dangle"], ["cauldron", "Bad Soup"], ["pumpkin", "Grumpkin"], ["hoo_door", "Hoo's There"]],
+  [["mummy_ibis", "Mummy Ibis"], ["scarab", "Rollo"], ["cobra", "Sssid"], ["sphinx", "Hensphinx"], ["camel", "Gary"], ["pharaoh", "Pharaoh Nugget"]],
+  [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -165,6 +182,7 @@ export const PERKS = [
 ];
 
 // Three at a time, in this order. stat: a counter in state.run. once: all in a single run.
+// foe: counts how often you beat that enemy or boss instead.
 export const GOALS = [
   { id: "ko1", icon: "bandit", text: "Knock out 60", stat: "kills", need: 60, fruit: 20 },
   { id: "coin1", icon: "coin", text: "Flip 5 gold coins", stat: "perfectFlips", need: 5, fruit: 20 },
@@ -175,12 +193,20 @@ export const GOALS = [
   { id: "bust1", icon: "bandit", text: "Bust the bandit", stat: "busted", need: 1, fruit: 40 },
   { id: "fruit1", icon: "fruit_cherry", text: "150 fruit in one run", stat: "fruit", need: 150, once: true, fruit: 40 },
   { id: "save1", icon: "heart", text: "Survive a last corner", stat: "rescues", need: 1, fruit: 40 },
-  { id: "boss2", icon: "dj_mirror", text: "Beat DJ Mirror-Doom", stat: "bossesCracked", need: 2, once: true, fruit: 60 },
+  { id: "boss2", icon: "dj_mirror", text: "Beat 2 worlds in one run", stat: "bossesCracked", need: 2, once: true, fruit: 60 },
   { id: "close1", icon: "flame", text: "40 close calls", stat: "grazes", need: 40, fruit: 50 },
   { id: "coin2", icon: "coin", text: "8 gold coins in one run", stat: "perfectFlips", need: 8, once: true, fruit: 60 },
   { id: "door2", icon: "bolt", text: "5 doors in one run", stat: "doors", need: 5, once: true, fruit: 60 },
   { id: "strike2", icon: "trophy", text: "3 strikes in one run", stat: "strikes", need: 3, once: true, fruit: 80 },
-  { id: "boss3", icon: "mecha_rooster", text: "Beat Mecha-Santa", stat: "bossesCracked", need: 3, once: true, fruit: 80 },
+  { id: "boss3", icon: "mecha_rooster", text: "Beat 3 worlds in one run", stat: "bossesCracked", need: 3, once: true, fruit: 80 },
+  { id: "soap1", icon: "soap", text: "Catch 12 bars of soap", foe: "soap", need: 12, fruit: 60 },
+  { id: "admiral1", icon: "admiral", text: "Sink Admiral Squeak", foe: "admiral", need: 1, fruit: 80 },
+  { id: "bones1", icon: "bones", text: "Rattle 12 skeletons", foe: "bones", need: 12, fruit: 60 },
+  { id: "hoo1", icon: "hoo_door", text: "Get past Hoo's There", foe: "hoo_door", need: 1, fruit: 80 },
+  { id: "scarab1", icon: "scarab", text: "Stop 12 rolling scarabs", foe: "scarab", need: 12, fruit: 60 },
+  { id: "pharaoh1", icon: "pharaoh", text: "Beat Pharaoh Nugget", foe: "pharaoh", need: 1, fruit: 80 },
+  { id: "dough1", icon: "dough", text: "Flatten 8 lumps of dough", foe: "dough", need: 8, fruit: 60 },
+  { id: "chef1", icon: "chef", text: "Beat Chef Peckish", foe: "chef", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -255,51 +281,80 @@ export const SHAPE_TIERS = [
 // ---------------------------------------------------------------------------
 // Era data — THE authoritative era-data source. Both the EncounterSystem /
 // renderer / share card and the EvilGenius director import it from here.
+// The id says which world it is, not how far you are: that is the director's stage.
 // ---------------------------------------------------------------------------
+export const STAGES = 4; // worlds in a run
 export const ERAS = [
   {
     id: 0,
-    code: "CART-01",
     name: "STONE AGE CLAY",
+    flock: { walker: "clay_dodo", flyer: "ptero", core: "ptero" },
     bossType: "rex_cluck",
     bossName: "REX-CLUCK",
-    bgTop: "#2c1b13",
-    bgBottom: "#140c08",
     accent: "#f4a261",
     bpm: 108
   },
   {
     id: 1,
-    code: "CART-02",
     name: "DISCO FEVER",
+    flock: { walker: "disco_bot", flyer: "disco_bot", core: "mirror_ball" },
     bossType: "dj_mirror",
     bossName: "DJ MIRROR-DOOM",
-    bgTop: "#14092e",
-    bgBottom: "#070312",
     accent: "#38f9ff",
     bpm: 122
   },
   {
     id: 2,
-    code: "CART-03",
     name: "POULTRY CLAUS",
+    flock: { walker: "santa_chicken", flyer: "santa_chicken", core: "ginger_tank" },
     bossType: "mecha_rooster",
     bossName: "MECHA-SANTA ROOSTER",
-    bgTop: "#0b1c30",
-    bgBottom: "#050b14",
     accent: "#ff4d6d",
     bpm: 132
   },
   {
     id: 3,
-    code: "CART-99",
     name: "CARTRIDGE MELTDOWN",
     bossType: "perfect_circle",
     bossName: "THE PERFECT CIRCLE",
-    bgTop: "#20081c",
-    bgBottom: "#08030b",
     accent: "#ffe600",
     bpm: 144
+  },
+  {
+    id: 4,
+    name: "BATH TIME",
+    flock: { walker: "squeaky", flyer: "squeaky", core: "soap" },
+    bossType: "admiral",
+    bossName: "ADMIRAL SQUEAK",
+    accent: "#35c4e8",
+    bpm: 128
+  },
+  {
+    id: 5,
+    name: "SPOOKY ROOST",
+    flock: { walker: "boo_hen", flyer: "bat", core: "cauldron" },
+    bossType: "hoo_door",
+    bossName: "HOO'S THERE",
+    accent: "#7dff6a",
+    bpm: 134
+  },
+  {
+    id: 6,
+    name: "VALLEY OF THE WINGS",
+    flock: { walker: "mummy_ibis", flyer: "mummy_ibis", core: "scarab" },
+    bossType: "pharaoh",
+    bossName: "PHARAOH NUGGET",
+    accent: "#ffc23a",
+    bpm: 122
+  },
+  {
+    id: 7,
+    name: "BAD BAKERY",
+    flock: { walker: "muffin", flyer: "muffin", core: "donut" },
+    bossType: "chef",
+    bossName: "CHEF PECKISH",
+    accent: "#ff8fc0",
+    bpm: 150
   }
 ];
 
@@ -311,6 +366,7 @@ export const ERAS = [
 export function isEnemyVulnerable(e) {
   if (e.stage === "ENTER") return false;
   if (e.x > GAME_W - 44) return false;
+  if (e.y > BOTTOM_BOUND + e.r) return false; // under the floor
   return true;
 }
 

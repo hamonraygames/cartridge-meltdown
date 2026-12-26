@@ -1,4 +1,5 @@
-// Plays the real game without a screen, to check difficulty: node test/bot.mjs [runs]
+// Plays the real game without a screen, to check difficulty: node test/bot.mjs [runs] [bot] [worlds]
+// worlds: the ids of the two in the middle, like 4,1. Without it they are drawn like in the game.
 //   beat    taps on a fixed beat and never looks. It must not get far.
 //   novice  a first-timer: slow, distracted.
 //   casual  sees danger late and sometimes ignores it.
@@ -36,8 +37,8 @@ function rate(game, plan, horizon) {
     const y = shipY(game, plan, t);
     const hit = (x, by, r) => Math.hypot(x - p.x, by - y) < r + p.hurtR + 5;
     const danger =
-      entities.enemyBullets.some((b) => hit(b.x + b.vx * t, b.waveAmp ? b.baseY + Math.sin(b.wavePhase + t * b.waveFreq) * b.waveAmp : b.y + b.vy * t, b.r)) ||
-      entities.enemies.some((e) => (e.x < 480 || e.stage === "DASH") && hit(e.x + e.exitVx * t, e.stage === "SNAKE" ? e.slotY + Math.sin((960 - e.x - e.exitVx * t) * 0.0098) * e.waveAmp : e.y, e.r)) ||
+      entities.enemyBullets.some((b) => hit(b.x + b.vx * t, b.waveAmp ? b.baseY + Math.sin(b.wavePhase + t * b.waveFreq) * b.waveAmp : b.y + b.vy * t + (b.ay || 0) * t * t / 2, b.r)) ||
+      entities.enemies.some((e) => (e.x < 480 || e.stage === "DASH") && hit(e.x + e.exitVx * t, e.vy ? e.y + e.vy * t : e.stage === "SNAKE" ? e.slotY + Math.sin((960 - e.x - e.exitVx * t) * 0.0098) * e.waveAmp : e.y, e.r)) ||
       hazards.lasers.some((l) => t > l.telegraph && t < l.telegraph + l.duration + 0.05 && Math.abs(l.y - y) < 28) ||
       hazards.sweepingGates.some((g) => t > g.telegraph && t < g.telegraph + g.duration &&
         [-1, 1].some((k) => Math.abs(g.centerY + g.sweepVy * (t - Math.max(0, g.telegraph)) + k * g.halfGap - y) < 28));
@@ -60,9 +61,11 @@ const BOTS = {
   good: { think: 5, horizon: 1.0, lapse: 0.03, rescue: 0.85 }
 };
 
-function play(bot, limit) {
+function play(bot, limit, middle) {
   const game = new Game({}, {});
   const s = game.state;
+  const { director } = game;
+  if (middle) director.nextWorlds = () => Array(2).fill([...middle, 3, 0][director.stage]);
   game.startRun();
   const log = { sec: 0, giants: 0, hits: 0, quiet: 0, marks: [] };
   let frames = 0, planned = null, wasGiant = false, tier = s.player.tier, bossAt = null, world = -1;
@@ -78,6 +81,10 @@ function play(bot, limit) {
       const slip = Math.random() < bot.lapse;
       if (t.kind === "mash" && frames % 13 === 0) game.onTap();
       else if (t.kind === "egg" && t.dir < 0 && t.x - s.player.x < 72 && frames % 4 === 0 && !slip) game.onTap();
+      else if (t.kind === "pump" && frames % 14 === 0 && (t.air < 0.76 || slip)) game.onTap();
+      else if (t.kind === "knock" && t.yours && t.times.some((time, i) => !t.dots[i] && Math.abs(time - t.at) < 0.06) && !(slip && Math.random() < 0.3)) game.onTap();
+      else if (t.kind === "jars" && t.light >= 0 && t.wait < 0.4 && frames % 20 === 0 && (t.light === t.spots[t.egg]) !== slip) game.onTap();
+      else if (t.kind === "stack" && !t.drop && Math.abs(t.x) < 25 && Math.random() < 0.4) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
     } else if (frames % bot.think === 0) {
       planned = null;
@@ -102,18 +109,19 @@ function play(bot, limit) {
       log.marks.push(`boss ${Math.round((frames - bossAt) / 60)}s`);
       bossAt = null;
     }
-    if (s.era.id !== world) log.marks.push(`W${(world = s.era.id) + 1}@${Math.round(frames / 60)}s`);
+    if (s.era.id !== world) log.marks.push(`W${(world = s.era.id)}@${Math.round(frames / 60)}s`);
   }
   const beaten = game.director.loopCount > 0;
-  return { ...log, sec: Math.round(frames / 60), beaten, world: beaten ? 5 : s.era.id + 1, beat: s.encounter.beatIndex, score: Math.round(s.run.score),
+  return { ...log, sec: Math.round(frames / 60), beaten, world: beaten ? 5 : director.stage + 1, beat: s.encounter.beatIndex, score: Math.round(s.run.score),
     fruit: s.run.fruit, doors: s.run.doors, coins: s.run.perfectFlips, rescues: s.run.rescues, quiet: Math.round((log.quiet / frames) * 100) };
 }
 
 const runs = Number(process.argv[2] || 20);
 const only = process.argv[3];
+const middle = process.argv[4]?.split(",").map(Number);
 for (const [name, bot] of Object.entries(BOTS)) {
-  if (only && only !== name) continue;
-  const all = Array.from({ length: runs }, () => play(bot, 900));
+  if (only && only !== "all" && only !== name) continue;
+  const all = Array.from({ length: runs }, () => play(bot, 900, middle));
   const mid = (key) => all.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(runs / 2)];
   const worlds = [1, 2, 3, 4, 5].map((w) => all.filter((r) => r.world === w).length);
   console.log(`${name.padEnd(7)} ended in world ${worlds.slice(0, 4).join("/")}, beat the game ${worlds[4]}/${runs} | median ${mid("sec")}s, score ${mid("score")}, ` +

@@ -136,7 +136,7 @@ export class CombatSystem {
 
     this.ctx.costumes.update(dt);
     p.recoilX *= Math.pow(0.001, rawStep);
-    if (s.encounter.boss?.trick?.kind === "mash") return; // BossTricks steers
+    if (s.encounter.boss?.trick?.steers) return; // BossTricks steers
 
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
     if (p.trail.length > 7) p.trail.shift();
@@ -957,6 +957,7 @@ export class CombatSystem {
         b.wavePhase += dt * b.waveFreq;
         b.y = b.baseY + Math.sin(b.wavePhase) * b.waveAmp;
       } else {
+        if (b.ay) b.vy += b.ay * dt;
         b.y += b.vy * dt;
       }
 

@@ -4,6 +4,10 @@
 //   mecha_rooster   short-circuits and takes off, a firework over the snow
 //   perfect_circle  falls into itself, and corners fly out
 //   gunship         tips over and crashes
+//   admiral         springs a leak and zooms around the bath
+//   hoo_door        slams, slams, slams and falls flat
+//   pharaoh         wraps himself up and spins into a sandstorm
+//   chef            rises like a souffle, then sinks with a sigh
 import { GAME_W, GAME_H } from "../config.js";
 
 export const DEATH_TIME = 2.3;
@@ -11,6 +15,64 @@ const AFTERMATH = 0.7;
 const FLOOR = GAME_H - 70;
 
 const DEATHS = {
+  admiral: {
+    beats: 8,
+    word: "SQUEAK!",
+    colors: ["#ffd23f", "#8fe8ff", "#ffffff"],
+    pose(boss, k) {
+      const size = 1.3 - k * 0.95;
+      return { sx: size, sy: size, dx: Math.sin(k * 15) * 230 * k, dy: Math.sin(k * 23) * 150 * k, rot: k * k * 24 };
+    },
+    beat(boss, n, { sfx, fx }) {
+      const { x, y } = spot(boss);
+      if (n === 1) sfx.deflate();
+      sfx.noise(0.2, 0.2, 2600 - n * 200, "bandpass", 700);
+      fx.spawnParticles(x, y, n % 2 ? "#8fe8ff" : "#ffffff", 12, 260);
+    }
+  },
+  hoo_door: {
+    beats: 5,
+    word: "WHO? YOU!",
+    colors: ["#7dff6a", "#a5652f", "#7d86b0", "#ffc93a"],
+    pose(boss, k, beatAge) {
+      const slam = Math.max(0, 1 - beatAge * 6);
+      const fall = Math.max(0, (k - 0.75) / 0.25) ** 2;
+      return { yaw: slam * (boss.deathBeat % 2 ? 0.9 : -0.9), sx: 1 + slam * 0.1, sy: 1 - fall * 0.85, dy: fall * 110 };
+    },
+    beat(boss, n, { sfx, fx }) {
+      sfx.knock(n);
+      sfx.bigBoom(n * 0.4);
+      fx.triggerShake(0.18, 6 + n);
+      fx.spawnBrokenPolygonShards(boss.x, boss.y, n % 2 ? "#a5652f" : "#7d86b0", 4);
+    }
+  },
+  pharaoh: {
+    beats: 9,
+    word: "THAT'S A WRAP!",
+    colors: ["#ffcf4a", "#2a63d6", "#f3e4c0", "#1fc0b0"],
+    pose: (boss, k) => ({ yaw: 40 * k ** 2, sx: 1 - k * 0.55, sy: 1 + k * 0.35, dx: Math.sin(k * 30) * 16 * k }),
+    beat(boss, n, { sfx, fx }) {
+      sfx.tone(sfx.note(n), 0.2, "sawtooth", 0.07, sfx.note(n + 1));
+      sfx.noise(0.25, 0.14, 900 + n * 260, "bandpass");
+      fx.spawnRing(boss.x, boss.y + 70 - n * 18, 120, 30, "#f3e4c0", 0.35);
+      fx.spawnParticles(boss.x, boss.y + 60, "#ffd98a", 12, 280);
+    }
+  },
+  chef: {
+    beats: 6,
+    word: "WELL DONE!",
+    colors: ["#ff8fc0", "#fffaf0", "#7fe0c0", "#ffd23f"],
+    pose(boss, k) {
+      const rise = Math.sin(Math.min(1, k / 0.75) * Math.PI / 2);
+      const sink = Math.max(0, (k - 0.75) / 0.25);
+      return { sx: 1 + rise * 0.35 + sink * 0.5, sy: 1 + rise * 0.7 - sink * 1.35, dy: sink * 80, rot: Math.sin(k * 34) * 0.06 };
+    },
+    beat(boss, n, { sfx, fx }) {
+      sfx.voice(sfx.note(n, 12), 0.24, n === 6 ? "oh" : "eh", 0.2, sfx.note(n === 6 ? -4 : n + 1, 12));
+      sfx.pop(n);
+      fx.spawnParticles(boss.x, boss.y - 60, "#ffffff", 14, 240);
+    }
+  },
   rex_cluck: {
     beats: 5,
     word: "POP!",
