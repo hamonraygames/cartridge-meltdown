@@ -177,7 +177,7 @@ export class Funny {
     const { boss } = this.ctx.state.encounter;
     if (!boss || boss.dying || boss.trick || boss.x > boss.targetX) {
       this.yawned = boss && this.yawned;
-      if (boss?.trick) this.idle = 0; // told not to tap
+      if (boss?.trick) this.idle = this.heat = this.fun.dizzy = this.fun.yawn = 0; // no jokes while you need your eyes
     } else if (this.idle > BORED && !this.yawned) {
       this.yawned = true;
       this.fun.yawn = 2.2;
