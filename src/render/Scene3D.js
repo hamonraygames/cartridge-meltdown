@@ -663,7 +663,7 @@ export class Scene3D {
     const colors = ["#54e8ff", "#ff6fd8", "#ffcf3f", "#4fe88a"];
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + k * k * 9;
-      const long = 560 * k;
+      const long = 900 * k;
       this.batch.shot.add(colors[i % 4], x + Math.cos(a) * long, y + Math.sin(a) * long, -40, long, 3 + k * 6, a);
     }
   }
