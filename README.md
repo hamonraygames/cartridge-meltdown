@@ -17,12 +17,12 @@ The world is being rounded off. You are the last thing with corners. A one-butto
 - Three goals at a time pay out bonus fruit.
 - **Pick your route.** A run is four worlds, each with a gunship to take apart and a boss. It starts in the stone age and ends in the meltdown; after a boss, the doors also choose the world in between: disco, Poultry Claus, bath time, the spooky roost, the valley of the wings or the bad bakery. How hard it gets depends on how far you are, not on the world. Fruit unlocks hats.
 - Every boss gives your one button a new job: bat an egg back, play upside down, don't tap at all, tap like mad, pump up a rubber duck without popping it, knock back in rhythm, keep your eye on the golden egg, or stack pancakes on a goose.
-- Daily run: the same route and waves for everyone, with a new twist each day.
+- Daily run: the same doors and waves for everyone, with a new twist each day.
 - P or Esc pauses, S mutes. Settings: music, sound, vibration, screen shake, reset progress.
 
 Run locally: `python3 -m http.server`, then open http://localhost:8000.
 
-Check the difficulty with bots: `node test/bot.mjs`, or `node test/bot.mjs 12 all 4,1` for one route. Check that every wave ends: `node test/waves.mjs` (Node 24 or newer)
+Check the difficulty with bots: `node test/bot.mjs`, or `node test/bot.mjs 12 all 4,1` for one route. Check that every wave ends: `node test/waves.mjs`, and that the doors offer two worlds: `node test/doors.mjs` (Node 24 or newer)
 
 Android app (`android/` wraps this same game, offline): `cd android && ./gradlew bundleRelease assembleRelease`. Signing needs `android/upload.jks` and `android/key.properties`, which are not in git. Raise `versionCode` in `android/app/build.gradle` for every upload.
 
