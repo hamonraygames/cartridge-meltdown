@@ -286,7 +286,7 @@ export class Scene3D {
     if (s.done || ++s.frames < 60) return;
     const average = s.total / s.frames;
     s.frames = s.total = 0;
-    s.slow = average < 22 ? 0 : s.slow + 1;
+    s.slow = average < 18.5 ? 0 : s.slow + 1; // under 54 fps
     if (s.slow < 2) return; // one stutter is not a slow phone
     s.slow = 0;
     s.done = average > s.before * 0.92 || this.quality < 0.5;
