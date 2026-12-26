@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
-import { swayAt } from "../systems/springs.js";
+import { swayAt, createSway } from "../systems/springs.js";
 import { buddySpot } from "../systems/CombatSystem.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { DEBUG, GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
@@ -273,7 +273,7 @@ export class Scene3D {
       this.gl.render(this.scene, this.camera);
     }
     WORLDS.forEach((_, id) => {
-      this.world.update(id, 0, GAME_W);
+      this.world.update(id, { bgScroll: 0, sway: createSway(), pulse: 0 }, GAME_W);
       this.gl.render(this.world.scene, this.camera);
     });
   }
@@ -472,8 +472,9 @@ export class Scene3D {
   }
 
   background({ era, background: bg, effects }) {
-    this.world.update(era.id, bg.bgScroll, GAME_W + this.side * 2);
+    this.world.update(era.id, bg, GAME_W + this.side * 2);
     this.pulse = bg.pulse;
+    if (era.id === 2 && bg.shed > 0) this.shedSnow(bg.shed);
     // Stars over the disco, snow in the Christmas world, embers in the meltdown.
     const flakes = era.id === 0 ? [] : bg.stars;
     for (const st of flakes) {
@@ -486,6 +487,19 @@ export class Scene3D {
       const fade = Math.min(1, sp.life / sp.maxLife + 0.2);
       this.batch.splats.add(sp.color, sp.x, sp.y, -90, 30 * fade);
       for (const b of sp.blobs) this.batch.splats.add(sp.color, sp.x + b.dx, sp.y + b.dy, -90, b.r * fade);
+    }
+  }
+
+  // Lumps of snow slide off the trees.
+  shedSnow(left) {
+    for (const { shown, screenX, depth, z, size } of this.world.pines) {
+      if (!shown) continue;
+      for (let i = 0; i < 4; i++) {
+        const fall = Math.max(0, 0.9 - left - i * 0.07);
+        const x = screenX + (((i * 0.37 + z * 0.01) % 1) - 0.5) * (size / depth) * 1.1;
+        const y = GAME_H / 2 + (262 - size * (1.5 - i * 0.25)) / depth + fall * fall * 320;
+        this.batch.disc.add("#ffffff", x, y, z + size * 0.6, Math.min(1, left * 4) * (3 + (i % 3)));
+      }
     }
   }
 
