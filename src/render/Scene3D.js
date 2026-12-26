@@ -260,9 +260,19 @@ export class Scene3D {
 
   // Builds one of everything now, so nothing stutters the first time it appears.
   warmUp() {
-    for (const name of library.keys()) this.model(name, 0, 0, 0, 1);
-    this.gl.compile(this.scene, this.camera);
-    for (const pool of this.models.values()) for (const { root } of pool.items) root.visible = false;
+    this.time = 0;
+    this.camera.position.z = CAM_Z;
+    for (const batch of Object.values(this.batch)) batch.add("#ffffff", 0, 0, 0, 1);
+    for (const [mode, opacity] of [["", 1], ["ghost", 0.5]]) {
+      for (const pool of this.models.values()) pool.used = 0;
+      for (const name of library.keys()) this.model(name, GAME_W / 2, GAME_H / 2, 0, 1, { mode });
+      this.put(GEO.box, "#ffffff", 0, 0, 0, 1, 1, 1, { opacity });
+      this.gl.render(this.scene, this.camera);
+    }
+    WORLDS.forEach((_, id) => {
+      this.world.update(id, 0, GAME_W);
+      this.gl.render(this.world.scene, this.camera);
+    });
   }
 
   // On a slow phone: fewer pixels, as long as that makes it faster.
