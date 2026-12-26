@@ -1,5 +1,5 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
-import { SHAPE_TIERS, ERAS, PERKS, LETTERS, STICKERS, formatTime } from "../config.js";
+import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
 import { today } from "../systems/Meta.js";
 import { WAVES } from "../director/EvilGenius.js";
@@ -156,7 +156,7 @@ export class Overlay {
     $("card").classList.toggle("show", ui.cardTimer > 0);
     $("card").classList.toggle("foe", ui.cardBoss);
     const day = run.daily === null ? "" : `DAILY ${state.meta.twist.name} · `;
-    text($("cardNumber"), ui.cardBoss ? "BOSS" : `${day}${run.loop ? `ROUND ${run.loop + 1} · ` : ""}WORLD ${era.id + 1}`);
+    text($("cardNumber"), ui.cardBoss ? "BOSS" : `${day}${run.loop ? `ROUND ${run.loop + 1} · ` : ""}WORLD ${run.route.length}`);
     text($("cardName"), ui.cardBoss ? era.bossName : era.name);
   }
 
@@ -193,12 +193,13 @@ export class Overlay {
     $("record").classList.toggle("new", run.isNewBest);
     $("again").classList.toggle("wait", feedback.gameOverLockout > 0);
 
-    // The road through all four worlds, filled up to where you fell.
+    // The road through this run's worlds, filled up to where you fell. The ones after it are a surprise.
     const waves = WAVES[world.id].length;
     const inWorld = encounter.boss && !encounter.boss.mid ? waves : Math.max(0, encounter.beatIndex - 1);
-    const done = ((world.id + inWorld / (waves + 0.6)) / ERAS.length) * 100;
+    const stage = run.route.length - 1;
+    const done = ((stage + inWorld / (waves + 0.6)) / STAGES) * 100;
     html($("journey"), `<div class="road"><i style="width:${done.toFixed(1)}%"></i></div>` +
-      ERAS.map((era, i) => img(era.bossType, i < world.id ? "beaten" : i === world.id ? "here" : "")).join(""));
+      Array.from({ length: STAGES }, (_, i) => (i > stage ? "<b>?</b>" : img(ERAS[run.route[i]].bossType, i < stage ? "beaten" : "here"))).join(""));
 
     const stats = [["clock", formatTime(run.runTime).slice(0, 5)], ["coin", run.perfectFlips], ["fruit_cherry", run.fruit]];
     html($("stats"), stats.map(([name, value]) => `<div>${img(name)}<dd>${value}</dd></div>`).join(""));

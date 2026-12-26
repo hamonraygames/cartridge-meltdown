@@ -29,6 +29,11 @@ const SONGS = [
     bpm: 146, root: -5, chords: [0, 1, 0, -2], swing: 0, vowel: "ee", lead: "chip", perc: "break",
     bass: [0, 0, -1, 0, 0, -1, 0, 12, 0, 0, -1, 0, 1, -1, 10, -1],
     riffs: [[0, 2, 4, 5, 4, 2, 0, 2, 4, 5, 7, 5, 4, 2, 4, 0], [7, -1, 7, 5, 7, -1, 8, 7, 5, -1, 5, 4, 5, 7, 4, 2]]
+  },
+  { // bath-tub shuffle
+    bpm: 128, root: 5, chords: [0, 5, -2, 3], swing: 0.3, vowel: "oo", lead: "drip", perc: "bubbles",
+    bass: [0, -1, -1, 7, -1, -1, 0, -1, 0, -1, -1, 10, -1, 7, 5, -1],
+    riffs: [[3, -1, -1, 5, -1, 3, 2, -1, 0, -1, 2, -1, -1, 3, -1, -1], [6, -1, 5, -1, 3, -1, -1, 5, -1, 2, -1, 3, 0, -1, -1, -1]]
   }
 ];
 
@@ -413,6 +418,30 @@ export class SoundFX {
     this.voice(hz(k * 24), 0.12, "ah", 0.18);
   }
 
+  pump(k) {
+    this.noise(0.12, 0.3, 600 + k * 1800, "bandpass", 1500 + k * 3000);
+    this.tone(180 + k * 380, 0.14, "sine", 0.24, 260 + k * 620);
+  }
+
+  // A balloon that got away.
+  deflate() {
+    this.noise(1.2, 0.3, 2600, "bandpass", 500);
+    for (let i = 0; i < 9; i++) this.voice(620 - i * 46, 0.1, "eh", 0.16, 760 - i * 60, i * 0.11);
+  }
+
+  slip() {
+    this.tone(500, 0.16, "sine", 0.14, 1500);
+  }
+
+  bubble() {
+    this.tone(320, 0.16, "sine", 0.12, 900);
+  }
+
+  plop() {
+    this.tone(420, 0.09, "sine", 0.2, 110);
+    this.noise(0.05, 0.16, 900, "bandpass");
+  }
+
   freeze() {
     [7, 5, 4, 2, 0].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "sine", 0.09, null, i * 0.05));
     this.noise(0.5, 0.2, 9000, "highpass", 3000);
@@ -483,6 +512,9 @@ export class SoundFX {
     } else if (kind === "sleigh") {
       if (s % 2 === 0) for (const f of [5200, 6700]) this.osc(f, 0.07, "sine", s % 4 ? 0.022 : 0.04, null, t, music);
       if (s % 2 === 0) this.hiss(0.05, 0.08, 8200, "highpass", t, music);
+    } else if (kind === "bubbles") {
+      if ([2, 5, 10, 13, 15].includes(s)) this.osc(300 + s * 40, 0.08, "sine", 0.16, 800 + s * 60, t, music);
+      if (s % 4 === 2) this.hiss(0.05, 0.12, 7000, "highpass", t, music);
     } else {
       this.hiss(0.03, s % 4 === 2 ? 0.17 : 0.08, 8800, "highpass", t, music);
       if (energy > 1 && (s === 7 || s === 10)) this.snare(t, 0.12);
@@ -499,6 +531,9 @@ export class SoundFX {
     } else if (kind === "bell") {
       this.osc(freq * 2, 0.4, "sine", 0.11, null, t, music);
       this.osc(freq * 5.4, 0.16, "sine", 0.03, null, t, music);
+    } else if (kind === "drip") {
+      this.osc(freq * 0.94, 0.2, "sine", 0.2, freq * 1.02, t, music);
+      this.osc(freq * 3, 0.05, "sine", 0.05, null, t, music);
     } else {
       this.osc(freq, dur * 1.1, "square", 0.065, null, t, music);
     }

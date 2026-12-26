@@ -21,6 +21,7 @@
  *  - swoopWarnings / lasers / sweepingGates are hard-capped.
  * ---------------------------------------------------------------------------
  */
+import { MOVES } from "./Specials.js";
 import {
   GAME_W,
   GAME_H,
@@ -64,7 +65,7 @@ export class EncounterSystem {
     const sfx = this.ctx.sfx;
 
     if (cmd.type === "ERA_SHIFT") {
-      s.run.highestEra = Math.max(s.run.highestEra, cmd.era.id);
+      s.run.highestStage = Math.max(s.run.highestStage, this.ctx.director.stage);
       s.era = cmd.era;
       game.clearEnemyThreats();
       s.feedback.hitstop = 0.08;
@@ -94,7 +95,7 @@ export class EncounterSystem {
     } else if (cmd.type === "SPAWN_LASER") {
       if (cmd.antiCamp) s.combat.edgeCampTimer = 0;
       sfx.laserWarn();
-      this.addLaser(cmd.y, cmd.telegraph, cmd.duration, cmd.eraId);
+      this.addLaser(cmd.y, cmd.telegraph, cmd.duration);
     } else if (cmd.type === "SPAWN_BOSS") {
       s.entities.enemies.length = 0;
       s.hazards.swoopWarnings.length = 0;
@@ -133,6 +134,8 @@ export class EncounterSystem {
         beatTimer: 0.9,
         patternIndex: 0,
         trick: null, // see BossTricks
+        air: 0,
+        spin: 0,
         attackStepTimer: 0,
         attackTick: 0,
         wallGapY: GAME_H * 0.5,
@@ -153,7 +156,7 @@ export class EncounterSystem {
   // ===================================================================
   // CAPPED HAZARD SPAWNERS (collection-boundary policy)
   // ===================================================================
-  addLaser(y, telegraph, duration, eraId) {
+  addLaser(y, telegraph, duration) {
     const lasers = this.ctx.state.hazards.lasers;
     if (lasers.length >= MAX_LASERS) return false; // preserve existing threats
     lasers.push({
@@ -161,7 +164,6 @@ export class EncounterSystem {
       telegraph,
       maxTelegraph: telegraph,
       duration,
-      eraId,
       fired: false
     });
     return true;
@@ -397,48 +399,6 @@ export class EncounterSystem {
     this.ctx.sfx.sneer();
   }
 
-  // The one thing that sets each special enemy apart.
-  updateSpecial(e, dt) {
-    const { state: s, fx, sfx, combat } = this.ctx;
-    const p = s.player;
-    if (e.archetype === "shelly") {
-      e.closed = s.combat.freeze <= 0 && Math.sin(e.phase * 0.85) > 0.05;
-      if (e.closed) e.shootTimer = Math.max(e.shootTimer, 0.35);
-    } else if (e.archetype === "tiki") {
-      const below = s.entities.enemies.filter((o) => o.formationId === e.formationId && o.stack === e.stack && o.floor < e.floor).length;
-      e.y += (e.slotY + (e.floor - below) * e.r * 1.7 - e.y) * Math.min(1, dt * 9);
-      e.x = e.slotX + Math.sin(s.run.runTime * 1.4 + e.stack * 2) * 26;
-    } else if (e.archetype === "jelly") {
-      e.y = Math.max(TOP_BOUND + 20, Math.min(BOTTOM_BOUND - 20, e.slotY + Math.sin(e.phase * 0.8) * 60));
-      e.x -= 14 * dt;
-    } else if (e.archetype === "penguin") {
-      if (e.shootTimer < 0.9) e.y += (p.y - e.y) * Math.min(1, dt * 5);
-      if (e.shootTimer < 0.25 && !e.warned) {
-        e.warned = true;
-        sfx.laserWarn();
-      }
-      if (e.shootTimer - dt <= 0) {
-        e.stage = "DASH";
-        e.exitVx = -(560 + this.ctx.director.eraIndex * 25);
-        sfx.zap();
-      }
-    } else if (e.archetype === "glitch") {
-      e.jump = (e.jump ?? 1.2) - dt;
-      if (e.jump <= 0) {
-        e.jump = 1.5;
-        fx.spawnRing(e.x, e.y, 6, 46, "#19e6a0", 0.25);
-        e.y = e.slotY = TOP_BOUND + 30 + random() * (BOTTOM_BOUND - TOP_BOUND - 60);
-        fx.spawnRing(e.x, e.y, 46, 8, "#ff2a85", 0.25);
-        fx.spawnParticles(e.x, e.y, "#19e6a0", 8, 160);
-        e.shootTimer = Math.max(e.shootTimer, 0.4);
-        sfx.starChange(3);
-      }
-    } else if (e.archetype === "gift" && e.shootTimer - dt <= 0) {
-      e.shootTimer = e.fireInterval;
-      combat.addEnemyBullet({ x: e.x - 20, y: e.y - 10, vx: -e.bulletSpeed * 0.8, vy: 0, r: 13, hp: 6, shootable: true, isClusterBomb: true, splitX: 400 + random() * 90 });
-    }
-  }
-
   // Half a jelly is still a jelly.
   splitJelly(e) {
     const { enemies } = this.ctx.state.entities;
@@ -666,8 +626,8 @@ export class EncounterSystem {
           e.orbitAngle += dt * 1.6;
           e.x = e.slotX + Math.cos(e.orbitAngle) * e.orbitRadius;
           e.y = e.slotY + Math.sin(e.orbitAngle) * e.orbitRadius;
-        } else if (SPECIALS[e.archetype]) {
-          this.updateSpecial(e, dt);
+        } else if (MOVES[e.archetype] && !e.isWheelCore) {
+          MOVES[e.archetype](e, dt, this.ctx);
         } else if (e.pattern === "v_wedge") {
           e.y = e.slotY + Math.sin(e.phase * 0.7) * 48;
         } else if (e.pattern === "firing_line") {
@@ -702,6 +662,14 @@ export class EncounterSystem {
               pBullets.splice(j, 1);
               continue;
             }
+            if (e.bubbled) {
+              e.bubbled = false;
+              sfx.bubblePop();
+              fx.spawnRing(e.x, e.y, e.r, e.r * 2.2, "#bff4ff", 0.25);
+              fx.spawnParticles(e.x, e.y, "#bff4ff", 8, 190);
+              pBullets.splice(j, 1);
+              continue;
+            }
             e.hp -= b.dmg;
             e.hitFlash = 0.08;
             e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
@@ -720,6 +688,7 @@ export class EncounterSystem {
 
       if (e.hp <= 0) {
         s.run.kills++;
+        s.run.beaten[e.archetype] = (s.run.beaten[e.archetype] || 0) + 1;
         s.combat.comboChain++;
         s.combat.comboChainTimer = 2.0;
 
@@ -1022,13 +991,11 @@ export class EncounterSystem {
         if (boss.mid) {
           this.ctx.director.onGunshipDown();
           this.ctx.pickups.spawnStar();
-          this.ctx.pickups.spawnDoors(0);
+          this.ctx.pickups.spawnDoors();
           return;
         }
         this.ctx.pickups.spawnCapsule(boss.x, boss.y, true);
-        const nextCmd = this.ctx.director.onBossMeltdownFinished();
-        this.executeCommand(nextCmd);
-        this.ctx.pickups.spawnDoors(1.4);
+        this.ctx.pickups.spawnDoors(true);
       }
       return;
     }
@@ -1091,7 +1058,7 @@ export class EncounterSystem {
         if (boss.beatTimer <= 0) {
           boss.beat = "RECOVERY";
           boss.beatTimer = boss.phaseBroken ? 1.1 : 1.3;
-          if (boss.stareIn > 0 && --boss.stareIn === 0) boss.stareNext = true;
+          if (boss.trickIn > 0 && --boss.trickIn === 0) boss.trickNext = true;
           fx.spawnRing(boss.x, boss.y, boss.r, boss.r + 65, "#4ef2ff", 0.35);
         }
       } else {
@@ -1174,6 +1141,7 @@ export class EncounterSystem {
       boss.deathExplosionsDone = 0;
       if (!boss.mid) s.run.bossesCracked++;
       s.run.kills++;
+      s.run.beaten[boss.bossType] = (s.run.beaten[boss.bossType] || 0) + 1;
       // Bump before awarding (same policy as wave clears) and remember the
       // real bonus — including the loop multiplier — for the banner, which
       // previously displayed a fixed 4500 * streak.
@@ -1305,7 +1273,7 @@ export class EncounterSystem {
         if (activeCampSide !== 0) s.combat.edgeCampTimer = 0;
         const tele = Math.max(0.58, 0.86 / paceMult);
         sfx.laserWarn();
-        this.addLaser(targetY, tele, 0.38, 0);
+        this.addLaser(targetY, tele, 0.38);
       }
     } else if (t === "dj_mirror") {
       if (patternIdx % 2 === 0) {
@@ -1314,6 +1282,22 @@ export class EncounterSystem {
       } else {
         boss.attackStepTimer = 3.6;
         spawnSweepingGate(0);
+      }
+    } else if (t === "admiral") {
+      if (patternIdx % 2 === 0) {
+        // Rows of spikes that roll like waves.
+        boss.attackStepTimer = 0.95 / paceMult;
+        const odd = boss.attackTick % 2;
+        const rows = odd ? [172, 304, 436] : [106, 238, 370, 482];
+        rows.forEach((y, i) => {
+          const gold = i === 1 && boss.attackTick % 3 === 2;
+          combat.addEnemyBullet({ x: boss.x - 50, y, baseY: y, vx: -speedBase * 0.86, vy: 0, waveAmp: 24, waveFreq: 3.4, wavePhase: odd * 2, r: gold ? 10.5 : 8, isParryOrb: gold });
+        });
+      } else {
+        boss.attackStepTimer = 1.2 / paceMult;
+        spawnClusterBomb(TOP_BOUND + 90 + random() * (BOTTOM_BOUND - TOP_BOUND - 180));
+        const aim = Math.atan2(p.y - boss.y, p.x - boss.x);
+        combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim) * speedBase, vy: Math.sin(aim) * speedBase, r: 8 });
       }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {

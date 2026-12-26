@@ -1,7 +1,7 @@
 /**
  * LAST CORNER: SHAPE UP! — director/EvilGenius.js
  * ---------------------------------------------------------------------------
- * THE EVIL GENIUS — formation, ambush & 4-boss choreographer.
+ * THE EVIL GENIUS — formation, ambush, boss and route choreographer.
  *  - Meatier 8-10 enemy formations + warp-in staging (zero offscreen kills)
  *  - 2 Juice Bloaters inside formations for AoE chain reactions
  *  - Anti-Edge-Camping Lasers (>1.8 s wall hide)
@@ -11,9 +11,10 @@
  * imports it from there. No more window.GAME_ERAS global.
  * ---------------------------------------------------------------------------
  */
-import { ERAS, random, seedRandom } from "../config.js";
+import { ERAS, STAGES, random, seedRandom } from "../config.js";
 
-// Each world adds one thing at a time, then builds up to its boss.
+// One list per world, in the order of ERAS. Each adds one thing at a time, then builds up to its boss.
+// The worlds in the middle of a run are written for the second stage; LATER makes them harder in the third.
 // every: seconds between an enemy's shots. bullet: shot speed. hold: seconds on screen.
 // cast: special enemies (see SPECIALS), alone or next to a formation. bandit: a thief joins in.
 // aimed: share of the shots that go where you are now. star: drops a power star when cleared.
@@ -41,14 +42,14 @@ export const WAVES = [
     { pattern: "pincer_split", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 225, hold: 9, aimed: 0.6, star: true }
   ],
   [
-    { pattern: "v_wedge", shooters: 6, bloaters: 1, gold: 2, every: 1.33, bullet: 220, hold: 9, aimed: 0.65 },
+    { pattern: "v_wedge", shooters: 5, bloaters: 1, gold: 2, every: 1.5, bullet: 205, hold: 10, aimed: 0.65 },
     { pattern: "cast", cast: { penguin: 5 }, hold: 14 },
-    { pattern: "swoop", count: 9, speed: 340, gap: 0.36, warn: 0.6 },
-    { pattern: "firing_line", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 230, hold: 8, aimed: 0.6, star: true },
+    { pattern: "swoop", count: 8, speed: 310, gap: 0.42, warn: 0.7 },
+    { pattern: "firing_line", shooters: 6, bloaters: 2, gold: 2, every: 1.4, bullet: 215, hold: 9, aimed: 0.6, star: true },
     { pattern: "gunship" },
-    { pattern: "cast", cast: { gift: 3, penguin: 2 }, every: 2.4, bullet: 220, hold: 11, aimed: 0.5, bandit: true },
-    { pattern: "snake", count: 13, speed: 235 },
-    { pattern: "orbit_wheel", shooters: 8, bloaters: 2, gold: 2, every: 1.09, bullet: 240, hold: 8, aimed: 0.6, star: true }
+    { pattern: "cast", cast: { gift: 3, penguin: 2 }, every: 2.6, bullet: 205, hold: 12, aimed: 0.5, bandit: true },
+    { pattern: "snake", count: 11, speed: 210 },
+    { pattern: "orbit_wheel", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 225, hold: 9, aimed: 0.6, star: true }
   ],
   [
     { pattern: "pincer_split", shooters: 7, bloaters: 2, gold: 2, every: 1.17, bullet: 235, hold: 8, aimed: 0.6 },
@@ -59,17 +60,35 @@ export const WAVES = [
     { pattern: "cast", cast: { shelly: 1, jelly: 1, glitch: 2, penguin: 2 }, every: 1.6, bullet: 240, hold: 11, aimed: 0.6, bandit: true },
     { pattern: "swoop", count: 11, speed: 370, gap: 0.27, warn: 0.5 },
     { pattern: "orbit_wheel", shooters: 9, bloaters: 2, gold: 2, every: 0.9, bullet: 260, hold: 7, aimed: 0.6, star: true }
+  ],
+  [
+    { pattern: "line", count: 6, shooters: 5, bloaters: 1, gold: 1, every: 1.4, bullet: 205, hold: 10, aimed: 0.7 },
+    { pattern: "cast", cast: { soap: 4 }, every: 1.7, bullet: 205, hold: 12, aimed: 0.6 },
+    { pattern: "swoop", count: 8, speed: 300, gap: 0.42, warn: 0.7 },
+    { pattern: "cast", cast: { plunger: 5 }, bullet: 215, hold: 12, star: true },
+    { pattern: "gunship" },
+    { pattern: "snake", count: 10, speed: 205 },
+    { pattern: "line", count: 5, shooters: 4, bloaters: 0, gold: 1, every: 1.4, bullet: 215, hold: 11, aimed: 0.6, cast: { puffin: 2 }, bandit: true },
+    { pattern: "pincer_split", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 225, hold: 9, aimed: 0.6, star: true }
   ]
 ];
 
-const BOSS_PACE = [0.82, 0.95, 1.04, 1.12];
+const LATER = { every: 0.88, bullet: 1.07, hold: 0.88, count: 1.15, shooters: 1.15, speed: 1.12, gap: 0.86, warn: 0.86 };
 
-const BOSS_BASE_HP = {
-  rex_cluck: 190,
-  dj_mirror: 330,
-  mecha_rooster: 440,
-  perfect_circle: 620
-};
+// Per stage, not per world.
+const BOSS_PACE = [0.82, 0.95, 1.04, 1.12];
+const BOSS_HP = [190, 330, 440, 620];
+
+// Every run starts and ends in the same world and has two others in between.
+const FINALE = 3;
+const middle = ERAS.filter(({ id }) => id !== 0 && id !== FINALE);
+
+function harder(wave) {
+  const copy = { ...wave };
+  for (const key in LATER) if (copy[key]) copy[key] *= LATER[key];
+  for (const key of ["count", "shooters"]) if (copy[key]) copy[key] = Math.round(copy[key]);
+  return copy;
+}
 
 /**
  * Predicts where the player will be after `dt` seconds of rail movement,
@@ -90,6 +109,7 @@ export class EvilGenius {
   constructor(width, height) {
     this.W = width;
     this.H = height;
+    this.route = [0]; // the worlds of this round, up to the one you are in
     this.topBound = 66;
     this.bottomBound = height - 38;
     this.reset();
@@ -98,7 +118,7 @@ export class EvilGenius {
   reset() {
     this.elapsed = 0;
     this.playerSpeed = 195;
-    this.eraIndex = 0;
+    this.route.length = 1;
     this.loopCount = 0;
     this.beatIndex = 0;
     this.doors = 0; // upgrades taken: the flock keeps up with you
@@ -114,9 +134,29 @@ export class EvilGenius {
     this.seed = null; // set for a daily run
   }
 
+  // How far into the round: this decides how hard everything is.
+  get stage() {
+    return this.route.length - 1;
+  }
+
+  get world() {
+    return this.route[this.stage];
+  }
+
+  // The worlds behind the next two doors. New ones come first: `visits` counts how often you saw each.
+  nextWorlds(visits) {
+    if (this.stage === STAGES - 1) return [0, 0];
+    if (this.stage === STAGES - 2) return [FINALE, FINALE];
+    const daily = this.seed !== null;
+    const [a, b = a] = middle.filter(({ id, loading }) => !loading && !this.route.includes(id))
+      .map(({ id }) => ({ id, dice: random(), seen: daily ? 0 : visits[id] || 0 }))
+      .sort((x, y) => x.seen - y.seen || x.dice - y.dice);
+    return [a.id, daily ? a.id : b.id];
+  }
+
   // A daily run rolls the same dice for everyone at the start of every wave and pair of doors.
   reseed(step) {
-    if (this.seed !== null) seedRandom(this.seed + this.loopCount * 400 + this.eraIndex * 40 + step);
+    if (this.seed !== null) seedRandom(this.seed + this.loopCount * 400 + this.stage * 40 + step);
   }
 
   aimedShot() {
@@ -125,7 +165,7 @@ export class EvilGenius {
 
   // A clean wave drops a fruit trail, and sometimes a power star.
   rewardWave(pickups) {
-    pickups.spawnTrail(Math.round((6 + this.eraIndex + Math.min(4, this.loopCount * 2)) * (this.twist.fruit || 1)));
+    pickups.spawnTrail(Math.round((6 + this.stage + Math.min(4, this.loopCount * 2)) * (this.twist.fruit || 1)));
     if (this.wave?.star || this.twist.stars) pickups.spawnStar();
     else if (random() < 0.35) pickups.spawnItem();
     else pickups.spawnTreasure();
@@ -145,19 +185,18 @@ export class EvilGenius {
       wingHp: Math.round(wingHp * grow),
       hasWings: wingHp > 0,
       loop: this.loopCount,
-      pace: this.loopCount ? 1 : BOSS_PACE[this.eraIndex],
-      eraId: this.eraIndex,
+      pace: this.loopCount ? 1 : BOSS_PACE[this.stage],
       ...extra
     };
   }
 
   getDifficulty() {
-    const stageProgress = (this.eraIndex + this.loopCount * 4) * 0.28;
+    const stageProgress = (this.stage + this.loopCount * STAGES) * 0.28;
     return Math.min(2.4, stageProgress + Math.min(0.35, this.elapsed / 180));
   }
 
   getCurrentEra() {
-    return ERAS[this.eraIndex];
+    return ERAS[this.world];
   }
 
   getTelegraphTime() {
@@ -180,7 +219,7 @@ export class EvilGenius {
     const commands = [];
     this.elapsed += dt;
     // The ship speeds up through the first world, then stays at full speed.
-    const firstWorld = this.eraIndex === 0 && this.loopCount === 0;
+    const firstWorld = this.stage === 0 && this.loopCount === 0;
     this.playerSpeed = (firstWorld ? 200 + 45 * Math.min(1, this.beatIndex / WAVES[0].length) : 245) * (this.twist.speed || 1);
     this.activeLaserLocks = this.activeLaserLocks.filter((l) => l.until >= this.elapsed);
 
@@ -211,7 +250,6 @@ export class EvilGenius {
           y: campY,
           telegraph: tele,
           duration: 0.4,
-          eraId: this.eraIndex,
           antiCamp: true
         });
       }
@@ -222,13 +260,13 @@ export class EvilGenius {
     if (activeEnemies === 0 && pendingSwoops === 0) {
       this.waveDelayTimer -= dt;
       if (this.waveDelayTimer <= 0) {
-        const beats = WAVES[this.eraIndex];
+        const beats = WAVES[this.world];
         if (this.beatIndex < beats.length) {
-          const beat = beats[this.beatIndex];
+          const beat = this.stage === 2 ? harder(beats[this.beatIndex]) : beats[this.beatIndex];
           this.wave = beat;
           this.reseed(this.beatIndex);
           if (beat.pattern === "gunship") {
-            commands.push(this._bossCommand("gunship", 90 + this.eraIndex * 60 + weaponTier * 14, 20 + this.eraIndex * 12 + weaponTier * 5, { mid: true }));
+            commands.push(this._bossCommand("gunship", 90 + this.stage * 60 + weaponTier * 14, 20 + this.stage * 12 + weaponTier * 5, { mid: true }));
           } else if (beat.pattern === "snake") {
             commands.push(this._buildSnakeCommand(beat, weaponTier));
           } else if (beat.pattern === "swoop") {
@@ -243,18 +281,18 @@ export class EvilGenius {
           this.bossSpawnedInEra = true;
           const type = this.getCurrentEra().bossType;
           const winged = type === "mecha_rooster" || type === "perfect_circle";
-          commands.push(this._bossCommand(type, BOSS_BASE_HP[type] + weaponTier * 26, winged ? 68 + weaponTier * 10 : 0, {}));
+          commands.push(this._bossCommand(type, BOSS_HP[this.stage] + weaponTier * 26, winged ? 68 + weaponTier * 10 : 0, {}));
           return commands;
         }
       }
     }
 
-    if (activeEnemies > 0 && (this.loopCount > 0 || this.eraIndex > 1 || (this.eraIndex === 1 && this.beatIndex > 2))) {
+    if (activeEnemies > 0 && (this.loopCount > 0 || this.stage > 1 || (this.stage === 1 && this.beatIndex > 2))) {
       this.laserTimer -= dt;
       if (this.laserTimer <= 0) {
         const d = this.getDifficulty();
         this.laserTimer = Math.max(2.4, 3.8 - d * 0.65);
-        const doubleBeat = this.eraIndex >= 2 && random() < 0.38;
+        const doubleBeat = this.stage >= 2 && random() < 0.38;
         const lasers = this._buildWaveLasers(playerY, playerDir, doubleBeat);
         for (const l of lasers) commands.push(l);
       }
@@ -263,8 +301,8 @@ export class EvilGenius {
     return commands;
   }
 
-  /** Called by the EncounterSystem when a boss finishes its meltdown. */
-  onBossMeltdownFinished() {
+  /** Called when you fly through a door after a boss. */
+  enterWorld(id) {
     this.activeLaserLocks.length = 0;
     this.beatIndex = 0;
     this.bossSpawnedInEra = false;
@@ -272,8 +310,8 @@ export class EvilGenius {
     this.laserTimer = 3.0;
     this.graceTimer = 1.15;
 
-    if (this.eraIndex < ERAS.length - 1) {
-      this.eraIndex++;
+    if (this.stage < STAGES - 1) {
+      this.route.push(id);
       return {
         type: "ERA_SHIFT",
         era: this.getCurrentEra(),
@@ -281,7 +319,7 @@ export class EvilGenius {
       };
     }
     this.loopCount++;
-    this.eraIndex = 0;
+    this.route.length = 1;
     return {
       type: "OVERDRIVE_LOOP",
       loop: this.loopCount,
@@ -293,7 +331,7 @@ export class EvilGenius {
     return {
       type: "SPAWN_SNAKE",
       formationId: this.nextFormationId++,
-      archetype: ["ptero", "disco_bot", "santa_chicken", "ptero"][this.eraIndex],
+      archetype: this._flock().flyer,
       count: wave.count + this.loopCount * 2,
       hp: this.getEnemyHP(3.4, weaponTier, false),
       speed: wave.speed * (1 + this.loopCount * 0.1),
@@ -302,46 +340,35 @@ export class EvilGenius {
   }
 
   _buildSwoopAmbushCommand(wave, weaponTier) {
-    const flavorEra = this.eraIndex === 3 ? Math.floor(random() * 3) : this.eraIndex;
-    const archetype = flavorEra === 0 ? "ptero" : flavorEra === 1 ? "disco_bot" : "santa_chicken";
     return {
       type: "SPAWN_SWOOP_AMBUSH",
       formationId: this.nextFormationId++,
-      archetype,
+      archetype: this._flock().flyer,
       count: wave.count + this.loopCount,
       size: this.twist.size || 1,
       gap: wave.gap,
       warn: wave.warn,
       hp: Math.max(3, Math.round(this.getEnemyHP(3.4, weaponTier, false) * 0.85)),
-      speed: wave.speed * (1 + this.loopCount * 0.12),
-      eraId: this.eraIndex
+      speed: wave.speed * (1 + this.loopCount * 0.12)
     };
+  }
+
+  // The finale brings back the flocks you met on the way.
+  _flock() {
+    return ERAS[this.world === FINALE ? this.route[Math.floor(random() * this.stage)] : this.world].flock;
   }
 
   _buildFormationCommand(wave, weaponTier) {
     const { pattern } = wave;
     const fid = this.nextFormationId++;
-    const flavorEra = this.eraIndex === 3 ? Math.floor(random() * 3) : this.eraIndex;
-
-    let archetype = "clay_dodo";
-    let coreArchetype = "ptero";
-    if (flavorEra === 0) {
-      archetype = pattern === "v_wedge" ? "ptero" : "clay_dodo";
-      coreArchetype = "ptero";
-    } else if (flavorEra === 1) {
-      archetype = "disco_bot";
-      coreArchetype = "mirror_ball";
-    } else {
-      archetype = "santa_chicken";
-      coreArchetype = "ginger_tank";
-    }
+    const { walker, flyer, core } = this._flock();
 
     return {
       type: "SPAWN_FORMATION",
       formationId: fid,
       pattern,
-      archetype,
-      coreArchetype,
+      archetype: pattern === "v_wedge" ? flyer : walker,
+      coreArchetype: core,
       count: wave.count,
       cast: wave.cast || {},
       shooters: (wave.shooters || 0) + this.loopCount * 2,
@@ -353,8 +380,7 @@ export class EvilGenius {
       bloaterHp: this.getEnemyHP(4, weaponTier, false),
       holdTime: wave.hold,
       fireInterval: (wave.every || 3) / (1 + this.loopCount * 0.2 + this.doors * 0.09),
-      bulletSpeed: (wave.bullet || 130) * (1 + this.loopCount * 0.12 + this.doors * 0.03),
-      eraId: this.eraIndex
+      bulletSpeed: (wave.bullet || 130) * (1 + this.loopCount * 0.12 + this.doors * 0.03)
     };
   }
 
@@ -374,12 +400,12 @@ export class EvilGenius {
     if (this._isLaserTooClose(y1, 115)) return results;
 
     this.activeLaserLocks.push({ until: this.elapsed + tele + 0.7, y: y1 });
-    results.push({ type: "SPAWN_LASER", y: y1, telegraph: tele, duration: 0.38, eraId: this.eraIndex });
+    results.push({ type: "SPAWN_LASER", y: y1, telegraph: tele, duration: 0.38 });
 
     if (doubleBeat) {
       const y2 = y1 < this.H * 0.5 ? Math.min(this.bottomBound - 26, y1 + 175) : Math.max(this.topBound + 26, y1 - 175);
       this.activeLaserLocks.push({ until: this.elapsed + tele + 1.0, y: y2 });
-      results.push({ type: "SPAWN_LASER", y: y2, telegraph: tele + 0.32, duration: 0.38, eraId: this.eraIndex });
+      results.push({ type: "SPAWN_LASER", y: y2, telegraph: tele + 0.32, duration: 0.38 });
     }
     return results;
   }

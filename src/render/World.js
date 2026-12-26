@@ -1,4 +1,4 @@
-// The 3D scenery of all four worlds, built from Blender props and scrolled each frame.
+// The 3D scenery of every world, built from Blender props and scrolled each frame.
 import * as THREE from "three";
 import { CAM_Z, cloneMaterial } from "./Scene3D.js";
 
@@ -20,7 +20,19 @@ function blotches(ctx, colors, count, min, max) {
   }
 }
 
-// props: [model, z, scale, [x positions], { lift, speed, yaw }]
+function tiles(ctx, gap, colors, n = 4) {
+  const size = 512 / n;
+  ctx.fillStyle = gap;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < n * n; i++) {
+    ctx.fillStyle = colors[((i % n) + Math.floor(i / n)) % colors.length];
+    ctx.fillRect((i % n) * size + 4, Math.floor(i / n) * size + 4, size - 8, size - 8);
+  }
+}
+
+// flakes: [colour, how fast they fall, size]
+// props: [model, z, scale, [x positions], { lift, speed, yaw, bob, sway, spin }]
+// paint: draws over the sky
 export const WORLDS = [
   {
     sky: ["#2f86cf", "#7ccbdc", "#ffdca6"], fog: "#f3cfa8", rim: "#8a6238",
@@ -42,6 +54,7 @@ export const WORLDS = [
   },
   {
     sky: ["#0e0830", "#35186e", "#a03a94"], fog: "#54267f", rim: "#a03fd0",
+    flakes: ["#cdb8ff", 0, 0.6],
     disc: null, light: ["#ffc4f2", 1.7, "#8f8cff", "#6a2a86", 1.5],
     ground(ctx) {
       for (let i = 0; i < 16; i++) {
@@ -59,6 +72,7 @@ export const WORLDS = [
   },
   {
     sky: ["#14316e", "#3f7ab8", "#bfe0f2"], fog: "#a9cde6", rim: "#4f86b8",
+    flakes: ["#ffffff", 0.6, 1.1],
     disc: ["#fdf8e6", -340, 210, 52], light: ["#fff1dc", 2.1, "#dcecff", "#7f9ccc", 1.3],
     ground(ctx) {
       ctx.fillStyle = "#e6f0fa";
@@ -73,6 +87,7 @@ export const WORLDS = [
   },
   {
     sky: ["#16081f", "#541640", "#e0603a"], fog: "#6e2340", rim: "#c04a20",
+    flakes: ["#ff9a4d", -0.5, 0.6],
     disc: ["#ffb45a", 260, 40, 120], light: ["#ffb98a", 2.0, "#d98cff", "#5a1f3f", 1.3],
     ground(ctx) {
       ctx.fillStyle = "#33203f";
@@ -95,6 +110,23 @@ export const WORLDS = [
       ["pylon", -900, 160, [-700, 350, 1250]], ["cartridge", -760, 110, [-300, 900], { yaw: 0.5 }],
       ["crt", -560, 80, [-900, 120, 1500]], ["chip", -420, 74, [-420, 620, 1100]]
     ]
+  },
+  {
+    sky: ["#5fc3dc", "#a5e4ea", "#e9fbf6"], fog: "#c4eef0", rim: "#58b7cf",
+    flakes: ["#ffffff", -0.5, 1.5],
+    disc: null, light: ["#fff6e4", 2.1, "#e6fbff", "#6fb6c8", 1.3],
+    ground: (ctx) => tiles(ctx, "#eafcff", ["#5fcbd8", "#7ad8dc"]),
+    paint(ctx) {
+      ctx.fillStyle = "#ffffff40";
+      for (let i = 0; i < 16; i++) ctx.fillRect(i * 32, 0, 2, 512);
+      for (let i = 0; i < 9; i++) ctx.fillRect(0, i * 57, 512, 4);
+    },
+    props: [
+      ["faucet", -1400, 230, [-1150, 500, 1650], { speed: 0.6 }], ["bathtub", -1050, 210, [-420, 1180], { speed: 0.8 }],
+      ["shower", -950, 120, [-900, 330, 1000], { lift: 640, sway: 0.09 }],
+      ["bottle", -720, 120, [-800, 60, 800]], ["brush_mug", -560, 88, [-330, 560, 1500]],
+      ["toy_boat", -420, 66, [-640, 260, 1150], { bob: 12, sway: 0.12 }], ["loo_rolls", -340, 58, [-60, 860, 1720]]
+    ]
   }
 ];
 
@@ -105,6 +137,14 @@ function canvasTexture(size, paint) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+// Rocks, floats or turns a prop where it stands.
+function move({ object, y, yaw, bob, sway, spin }, matrix, time) {
+  object.position.y = y + Math.sin(time * 1.7) * bob;
+  object.rotation.set(0, yaw + time * spin, Math.sin(time * 1.3) * sway);
+  object.updateMatrix();
+  matrix.copy(object.matrix);
 }
 
 export class World {
@@ -121,7 +161,13 @@ export class World {
     Object.assign(this.sun.shadow.camera, { left: -1700, right: 1700, top: 1100, bottom: -900, near: 50, far: 4000 });
     this.air = new THREE.HemisphereLight();
     this.scene.add(this.sun, this.sun.target, this.air);
-    this.eras = WORLDS.map((def) => this.build(def, library, materials));
+    this.library = library;
+    this.materials = materials;
+    this.eras = [];
+  }
+
+  add(id) {
+    this.eras[id] ||= this.build(WORLDS[id], this.library, this.materials);
   }
 
   build(def, library, materials) {
@@ -150,7 +196,7 @@ export class World {
     // Copies of the same model are drawn together, in one go.
     const props = new Map();
     const copy = new THREE.Object3D();
-    for (const [name, z, scale, xs, { lift = 0, speed = 1, yaw = 0 } = {}] of def.props) {
+    for (const [name, z, scale, xs, { lift = 0, speed = 1, yaw = 0, bob = 0, sway = 0, spin = 0 } = {}] of def.props) {
       const shadow = !lift && z > HAZE;
       const key = name + shadow;
       if (!props.has(key)) props.set(key, { name, shadow, copies: [] });
@@ -159,7 +205,8 @@ export class World {
         copy.scale.setScalar(scale * (1 + (i % 3) * 0.12));
         copy.rotation.y = yaw + ((i % 3) - 1) * 0.25;
         copy.updateMatrix();
-        props.get(key).copies.push({ matrix: copy.matrix.clone(), x, z, speed, reach: scale * 2 });
+        const moves = bob || sway || spin ? { object: copy.clone(), y: FLOOR + lift, yaw: copy.rotation.y, bob, sway, spin } : null;
+        props.get(key).copies.push({ matrix: copy.matrix.clone(), x, z, speed, reach: scale * 2, moves });
       }
     }
     for (const prop of props.values()) {
@@ -177,6 +224,7 @@ export class World {
       def.sky.forEach((color, i) => gradient.addColorStop([0, 0.38, 0.68][i], color));
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, 512, 512);
+      def.paint?.(ctx);
     });
     group.visible = false;
     this.scene.add(group);
@@ -184,7 +232,7 @@ export class World {
   }
 
   // `width`: how much of the world the window shows, in game pixels.
-  update(id, scroll, width) {
+  update(id, scroll, width, time = 0) {
     this.eras.forEach((era, i) => { era.group.visible = i === id; });
     const { props, map, sky, fog, light: [sunColor, sunPower, skyColor, floorColor, fill] } = this.eras[id];
     this.sun.color.set(sunColor);
@@ -197,7 +245,8 @@ export class World {
     map.offset.x = ((scroll * 1.1) / TILE) % 1;
     for (const { meshes, copies } of props) {
       let count = 0;
-      for (const { matrix, x, z, speed, reach } of copies) {
+      for (const { matrix, x, z, speed, reach, moves } of copies) {
+        if (moves) move(moves, matrix, time + x);
         const edge = (width / 2) * ((CAM_Z - z) / CAM_Z) + reach;
         const span = Math.max(SPAN, edge * 2);
         matrix.elements[12] = THREE.MathUtils.euclideanModulo(x - scroll * 1.1 * speed + span / 2, span) - span / 2;

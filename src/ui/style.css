@@ -417,7 +417,8 @@ html, body {
 .journey { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: end; width: 100%; margin: calc(12 * var(--u)) 0 calc(6 * var(--u)); }
 .journey .road { position: absolute; left: 0; right: calc(20 * var(--u)); top: 50%; height: calc(12 * var(--u)); translate: 0 -50%; background: #2b1650; border-radius: 99px; overflow: hidden; }
 .journey .road i { display: block; height: 100%; background: linear-gradient(#7dffa5, #21c964); }
-.journey img { position: relative; width: calc(54 * var(--u)); filter: brightness(0.12); }
+.journey img { position: relative; width: calc(54 * var(--u)); }
+.journey b { position: relative; display: grid; place-items: center; width: calc(44 * var(--u)); height: calc(44 * var(--u)); margin: calc(5 * var(--u)); border-radius: 50%; background: #2b1650; color: #8f7ac0; font-size: calc(26 * var(--u)); }
 .journey img.here { filter: brightness(0.55); }
 .journey img.beaten { filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); }
 

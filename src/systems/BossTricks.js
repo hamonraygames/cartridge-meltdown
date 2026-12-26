@@ -2,6 +2,7 @@
 //   egg    time it: bat the egg back until the boss misses
 //   stare  hold still: any tap while it watches gets you shot
 //   mash   go wild: break the Perfect Circle
+//   pump   know when to stop: blow the duck up, but not too far
 import { GAME_W, GAME_H, PARRY_RADIUS } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -9,6 +10,7 @@ const STARE_WARN = 1.1;
 const STARE_WATCH = 2;
 const MASH_TAPS = 18;
 const MASH_TIME = 6;
+export const PUMP = { from: 0.7, to: 0.94, tap: 0.12, leak: 0.15, hold: 1, time: 9 };
 
 export class BossTricks {
   constructor(ctx) {
@@ -27,19 +29,64 @@ export class BossTricks {
   // The boss reached half health.
   onPhaseBreak(boss) {
     if (boss.bossType === "rex_cluck") this.startEgg(boss);
-    if (boss.bossType === "mecha_rooster") boss.stareNext = true;
+    else if (boss.bossType !== "dj_mirror" && boss.bossType !== "perfect_circle") boss.trickNext = !boss.mid;
   }
 
   // The boss is about to start a new attack. Returns true if it does a trick instead.
   onShowtimeEnd(boss) {
-    if (!boss.stareNext || this.ctx.state.player.overdriveTimer > 0) return false;
-    boss.stareNext = false;
-    boss.stareIn = 2; // attacks until it tries again
-    boss.trick = { kind: "stare", left: STARE_WARN + STARE_WATCH, watching: false };
+    if (!boss.trickNext || this.ctx.state.player.overdriveTimer > 0) return false;
+    boss.trickNext = false;
+    boss.trickIn = 2; // attacks until it tries again
     this.ctx.game.clearEnemyThreats();
+    if (boss.bossType === "admiral") this.startPump(boss);
+    else this.startStare(boss);
+    return true;
+  }
+
+  startStare(boss) {
+    boss.trick = { kind: "stare", left: STARE_WARN + STARE_WATCH, watching: false };
     this.ctx.sfx.stareWarn();
     this.shout("DON'T TAP!", "#ff3b5c");
-    return true;
+  }
+
+  startPump(boss) {
+    boss.trick = { kind: "pump", steers: true, air: 0.1, held: 0, left: PUMP.time };
+    this.ctx.sfx.bubbleGain();
+    this.shout("PUMP IT UP!", "#8fe8ff", 70);
+  }
+
+  // The trick worked: a big hit, and time for more.
+  win(boss, word, color, score) {
+    const { state: s, fx, sfx, pickups, game } = this.ctx;
+    boss.trick = null;
+    boss.trickIn = 0;
+    boss.hp -= boss.maxHp * 0.3;
+    boss.hitFlash = 0.25;
+    boss.beat = "RECOVERY";
+    boss.beatTimer = 2.4;
+    s.feedback.hitstop = 0.12;
+    sfx.bigBoom(4);
+    sfx.strike();
+    fx.triggerShake(0.6, 15);
+    fx.spawnRing(boss.x, boss.y, 20, 320, color, 0.5);
+    pickups.spawnBurst(boss.x - 60, boss.y, 12);
+    this.shout(word, color, 82);
+    game.addScore(score);
+  }
+
+  lose(boss, word) {
+    boss.trick = null;
+    this.shout(word, "#ff3b5c", 70);
+    this.ctx.state.player.invuln = 0;
+    this.ctx.combat.damagePlayer();
+  }
+
+  // Flies the ship to a place in front of the boss and holds it there.
+  steer(boss, gap, dt) {
+    const { player: p } = this.ctx.state;
+    boss.y += (GAME_H / 2 - boss.y) * Math.min(1, dt * 5);
+    p.x += (boss.x - gap - p.x) * Math.min(1, dt * 9);
+    p.y += (boss.y - p.y) * Math.min(1, dt * 9);
   }
 
   // The last hit on the Perfect Circle. Returns true if the fight is not over yet.
@@ -48,7 +95,7 @@ export class BossTricks {
     const { state: s, fx, sfx, game } = this.ctx;
     boss.hp = 1;
     if (boss.trick?.kind === "mash") return true; // shots that were still in the air
-    boss.trick = { kind: "mash", taps: 0, need: MASH_TAPS, left: MASH_TIME };
+    boss.trick = { kind: "mash", steers: true, taps: 0, need: MASH_TAPS, left: MASH_TIME };
     s.player.overdriveTimer = 0;
     game.clearEnemyThreats();
     sfx.giant();
@@ -67,18 +114,18 @@ export class BossTricks {
   onTap() {
     const t = this.trick;
     if (!t) return false;
-    const { state: s, fx, sfx, combat } = this.ctx;
+    const { state: s, sfx } = this.ctx;
     const p = s.player;
     if (t.kind === "egg" && t.dir < 0 && Math.hypot(t.x - p.x, t.y - p.y) < PARRY_RADIUS + 46) {
       this.returnEgg(t);
     } else if (t.kind === "stare" && t.watching) {
-      s.encounter.boss.trick = null;
-      this.shout("SAW YOU!", "#ff3b5c");
       sfx.laserFire();
-      p.invuln = 0;
-      combat.damagePlayer();
+      this.lose(s.encounter.boss, "SAW YOU!");
     } else if (t.kind === "mash") {
       this.mash(t);
+      return true;
+    } else if (t.kind === "pump") {
+      this.pump(t);
       return true;
     }
     return false;
@@ -116,18 +163,35 @@ export class BossTricks {
     game.addScore(Math.round(t.left * 2000));
   }
 
+  pump(t) {
+    const { state: s, fx, sfx } = this.ctx;
+    const { boss } = s.encounter;
+    t.air += PUMP.tap;
+    s.player.squashY = 0.6;
+    sfx.pump(t.air);
+    fx.spawnRing(s.player.x, s.player.y, 10, 46, "#8fe8ff", 0.2);
+    if (t.air <= 1) return;
+    fx.spawnJuiceSplatter(boss.x - 80, boss.y, "#8fe8ff");
+    sfx.bubblePop();
+    this.lose(boss, "TOO MUCH!");
+  }
+
   /** Returns true while the trick replaces the boss's normal attacks. */
   update(boss, dt) {
     const t = this.trick;
+    // How far the duck is blown up, and how fast it spins once it lets go.
+    boss.air += ((t?.air || 0) - boss.air) * Math.min(1, dt * (t ? 14 : 2));
+    boss.spin = t ? 0 : Math.max(0, boss.spin - dt * 0.6);
     if (!t) return false;
     if (t.kind === "egg") this.updateEgg(boss, t, dt);
     else if (t.kind === "stare") this.updateStare(boss, t, dt);
+    else if (t.kind === "pump") this.updatePump(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
 
   updateEgg(boss, t, dt) {
-    const { state: s, combat, fx, sfx, pickups } = this.ctx;
+    const { state: s, combat, fx, sfx } = this.ctx;
     const p = s.player;
     const goal = t.dir < 0 ? p : boss;
     t.x += t.dir * t.speed * dt;
@@ -150,21 +214,9 @@ export class BossTricks {
         fx.triggerShake(0.1, 5);
         return;
       }
-      boss.trick = null;
-      boss.hp -= boss.maxHp * 0.3;
-      boss.hitFlash = 0.25;
-      boss.beat = "RECOVERY";
-      boss.beatTimer = 2.4;
-      s.feedback.hitstop = 0.12;
-      sfx.bigBoom(4);
-      sfx.strike();
-      fx.triggerShake(0.6, 15);
       fx.spawnJuiceSplatter(boss.x, boss.y, "#ffd23f");
       fx.spawnJuiceSplatter(boss.x - 40, boss.y + 40, "#fff1d0");
-      fx.spawnRing(boss.x, boss.y, 20, 320, "#ffd23f", 0.5);
-      pickups.spawnBurst(boss.x - 60, boss.y, 12);
-      this.shout("OMELETTE!", "#ffd23f", 82);
-      this.ctx.game.addScore(4000);
+      this.win(boss, "OMELETTE!", "#ffd23f", 4000);
     }
   }
 
@@ -186,13 +238,28 @@ export class BossTricks {
     this.shout("NICE NERVES!", "#52ff9c", 64);
   }
 
+  // Keep the air in the green for a moment and it lets go.
+  updatePump(boss, t, dt) {
+    this.steer(boss, 270, dt);
+    t.air = Math.max(0, t.air - PUMP.leak * dt);
+    const good = t.air >= PUMP.from && t.air <= PUMP.to;
+    t.held = good ? t.held + dt : 0;
+    t.left -= dt;
+    if (t.held >= PUMP.hold) {
+      boss.spin = 1.5;
+      this.ctx.sfx.deflate();
+      this.win(boss, "PFFFFFT!", "#8fe8ff", 4000);
+    } else if (t.left <= 0) {
+      boss.trick = null;
+      this.shout("IT LEAKED!", "#ff5fd2", 64);
+    }
+  }
+
   updateMash(boss, t, dt) {
     const { state: s, sfx } = this.ctx;
     const p = s.player;
     boss.hp = 1;
-    boss.y += (GAME_H / 2 - boss.y) * Math.min(1, dt * 5);
-    p.x += (boss.x - 165 - p.x) * Math.min(1, dt * 9);
-    p.y += (boss.y - p.y) * Math.min(1, dt * 9);
+    this.steer(boss, 165, dt);
     p.giant += (0.45 - p.giant) * Math.min(1, dt * 6);
     t.left -= dt;
     if (t.left > 0) return;

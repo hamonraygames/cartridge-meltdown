@@ -11,7 +11,7 @@ export function today(d = new Date()) {
 
 export class Meta {
   constructor() {
-    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, stickers: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
+    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, stickers: {}, worlds: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
     try {
       Object.assign(this.data, JSON.parse(localStorage.getItem(KEY) || "{}"));
     } catch (_) {
@@ -42,13 +42,20 @@ export class Meta {
     const saved = this.data.goals;
     return GOALS.filter((g) => !(saved[g.id] >= g.need)).slice(0, 3).map((goal) => {
       const before = saved[goal.id] || 0;
-      const now = Math.min(goal.need, goal.once ? Math.max(before, run[goal.stat]) : before + run[goal.stat]);
+      const got = goal.foe ? run.beaten[goal.foe] || 0 : run[goal.stat];
+      const now = Math.min(goal.need, goal.once ? Math.max(before, got) : before + got);
       return { goal, now, done: now >= goal.need };
     });
   }
 
   saveGoals(goals) {
     for (const { goal, now } of goals) this.data.goals[goal.id] = now;
+  }
+
+  // Counts how often you went to each world, so the doors can offer you new ones.
+  visit(id) {
+    this.data.worlds[id] = (this.data.worlds[id] || 0) + 1;
+    this.save();
   }
 
   // A sticker for this world, or for its boss. Mostly one you do not have yet.

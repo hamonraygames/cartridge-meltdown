@@ -127,7 +127,7 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
-    if (s.encounter.boss?.trick?.kind === "mash") return; // BossTricks steers
+    if (s.encounter.boss?.trick?.steers) return; // BossTricks steers
 
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
     if (p.trail.length > 7) p.trail.shift();

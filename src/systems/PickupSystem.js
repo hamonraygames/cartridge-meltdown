@@ -81,17 +81,22 @@ export class PickupSystem {
   }
 
   // Two doors fill the whole height: wherever you are when they arrive is your choice.
-  spawnDoors(delay) {
+  // After a boss each one also leads to a world.
+  spawnDoors(afterBoss = false) {
     const { state: s, director } = this.ctx;
     director.reseed(20 + director.beatIndex);
     // Shuffles them all first, so a maxed upgrade does not change what else a daily run offers.
-    const [top, bottom] = PERKS.map((perk) => ({ perk, dice: random() }))
+    const [perkA, perkB] = PERKS.map((perk) => ({ perk, dice: random() }))
       .sort((a, b) => a.dice - b.dice)
       .map(({ perk }) => perk)
       .filter((k) => (s.player.perks[k.id] || 0) < k.max);
-    if (!bottom) return;
-    const x = GAME_W + 90 + delay * DOOR_SPEED;
-    s.encounter.doors = { x, top, bottom };
+    const [worldA, worldB] = afterBoss ? director.nextWorlds(s.meta.data.worlds) : [];
+    if (!perkB) {
+      if (afterBoss) this.enterWorld(worldA);
+      return;
+    }
+    const x = GAME_W + 90;
+    s.encounter.doors = { x, top: { perk: perkA, world: worldA }, bottom: { perk: perkB, world: worldB } };
     director.graceTimer = (x - PLAYER_X) / DOOR_SPEED + 0.1;
   }
 
@@ -102,7 +107,7 @@ export class PickupSystem {
     if (!doors) return;
     doors.x -= DOOR_SPEED * dt;
     if (doors.x > p.x) return;
-    const perk = p.y < DOOR_SPLIT ? doors.top : doors.bottom;
+    const { perk, world } = p.y < DOOR_SPLIT ? doors.top : doors.bottom;
     s.encounter.doors = null;
     s.run.doors++;
     director.doors++;
@@ -113,6 +118,13 @@ export class PickupSystem {
     fx.triggerSlowMo(0.4, 0.4);
     fx.spawnBrokenPolygonShards(p.x + 30, p.y, perk.color, 18);
     fx.spawnParticles(p.x, p.y, perk.color, 30, 340);
+    if (world !== undefined) this.enterWorld(world);
+  }
+
+  enterWorld(id) {
+    const { state: s, director, encounters } = this.ctx;
+    s.meta.visit(id);
+    encounters.executeCommand(director.enterWorld(id));
   }
 
   update(dt) {

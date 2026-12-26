@@ -16,8 +16,10 @@ import {
   TOP_BOUND,
   BOTTOM_BOUND,
   PARRY_RADIUS,
-  STYLE_RANKS
+  STYLE_RANKS,
+  ERAS
 } from "../config.js";
+import { PUMP } from "../systems/BossTricks.js";
 import { RESCUE_WINDOW } from "../systems/CombatSystem.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { Scene3D } from "./Scene3D.js";
@@ -194,10 +196,16 @@ export class Renderer {
 
     const { boss, doors } = state.encounter;
     if (doors) {
-      for (const [perk, y] of [[doors.top, DOOR_SPLIT - 109], [doors.bottom, DOOR_SPLIT + 109]]) {
+      for (const [{ perk, world }, y] of [[doors.top, DOOR_SPLIT - 109], [doors.bottom, DOOR_SPLIT + 109]]) {
         const x = doors.x + this.scene3d.outward(doors).dx;
-        this.word(perk.name, x, y + 50, Math.min(30, 210 / perk.name.length), "#ffffff");
-        this.word(perk.hint, x, y + 74, 14, "#fff4e0");
+        if (world === undefined) {
+          this.word(perk.name, x, y + 50, Math.min(30, 210 / perk.name.length), "#ffffff");
+          this.word(perk.hint, x, y + 74, 14, "#fff4e0");
+        } else {
+          const { name } = ERAS[world];
+          this.word(name, x, y + 30, Math.min(26, 230 / name.length), "#ffffff");
+          this.word(perk.name, x + 14, y + 72, Math.min(18, 130 / perk.name.length), perk.color);
+        }
       }
     }
     if (boss?.trick && !boss.dying) this.drawTrick(boss, p);
@@ -260,6 +268,8 @@ export class Renderer {
       ctx.lineTo(p.x - 60, p.y + wide);
       ctx.fill();
       if (t.watching) this.circle(p.x, p.y, 40 + (t.left % 0.4) * 24, "#ff3b5c", 4);
+    } else if (t.kind === "pump") {
+      this.drawPump(boss, t, p);
     } else if (t.kind === "mash") {
       const k = t.taps / t.need;
       ctx.lineCap = "round";
@@ -292,6 +302,37 @@ export class Renderer {
       const beat = 1 + 0.12 * Math.abs(Math.sin(performance.now() * 0.02));
       this.word("TAP! TAP! TAP!", GAME_W / 2, GAME_H - 104, 44 * beat, "#ffffff");
     }
+  }
+
+  // A hose to the boss and a gauge around it: stop in the green.
+  drawPump(boss, t, p) {
+    const ctx = this.ctx;
+    const good = t.held > 0;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(p.x + 18, p.y);
+    ctx.bezierCurveTo(p.x + 70, p.y + 90, boss.x - 170, boss.y + 90, boss.x - boss.r * 1.1, boss.y + 38);
+    for (const [width, color] of [[13, "#2b1650"], [7, "#ff6a5c"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    const arc = (from, to, width, color) => {
+      const a = (k) => Math.PI * (0.75 + 1.5 * k);
+      ctx.lineCap = "butt";
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(boss.x, boss.y, 152, a(from), a(to));
+      ctx.stroke();
+    };
+    arc(-0.015, 1.015, 30, "#2b1650");
+    arc(0, 1, 20, "#5a4690");
+    arc(PUMP.from, PUMP.to, 20, "#1f9d57");
+    arc(PUMP.to, 1, 20, "#c8203f");
+    arc(0, Math.min(1, t.air), 12, good ? "#7dffa5" : t.air > PUMP.to ? "#ff5c77" : "#8fe8ff");
+    const hint = good ? "HOLD IT…" : t.air > PUMP.to ? "STOP!" : "PUMP!";
+    this.word(hint, p.x + 10, p.y - 74, good ? 40 : 46, good ? "#52ff9c" : t.air > PUMP.to ? "#ff5c77" : "#ffffff");
   }
 
   word(text, x, y, size, color) {

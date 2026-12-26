@@ -12,7 +12,7 @@
  * ---------------------------------------------------------------------------
  */
 import {
-  ERAS,
+  STAGES,
   formatTime,
   STORAGE_KEY_BEST,
   LEGACY_STORAGE_KEYS
@@ -68,7 +68,7 @@ export class ShareCard {
   // -------------------------------------------------------------------
   buildShareCardText() {
     const s = this.getStats();
-    const worlds = ERAS.map((_, i) => (i < s.highestEra || s.bossesCracked > i ? "🟩" : i === s.highestEra ? "🟨" : "⬛")).join("");
+    const worlds = Array.from({ length: STAGES }, (_, i) => (i < s.highestStage || s.bossesCracked > i ? "🟩" : i === s.highestStage ? "🟨" : "⬛")).join("");
     return [
       s.twist ? `LAST CORNER · DAILY ${s.twist} · 🔥${s.streak}` : "LAST CORNER: SHAPE UP!",
       `${worlds} ${Math.floor(s.score).toLocaleString()}`,
