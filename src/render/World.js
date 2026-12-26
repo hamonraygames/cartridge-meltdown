@@ -1,9 +1,10 @@
 // The 3D scenery of all four worlds, built from Blender props and scrolled each frame.
 import * as THREE from "three";
-import { cloneMaterial } from "./Scene3D.js";
+import { CAM_Z, cloneMaterial } from "./Scene3D.js";
 
 const FLOOR = -262; // world y of the ground
-const SPAN = 3800; // props wrap around after this many units
+const SPAN = 3800; // props wrap around after this many units, or more if the window shows more
+const HAZE = -1200; // props further back are lost in the fog: no shadows
 const TILE = 520; // ground texture size in world units
 
 function blotches(ctx, colors, count, min, max) {
@@ -111,21 +112,20 @@ export class World {
     this.scene = new THREE.Scene();
     // Own copies: these are fogged, the characters' materials are not.
     const materials = new Map([[clay, cloneMaterial(clay)], [glow, glow.clone()]]);
+    this.sun = new THREE.DirectionalLight();
+    this.sun.position.set(-700, 1100, 500);
+    this.sun.target.position.set(0, FLOOR, -700);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.002;
+    Object.assign(this.sun.shadow.camera, { left: -1700, right: 1700, top: 1100, bottom: -900, near: 50, far: 4000 });
+    this.air = new THREE.HemisphereLight();
+    this.scene.add(this.sun, this.sun.target, this.air);
     this.eras = WORLDS.map((def) => this.build(def, library, materials));
   }
 
   build(def, library, materials) {
     const group = new THREE.Group();
-    const [sunColor, sunPower, skyColor, floorColor, fill] = def.light;
-    const sun = new THREE.DirectionalLight(sunColor, sunPower);
-    sun.position.set(-700, 1100, 500);
-    sun.target.position.set(0, FLOOR, -700);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.002;
-    Object.assign(sun.shadow.camera, { left: -1700, right: 1700, top: 1100, bottom: -900, near: 50, far: 4000 });
-    group.add(sun, sun.target, new THREE.HemisphereLight(skyColor, floorColor, fill));
-
     const map = canvasTexture(512, def.ground);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.repeat.set(9000 / TILE, 2700 / TILE);
@@ -147,21 +147,29 @@ export class World {
       }
     }
 
-    const props = [];
+    // Copies of the same model are drawn together, in one go.
+    const props = new Map();
+    const copy = new THREE.Object3D();
     for (const [name, z, scale, xs, { lift = 0, speed = 1, yaw = 0 } = {}] of def.props) {
+      const shadow = !lift && z > HAZE;
+      const key = name + shadow;
+      if (!props.has(key)) props.set(key, { name, shadow, copies: [] });
       for (const [i, x] of xs.entries()) {
-        const prop = library.get(name).clone(true);
-        prop.position.set(x, FLOOR + lift, z);
-        prop.scale.setScalar(scale * (1 + (i % 3) * 0.12));
-        prop.rotation.y = yaw + ((i % 3) - 1) * 0.25;
-        prop.traverse((o) => {
-          if (!o.isMesh) return;
-          o.material = materials.get(o.material) || o.material;
-          o.castShadow = o.receiveShadow = !lift;
-        });
-        group.add(prop);
-        props.push({ prop, x, speed });
+        copy.position.set(x, FLOOR + lift, z);
+        copy.scale.setScalar(scale * (1 + (i % 3) * 0.12));
+        copy.rotation.y = yaw + ((i % 3) - 1) * 0.25;
+        copy.updateMatrix();
+        props.get(key).copies.push({ matrix: copy.matrix.clone(), x, z, speed, reach: scale * 2 });
       }
+    }
+    for (const prop of props.values()) {
+      prop.meshes = library.get(prop.name).children.map(({ geometry, material }) => {
+        const mesh = new THREE.InstancedMesh(geometry, materials.get(material) || material, prop.copies.length);
+        mesh.castShadow = mesh.receiveShadow = prop.shadow;
+        mesh.frustumCulled = false;
+        group.add(mesh);
+        return mesh;
+      });
     }
 
     const sky = canvasTexture(512, (ctx) => {
@@ -172,17 +180,35 @@ export class World {
     });
     group.visible = false;
     this.scene.add(group);
-    return { group, props, map, sky, fog: new THREE.Fog(def.fog, 820, 2250) };
+    return { group, props: [...props.values()], map, sky, light: def.light, fog: new THREE.Fog(def.fog, 820, 2250) };
   }
 
-  update(id, scroll) {
+  // `width`: how much of the world the window shows, in game pixels.
+  update(id, scroll, width) {
     this.eras.forEach((era, i) => { era.group.visible = i === id; });
-    const { props, map, sky, fog } = this.eras[id];
+    const { props, map, sky, fog, light: [sunColor, sunPower, skyColor, floorColor, fill] } = this.eras[id];
+    this.sun.color.set(sunColor);
+    this.sun.intensity = sunPower;
+    this.air.color.set(skyColor);
+    this.air.groundColor.set(floorColor);
+    this.air.intensity = fill;
     this.scene.background = sky;
     this.scene.fog = fog;
     map.offset.x = ((scroll * 1.1) / TILE) % 1;
-    for (const { prop, x, speed } of props) {
-      prop.position.x = ((((x - scroll * 1.1 * speed + SPAN / 2) % SPAN) + SPAN) % SPAN) - SPAN / 2;
+    for (const { meshes, copies } of props) {
+      let count = 0;
+      for (const { matrix, x, z, speed, reach } of copies) {
+        const edge = (width / 2) * ((CAM_Z - z) / CAM_Z) + reach;
+        const span = Math.max(SPAN, edge * 2);
+        matrix.elements[12] = THREE.MathUtils.euclideanModulo(x - scroll * 1.1 * speed + span / 2, span) - span / 2;
+        if (Math.abs(matrix.elements[12]) > edge) continue;
+        for (const mesh of meshes) mesh.setMatrixAt(count, matrix);
+        count++;
+      }
+      for (const mesh of meshes) {
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 }

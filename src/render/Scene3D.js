@@ -18,7 +18,7 @@ OUTLINE.onBeforeCompile = (shader) => {
 };
 
 // At this distance, 1 world unit on the z=0 plane is exactly 1 game pixel.
-const CAM_Z = GAME_H / 2 / Math.tan((FOV * Math.PI) / 360);
+export const CAM_Z = GAME_H / 2 / Math.tan((FOV * Math.PI) / 360);
 // Upper bound on rendered pixels, so large Retina windows stay at 60 fps.
 const PIXEL_BUDGET = 2.6e6;
 
@@ -455,7 +455,7 @@ export class Scene3D {
   }
 
   background({ era, background: bg, effects }) {
-    this.world.update(era.id, bg.bgScroll);
+    this.world.update(era.id, bg.bgScroll, GAME_W + this.side * 2);
     // Stars over the disco, snow in the Christmas world, embers in the meltdown.
     const flakes = era.id === 0 ? [] : bg.stars;
     for (const st of flakes) {
