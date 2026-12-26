@@ -258,8 +258,20 @@ html, body {
 #quitBtn { font: 600 max(14px, calc(17 * var(--u))) "Fredoka", sans-serif; color: #d9ccff; background: none; border: 0; padding: 8px 20px; cursor: pointer; pointer-events: auto; }
 .rotate { background: linear-gradient(#7b50e8, #4b2bb0); }
 .rotate strong { font-size: 7vw; -webkit-text-stroke-width: 1.4vw; }
-.rotate svg { width: 26vw; fill: #ffcf3f; stroke: var(--ink); stroke-width: 1.4; animation: turn 2s ease-in-out infinite; }
+/* Everyone is squashed until the phone lies down. */
+.phone { display: grid; place-items: center; width: 27vw; height: 54vw; margin: 6vw 0; background: #ffcf3f; border: 2vw solid var(--ink); border-radius: 5vw; animation: turn 2.6s ease-in-out infinite; }
+#ui .phone img { width: 24vw; margin: -4vw 0; animation: relax 2.6s ease-in-out infinite; }
+#ui .phone img:nth-child(2) { animation-delay: 0.04s; }
+[data-paused] .paused strong::after { content: "z Z z"; position: absolute; margin-left: calc(10 * var(--u)); font-size: calc(34 * var(--u)); -webkit-text-stroke-width: calc(8 * var(--u)); animation: snore 3.2s 14s ease-in-out infinite both; }
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { .rotate { display: grid; pointer-events: auto; } }
+@keyframes relax {
+  0%, 30% { transform: scale(0.95, 0.66); }
+  6%, 18% { transform: scale(0.88, 0.76) rotate(-7deg); }
+  12%, 24% { transform: scale(0.98, 0.6) rotate(7deg); }
+  60%, 100% { transform: rotate(90deg) scale(0.78); }
+  72% { transform: rotate(90deg) scale(0.7, 0.9) translateY(-10%); }
+}
+@keyframes snore { 0%, 100% { opacity: 0; translate: 0 40%; } 50% { opacity: 1; translate: 20% -40%; } }
 @keyframes turn { 30% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
 [data-focus] .hud { opacity: 0; transition: none; }
 

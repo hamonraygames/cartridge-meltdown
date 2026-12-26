@@ -192,7 +192,7 @@ export class Overlay {
     [...$("steps").children].forEach((dot, i) => dot.classList.toggle("done", i < t.step));
   }
 
-  gameOver({ run, feedback, encounter, era: world, meta, ui }) {
+  gameOver({ run, feedback, encounter, era: world, meta, ui, funny }) {
     if (feedback.gameOverLockout < 0.4) this.count += (run.score - this.count) * 0.12;
     if (run.score - this.count < 5) this.count = run.score;
     text($("finalScore"), Math.floor(this.count).toLocaleString());
@@ -211,6 +211,7 @@ export class Overlay {
       text($("hatText"), ui.newHat ? "NEW HAT!" : `${next.fruit - meta.data.fruit} TO GO`);
     }
     $("record").classList.toggle("new", run.isNewBest);
+    text($("again"), funny.quip || "PLAY AGAIN");
     $("again").classList.toggle("wait", feedback.gameOverLockout > 0);
 
     // The road through all four worlds, filled up to where you fell.

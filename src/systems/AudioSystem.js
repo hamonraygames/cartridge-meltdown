@@ -486,6 +486,50 @@ export class SoundFX {
     [4, 2, 4, 2, 0].forEach((n, i) => this.voice(this.note(n, 12), 0.1, "eh", 0.2, this.note(n - 1, 12), i * 0.12));
   }
 
+  dizzy() {
+    [0, 2, 4, 2, 0, -2].forEach((n, i) => this.voice(this.note(n + 2, 12), 0.36, i % 2 ? "oh" : "oo", 0.2, this.note(n + (i % 2 ? 0 : 4), 12), i * 0.3));
+  }
+
+  queasy() {
+    this.voice(hz(14), 0.5, "eh", 0.2, hz(6), 0.7);
+    this.voice(hz(4), 0.9, "oo", 0.24, hz(9), 1.3);
+  }
+
+  eep() {
+    this.voice(hz(36), 0.14, "ee", 0.22, hz(43));
+  }
+
+  // The bigger the character, the lower it grumbles.
+  complain(size, count) {
+    const low = 34 - size * 0.22;
+    this.voice(hz(low), 0.16, "eh", 0.24, hz(low + 5));
+    this.voice(hz(low + 3), 0.28, ["oh", "ah", "ee"][count % 3], 0.24, hz(low - 5), 0.17);
+  }
+
+  yawn() {
+    this.voice(hz(4), 0.7, "ah", 0.3, hz(9));
+    this.voice(hz(9), 1.1, "oh", 0.26, hz(-8), 0.6);
+  }
+
+  snore() {
+    this.voice(hz(-10), 1, "oh", 0.1, hz(-6));
+    this.tone(700, 1, "sine", 0.025, 1150, 1.2);
+  }
+
+  sniff() {
+    for (const [i, t] of [0, 0.5].entries()) this.voice(hz(12 + i * 4), 0.34, "ah", 0.18, hz(19 + i * 4), t);
+  }
+
+  sneeze() {
+    this.noise(0.3, 0.4, 4200, "bandpass", 900);
+    this.voice(hz(22), 0.34, "oo", 0.3, hz(5));
+  }
+
+  // Slow and steady.
+  tortoise() {
+    [0, 2, 4, 2, 5].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "triangle", 0.09, null, i * 0.32));
+  }
+
   worldFlip() {
     this.noise(0.9, 0.3, 300, "bandpass", 5000);
     this.voice(hz(12), 0.9, "oo", 0.24, hz(-12));

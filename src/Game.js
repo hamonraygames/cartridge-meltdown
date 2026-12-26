@@ -39,6 +39,7 @@ import { PickupSystem } from "./systems/PickupSystem.js";
 import { Costumes } from "./systems/Costumes.js";
 import { BossTricks } from "./systems/BossTricks.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
+import { Funny, createFunny } from "./systems/Funny.js";
 import { Meta, today } from "./systems/Meta.js";
 import { Renderer } from "./render/Renderer.js";
 import { ShareCard } from "./ui/ShareCard.js";
@@ -181,6 +182,7 @@ function createGameState() {
     },
 
     tutorial: null, // set while the practice opening runs
+    funny: createFunny(),
 
     era: ERAS[0], // mirror of the director's current era
 
@@ -232,6 +234,7 @@ export class Game {
     this.machine = new CapsuleMachine(gameCtx);
     this.costumes = new Costumes(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
+    this.funny = new Funny(gameCtx);
     gameCtx.fx = this.fx;
     gameCtx.combat = this.combat;
     gameCtx.encounters = this.encounters;
@@ -264,7 +267,7 @@ export class Game {
 
     // --- input ---
     this.input = new InputController(canvas, {
-      onTap: () => this.onTap(),
+      onTap: (e) => this.onTap(e),
       onToggleMute: () => this.toggleMute(),
       onPause: () => this.back() || this.setPaused(false),
       onToggleOverlay: () => this.toggleDebugOverlay(),
@@ -273,7 +276,10 @@ export class Game {
 
     // The same rule that shows the "turn your phone" screen in style.css.
     this.upright = window.matchMedia?.("(orientation: portrait) and (pointer: coarse) and (max-width: 700px)");
-    this.upright?.addEventListener("change", () => this.setPaused(true));
+    this.upright?.addEventListener("change", ({ matches }) => {
+      this.setPaused(true);
+      if (!matches) this.funny.spin(2.5);
+    });
     window.addEventListener("blur", () => this.setPaused(true));
     document.addEventListener("visibilitychange", () => {
       this.sfx.sleep(document.hidden);
@@ -314,7 +320,7 @@ export class Game {
   }
 
   /** Primary action from any input device. */
-  onTap() {
+  onTap(e) {
     if (this.upright?.matches) return;
     this.sfx.unlock();
     const s = this.state;
@@ -323,7 +329,7 @@ export class Game {
       return;
     }
     if (s.phase === "TITLE") {
-      this.startRun();
+      if (!e || !this.funny.poke(e)) this.startRun();
       return;
     }
     if (s.phase === "GAMEOVER") {
@@ -342,6 +348,7 @@ export class Game {
     }
     this.buzz(8);
     if (this.tricks.onTap()) return;
+    this.funny.onTap();
     if (s.tutorial) this.tutorial.onTap();
     this.combat.handleTap();
   }
@@ -440,6 +447,7 @@ export class Game {
     }
     seedRandom(this.director.seed);
     s.player = createPlayer();
+    this.funny.reset();
 
     s.entities.playerBullets.length = 0;
     s.entities.enemyBullets.length = 0;
@@ -556,6 +564,7 @@ export class Game {
     this.state.ui.bonus = null;
     if (this.state.phase === "PLAYING" && !this.state.tutorial) this.settle();
     this.state.combat.rescue = null;
+    this.funny.reset();
     this.state.phase = "TITLE";
     this.state.ui.paused = false;
     this.state.feedback.roll = 0;
@@ -572,6 +581,7 @@ export class Game {
     s.hazards.playerBeams.length = 0;
     s.effects.grazeArcs.length = 0;
     this.sfx.gameOver();
+    this.funny.onGameOver();
     this.settle();
     this.machine.start();
     this.shareCard.showCopyButton(true);
@@ -683,6 +693,7 @@ export class Game {
   updateFrame(realDt) {
     const s = this.state;
     const fb = s.feedback;
+    this.funny.update(realDt);
     if (s.ui.paused) return;
     this.sfx.updateMusic(this.musicMood());
 
