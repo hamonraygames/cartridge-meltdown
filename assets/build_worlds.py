@@ -351,7 +351,7 @@ tube(snake, mat("#37b567", 0.4), [(0, 0, 0.3), (-0.06, 0, -0.6), (0, 0, -1.3)], 
 neck = empty("cobra_neck")
 tube(neck, mat("#37b567", 0.4), [(0, 0, -1.2), (0.12, 0, -3), (-0.12, 0, -6), (0.1, 0, -9), (0, 0, -13)], [0.36, 0.38, 0.4, 0.42, 0.44], 14)
 for i in range(16):
-    flat_ring(neck, mat("#ffd25a", 0.5), (0, 0, -1.4 - i * 0.72), 0.41, 0.09)
+    cylinder(neck, mat("#ffd25a", 0.5), (0, 0, -1.5 - i * 0.72), 0.45, 0.16, sides=14)
 fuse(snake, mat("#37b567", 0.4), [((0.08, -0.12, 0.5), (0.5, 0.44, 0.4)), ((0.44, -0.16, 0.36), (0.38, 0.34, 0.25))], 0.05)
 eyes(snake, (0.22, -0.52, 0.64), ((-0.19, 0.2), (0.19, 0.18)), lid="#2f9e5a", iris="#d43a2a", frown=0.09)
 for dy in (-0.09, 0.09):
@@ -472,13 +472,13 @@ SPRINKLES = ["#ffd23f", "#4ec9ff", "#ff4f7a", "#7dff8a", "#fffdf6"]
 def sprinkles(root, spots, size=0.05):
     for i, (x, y, z) in enumerate(spots):
         a = i * 1.9
-        tube(root, mat(SPRINKLES[i % 5], 0.4), [(x - math.cos(a) * 0.08, y, z - math.sin(a) * 0.08), (x + math.cos(a) * 0.08, y, z + math.sin(a) * 0.08)], [size, size], 6)
+        tube(root, mat(SPRINKLES[i % 5], 0.4), [(x - math.cos(a) * 0.08, y, z - math.sin(a) * 0.08), (x + math.cos(a) * 0.08, y, z + math.sin(a) * 0.08)], [size, size], 6, caps=False)
 
 
 muffin = empty("muffin")
 for i in range(16):  # paper case with folds
     a = i / 16 * math.tau
-    tube(muffin, mat("#4ec9c0" if i % 2 else "#fffdf6", 0.6), [(math.cos(a) * 0.46, math.sin(a) * 0.46, -0.86), (math.cos(a) * 0.7, math.sin(a) * 0.7, -0.1)], [0.12, 0.17], 6)
+    tube(muffin, mat("#4ec9c0" if i % 2 else "#fffdf6", 0.6), [(math.cos(a) * 0.46, math.sin(a) * 0.46, -0.86), (math.cos(a) * 0.7, math.sin(a) * 0.7, -0.1)], [0.12, 0.17], 6, caps=False)
 ball(muffin, mat("#ffd23f", 0.6), (0, 0, 0.1), (0.72, 0.68, 0.56), 0.03)
 for z, r in ((0.5, 0.5), (0.72, 0.36), (0.92, 0.2)):
     ball(muffin, icing, (-0.04, 0, z), (r, r, r * 0.52), 0.03)
@@ -612,6 +612,7 @@ BAKERY = "muffin donut popcorn dough chef layer_cake"
 
 # ---------------------------------------------------------------- export
 roots = [o for o in bpy.context.scene.collection.objects if not o.parent]
+BOSSES = ("admiral", "hoo_door", "pharaoh", "chef")
 PREVIEW = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if PREVIEW[1:]:
     for o in [o for o in roots if o.name not in PREVIEW[1:]]:
@@ -623,10 +624,16 @@ for root in roots:
     bake_shade(root)
 join_parts()
 if not PREVIEW:
+    # Fewer triangles in the game, as in build_models.py. The icons below still use the full models.
+    for o in [o for o in bpy.context.scene.collection.objects if o.type == "MESH"]:
+        if len(o.data.polygons) > 300 and not o.name.startswith(BOSSES) and not (o.parent and o.parent.name.startswith(BOSSES)):
+            o.modifiers.new("fewer", "DECIMATE").ratio = 0.4
     out = os.path.join(here, "worlds.glb")
     bpy.ops.export_scene.gltf(filepath=out, export_apply=True, export_yup=True, export_vertex_color="NAME", export_vertex_color_name="shade", export_all_vertex_colors=False,
                               export_texcoords=False, export_meshopt_compression_enable=True)
     print("wrote", out, os.path.getsize(out) // 1024, "KB")
+    for o in [o for o in bpy.context.scene.collection.objects if o.type == "MESH"]:
+        o.modifiers.clear()
 
 # ---------------------------------------------------------------- icons
 for m in MATERIALS.values():  # show the baked shading here too
