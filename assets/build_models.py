@@ -1206,13 +1206,19 @@ def join_parts():
 
 
 join_parts()
+FACES = ["rex_cluck", "dj_mirror", "mecha_rooster", "perfect_circle"]
 for o in bpy.context.scene.collection.objects:
     root = o.parent.name if o.parent else o.name
     o.select_set(root not in ICONS or root in ("heart", "shield", "bolt", "clock"))
+    # Small or many on screen: fewer triangles in the game. The icons below still use the full models.
+    if o.type == "MESH" and len(o.data.polygons) > 300 and not root.startswith(("hero", "gunship", *FACES)):
+        o.modifiers.new("fewer", "DECIMATE").ratio = 0.4
 out = os.path.join(here, "models.glb")
 bpy.ops.export_scene.gltf(filepath=out, export_apply=True, export_yup=True, use_selection=True, export_vertex_color="NAME", export_vertex_color_name="shade", export_all_vertex_colors=False,
                           export_texcoords=False, export_meshopt_compression_enable=True)
 print("wrote", out, os.path.getsize(out) // 1024, "KB")
+for o in bpy.context.scene.collection.objects:
+    o.modifiers.clear()
 
 # ---------------------------------------------------------------- renders
 for m in MATERIALS.values():  # show the baked shading here too
@@ -1246,7 +1252,6 @@ def render(path, w, h):
 
 scene.render.film_transparent = True
 scene.render.image_settings.color_mode = "RGBA"
-FACES = ["rex_cluck", "dj_mirror", "mecha_rooster", "perfect_circle"]
 for o in roots:
     o.location = (0, 0, 500)
 for name in ICONS + FACES + [f"hero_{n}" for n in HEROES] + ["coin", "gunship", "fruit_cherry", "bandit", "item_tnt", "buddy", "skull"] + HATS:
