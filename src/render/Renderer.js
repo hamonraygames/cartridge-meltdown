@@ -446,10 +446,8 @@ export class Renderer {
     if (!boss) return;
     for (const w of boss.wings || []) {
       if (w.destroyed) continue;
-    const dx = (focus.x - GAME_W / 2) * flip, dy = (focus.y - GAME_H / 2) * flip;
-    const u = this.unit;
-    this.canvas.style.transformOrigin = `${(GAME_W / 2 + dx) * u}px ${(GAME_H / 2 + dy) * u}px`;
-    this.scene3d.gl.domElement.style.transformOrigin = `${window.innerWidth / 2 + dx * u}px ${window.innerHeight / 2 + dy * u}px`;
+      const y = boss.y + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
+      this.healthBar(boss.x + w.dx + this.scene3d.outward(boss).dx, y, 46, w.hp / w.maxHp, "#38f9ff");
     }
   }
 
