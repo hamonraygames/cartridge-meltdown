@@ -540,7 +540,9 @@ export class Scene3D {
       look.rot = e.turn;
     }
     if (e.archetype === "soap" && e.slip) look.rot += e.slip * 0.0012;
-    const item = this.foe(e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
+    if (e.heap < 0.5) look.rot += Math.sin(this.time * 45) * 0.12 * (e.heap > 0);
+    if (e.archetype === "spider") this.put(GEO.box, "#e9e4ff", x, e.y / 2 - 40, -6, 2.4, e.y + 80, 2.4, { glow: 0.4 });
+    const item = this.foe(e.heap > 0 ? "bone_heap" : e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
     if (e.bubbled) {
       const size = e.r * 1.75 * (1 + Math.sin(e.phase * 3) * 0.04);
       this.put(GEO.ball, "#bff4ff", x, e.y, 0, size, size, size, { glow: 0.3, opacity: 0.2 });
@@ -652,6 +654,8 @@ export class Scene3D {
       if (boss.mid) wing.rotation.x = this.time * 14;
       else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35;
     }
+    // The knocker swings with every knock.
+    if (boss.bossType === "hoo_door") item.head.rotation.x = -boss.squash * 0.9;
     if (boss.dying) return;
 
     const { trick } = boss;

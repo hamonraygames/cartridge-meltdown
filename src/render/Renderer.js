@@ -270,6 +270,8 @@ export class Renderer {
       if (t.watching) this.circle(p.x, p.y, 40 + (t.left % 0.4) * 24, "#ff3b5c", 4);
     } else if (t.kind === "pump") {
       this.drawPump(boss, t, p);
+    } else if (t.kind === "knock") {
+      this.drawKnocks(t);
     } else if (t.kind === "mash") {
       const k = t.taps / t.need;
       ctx.lineCap = "round";
@@ -302,6 +304,39 @@ export class Renderer {
       const beat = 1 + 0.12 * Math.abs(Math.sin(performance.now() * 0.02));
       this.word("TAP! TAP! TAP!", GAME_W / 2, GAME_H - 104, 44 * beat, "#ffffff");
     }
+  }
+
+  // The beat as dots on a line, with a marker running along.
+  drawKnocks({ times, dots, at, heard, yours }) {
+    const ctx = this.ctx;
+    const x = (time) => GAME_W / 2 + (time - times.at(-1) / 2) * 260;
+    const y = GAME_H - 116;
+    const from = x(-0.3), to = x(times.at(-1) + 0.3);
+    ctx.lineCap = "round";
+    for (const [width, color] of [[46, "#2b1650"], [34, yours ? "#2f8a4e" : "#5a4690"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(from, y);
+      ctx.lineTo(to, y);
+      ctx.stroke();
+    }
+    times.forEach((time, i) => {
+      ctx.fillStyle = { good: "#7dffa5", bad: "#ff5c77" }[dots[i]] || (i < heard ? "#ffffff" : "#8f7cc4");
+      ctx.beginPath();
+      ctx.arc(x(time), y, 13, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    const now = Math.max(from, Math.min(to, x(at)));
+    for (const [width, color] of [[14, "#2b1650"], [7, "#ffe047"]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(now, y - 27);
+      ctx.lineTo(now, y + 27);
+      ctx.stroke();
+    }
+    this.word(yours ? "KNOCK!" : "LISTEN...", GAME_W / 2, y - 56, 42, yours ? "#52ff9c" : "#ffffff");
   }
 
   // A hose to the boss and a gauge around it: stop in the green.

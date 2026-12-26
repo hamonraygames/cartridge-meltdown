@@ -102,7 +102,7 @@ export const FRUITS = [
 ];
 export const GEM = { model: "fruit_gem", color: "#38d9ff", worth: 5 };
 
-// Special enemies. hp: times a normal enemy's. shoots: fires like the rest of the flock.
+// Special enemies. hp: times a normal enemy's. shoots: fires like the rest of the flock. apart: side by side, this far.
 // What each one does is in systems/Specials.js.
 export const SPECIALS = {
   tiki: { hp: 1.5, r: 23, shoots: true }, // three high: hit one and the others drop
@@ -114,7 +114,10 @@ export const SPECIALS = {
   bandit: { hp: 6, r: 25 }, // steals fruit and runs: catch it
   soap: { hp: 3, r: 25, shoots: true }, // slips to another row when hit
   puffin: { hp: 2, r: 25 }, // blows protective bubbles around its friends
-  plunger: { hp: 2, r: 25 } // leaps between the floor and the ceiling
+  plunger: { hp: 2, r: 25 }, // leaps between the floor and the ceiling
+  bones: { hp: 1.8, r: 25, shoots: true }, // falls apart and gets up again, once
+  spider: { hp: 2, r: 25, apart: 90 }, // drops down its thread to your row
+  cauldron: { hp: 6, r: 31 } // cooks up bats until it is gone
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -139,7 +142,8 @@ export const STICKERS = [
   [["disco_bot", "Boogie Bot"], ["mirror_ball", "Mirror Ball"], ["jelly", "Jelly"], ["speaker", "Subwoofer"], ["bloater", "Sour Lime"], ["dj_mirror", "DJ Doom"]],
   [["santa_chicken", "Santa Hen"], ["ginger_tank", "Ginger"], ["penguin", "Pengu-Jet"], ["gift", "Bad Gift"], ["snowman", "Frosty"], ["mecha_rooster", "Mecha-Santa"]],
   [["glitch", "Glitch"], ["bandit", "Bandit"], ["storm", "Grump Cloud"], ["crt", "Old Telly"], ["cartridge", "Cartridge"], ["perfect_circle", "The Circle"]],
-  [["squeaky", "Squeaky"], ["soap", "Slippy"], ["puffin", "Puffin"], ["plunger", "Plungy"], ["toy_boat", "Tiny Boat"], ["admiral", "Admiral Squeak"]]
+  [["squeaky", "Squeaky"], ["soap", "Slippy"], ["puffin", "Puffin"], ["plunger", "Plungy"], ["toy_boat", "Tiny Boat"], ["admiral", "Admiral Squeak"]],
+  [["boo_hen", "Boo Hen"], ["bones", "Rattles"], ["spider", "Sir Dangle"], ["cauldron", "Bad Soup"], ["pumpkin", "Grumpkin"], ["hoo_door", "Hoo's There"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -178,6 +182,8 @@ export const GOALS = [
   { id: "boss3", icon: "mecha_rooster", text: "Beat 3 worlds in one run", stat: "bossesCracked", need: 3, once: true, fruit: 80 },
   { id: "soap1", icon: "soap", text: "Catch 12 bars of soap", foe: "soap", need: 12, fruit: 60 },
   { id: "admiral1", icon: "admiral", text: "Sink Admiral Squeak", foe: "admiral", need: 1, fruit: 80 },
+  { id: "bones1", icon: "bones", text: "Rattle 12 skeletons", foe: "bones", need: 12, fruit: 60 },
+  { id: "hoo1", icon: "hoo_door", text: "Get past Hoo's There", foe: "hoo_door", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -289,6 +295,15 @@ export const ERAS = [
     bossName: "ADMIRAL SQUEAK",
     accent: "#35c4e8",
     bpm: 128
+  },
+  {
+    id: 5,
+    name: "SPOOKY ROOST",
+    flock: { walker: "boo_hen", flyer: "bat", core: "cauldron" },
+    bossType: "hoo_door",
+    bossName: "HOO'S THERE",
+    accent: "#7dff6a",
+    bpm: 134
   }
 ];
 

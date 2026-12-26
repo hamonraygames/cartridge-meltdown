@@ -3,6 +3,7 @@
 //   stare  hold still: any tap while it watches gets you shot
 //   mash   go wild: break the Perfect Circle
 //   pump   know when to stop: blow the duck up, but not too far
+//   knock  keep the beat: knock on the door the way it knocks
 import { GAME_W, GAME_H, PARRY_RADIUS } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -10,6 +11,9 @@ const STARE_WARN = 1.1;
 const STARE_WATCH = 2;
 const MASH_TAPS = 18;
 const MASH_TIME = 6;
+const KNOCKS = [[0, 0.5, 1], [0, 0.5, 0.75, 1, 1.5]]; // seconds
+const KNOCK_SLACK = 0.17; // seconds early or late that still count
+const KNOCK_SLIPS = 2; // mistakes until it slams
 export const PUMP = { from: 0.7, to: 0.94, tap: 0.12, leak: 0.15, hold: 1, time: 9 };
 
 export class BossTricks {
@@ -38,7 +42,9 @@ export class BossTricks {
     boss.trickNext = false;
     boss.trickIn = 2; // attacks until it tries again
     this.ctx.game.clearEnemyThreats();
+    for (const e of this.ctx.state.entities.enemies) this.ctx.encounters.launch(e, 500, -200);
     if (boss.bossType === "admiral") this.startPump(boss);
+    else if (boss.bossType === "hoo_door") this.startKnock(boss);
     else this.startStare(boss);
     return true;
   }
@@ -53,6 +59,18 @@ export class BossTricks {
     boss.trick = { kind: "pump", steers: true, air: 0.1, held: 0, left: PUMP.time };
     this.ctx.sfx.bubbleGain();
     this.shout("PUMP IT UP!", "#8fe8ff", 70);
+  }
+
+  startKnock(boss) {
+    boss.trick = { kind: "knock", steers: true, slips: 0 };
+    this.nextKnocks(boss.trick, 0);
+    this.shout("WHO'S THERE?", "#7dff6a", 70);
+  }
+
+  // It knocks first. Then it is your turn, with the same beat.
+  nextKnocks(t, round) {
+    const times = KNOCKS[round];
+    Object.assign(t, { round, times, yours: false, at: -0.8, heard: 0, dots: times.map(() => "") });
   }
 
   // The trick worked: a big hit, and time for more.
@@ -127,6 +145,9 @@ export class BossTricks {
     } else if (t.kind === "pump") {
       this.pump(t);
       return true;
+    } else if (t.kind === "knock") {
+      if (t.yours) this.knock(t);
+      return true;
     }
     return false;
   }
@@ -163,6 +184,25 @@ export class BossTricks {
     game.addScore(Math.round(t.left * 2000));
   }
 
+  knock(t) {
+    const { state: s, fx, sfx } = this.ctx;
+    const { boss } = s.encounter;
+    const i = t.times.findIndex((time, k) => !t.dots[k] && Math.abs(time - t.at) <= KNOCK_SLACK);
+    s.player.x += 60;
+    if (i < 0) return this.slip(t);
+    t.dots[i] = "good";
+    boss.squash = 1;
+    sfx.knock(i);
+    fx.spawnRing(boss.x - boss.r, boss.y, 10, 70, "#7dff6a", 0.25);
+    this.ctx.game.addScore(300);
+  }
+
+  slip(t) {
+    this.ctx.sfx.shieldClink();
+    this.ctx.fx.triggerShake(0.12, 6);
+    if (++t.slips >= KNOCK_SLIPS) this.lose(this.ctx.state.encounter.boss, "GO AWAY!");
+  }
+
   pump(t) {
     const { state: s, fx, sfx } = this.ctx;
     const { boss } = s.encounter;
@@ -186,6 +226,7 @@ export class BossTricks {
     if (t.kind === "egg") this.updateEgg(boss, t, dt);
     else if (t.kind === "stare") this.updateStare(boss, t, dt);
     else if (t.kind === "pump") this.updatePump(boss, t, dt);
+    else if (t.kind === "knock") this.updateKnock(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -252,6 +293,29 @@ export class BossTricks {
     } else if (t.left <= 0) {
       boss.trick = null;
       this.shout("IT LEAKED!", "#ff5fd2", 64);
+    }
+  }
+
+  updateKnock(boss, t, dt) {
+    this.steer(boss, 190, dt);
+    t.at += dt;
+    const end = t.times.at(-1) + 0.45;
+    if (!t.yours) {
+      if (t.at >= t.times[t.heard]) {
+        boss.squash = 1.2;
+        this.ctx.sfx.knock(t.heard++, 0.6);
+      }
+      if (t.at < end) return;
+      Object.assign(t, { yours: true, at: -0.9 });
+      return;
+    }
+    const late = t.times.findIndex((time, i) => !t.dots[i] && t.at > time + KNOCK_SLACK);
+    if (late >= 0) {
+      t.dots[late] = "bad";
+      this.slip(t);
+    } else if (t.at >= end) {
+      if (t.round + 1 < KNOCKS.length) this.nextKnocks(t, t.round + 1);
+      else this.win(boss, "COME IN!", "#7dff6a", 4000);
     }
   }
 

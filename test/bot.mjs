@@ -82,6 +82,7 @@ function play(bot, limit, middle) {
       if (t.kind === "mash" && frames % 13 === 0) game.onTap();
       else if (t.kind === "egg" && t.dir < 0 && t.x - s.player.x < 72 && frames % 4 === 0 && !slip) game.onTap();
       else if (t.kind === "pump" && frames % 14 === 0 && (t.air < 0.76 || slip)) game.onTap();
+      else if (t.kind === "knock" && t.yours && t.times.some((time, i) => !t.dots[i] && Math.abs(time - t.at) < 0.06) && !(slip && Math.random() < 0.3)) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
     } else if (frames % bot.think === 0) {
       planned = null;

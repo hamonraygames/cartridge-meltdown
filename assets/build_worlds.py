@@ -154,6 +154,168 @@ for i in range(9):
 
 BATH = "squeaky soap puffin plunger admiral toy_boat"
 
+# ---------------------------------------------------------------- the spooky roost
+boo = empty("boo_hen")
+sheet = mat("#f4f1ff", 0.75)
+profile = [(1.02 - 1.62 * k / 9, 0.72 * math.sin(math.pi / 2 * min(1, (k + 0.25) / 4.2)) + max(0, k - 4) * 0.05) for k in range(10)]
+tube(boo, sheet, [(0, 0, z) for z, _ in profile], [r for _, r in profile], 28, lump=0.05, caps=False)
+for i in range(11):  # ragged hem
+    a = i / 11 * math.tau
+    x, y = math.cos(a) * 0.86, math.sin(a) * 0.86
+    tube(boo, sheet, [(x, y, -0.48), (x * 1.06, y * 1.06, -0.72 - (i % 2) * 0.16)], [0.25, 0.1], 10)
+for dx in (-0.22, 0.26):
+    ball(boo, mat("#4a3a7a", 0.8), (0.2 + dx, -0.62, 0.46), (0.27, 0.12, 0.3))
+eyes(boo, (0.2, -0.7, 0.46), ((-0.22, 0.19), (0.26, 0.18)), iris="#7a3fe0", frown=0.09)
+tube(boo, mat("#ff9a2e", 0.45), [(0.5, -0.3, 0.2), (1.16, -0.3, 0.06)], [0.22, 0.03], 12)
+for x, h in ((-0.06, 1.18), (0.14, 1.3), (0.34, 1.18)):  # the comb sticks out of the sheet
+    tube(boo, mat("#e8323c", 0.5), [(0.12, 0, 0.9), (x, 0, h)], [0.08, 0.12], 8)
+plate(boo, mat("#c9b8ff", 0.8), [(-0.16, -0.16), (0.16, -0.16), (0.16, 0.16), (-0.16, 0.16)], 0.08, (0.3, -0.84, -0.22)).rotation_euler = (0, 0.2, 0.2)
+legs(boo, 0.0, -0.8, 0.26)
+wings(boo, -0.3, 0.72, 0.0, [(0.26, 0.16), (-0.3, 0.3), (-0.86, 0.36), (-0.74, 0.08), (-0.9, -0.12), (-0.3, -0.24), (0.16, -0.16)], "#dcd6ff", 0.16)
+
+bone, socket = mat("#fff3d6", 0.45), mat("#2b1650", 0.6)
+bones = empty("bones")
+fuse(bones, bone, [((0.32, 0, 0.52), (0.52, 0.44, 0.46)), ((0.62, 0, 0.4), (0.3, 0.3, 0.22))], 0.05)
+for dx in (-0.1, 0.34):
+    ball(bones, socket, (0.3 + dx, -0.38, 0.58), (0.17, 0.12, 0.2))
+    ball(bones, glow("#7dff6a"), (0.33 + dx, -0.5, 0.58), (0.075, 0.04, 0.085), sub=2)
+tube(bones, mat("#ffb12e", 0.45), [(0.78, -0.06, 0.4), (1.3, -0.06, 0.26)], [0.22, 0.03], 12)
+tube(bones, bone, [(0.2, 0, 0.2), (-0.05, 0, -0.1), (-0.4, 0, -0.34), (-0.86, 0, -0.2), (-1.16, 0, 0.12)], [0.1, 0.1, 0.1, 0.08, 0.05], 8)
+for x, z, r in ((0.1, -0.1, 0.36), (-0.16, -0.28, 0.4), (-0.42, -0.38, 0.34)):  # ribs
+    ring(bones, bone, (x, 0, z), r, 0.075, rot=(0, -0.5, 0.95), squash=1.15)
+for y in (-0.24, 0.24):
+    tube(bones, bone, [(-0.3, y, -0.6), (-0.2, y, -0.86), (-0.3, y, -1.08)], [0.07, 0.1, 0.07], 8)
+    for dx in (0.26, -0.18):
+        tube(bones, bone, [(-0.3, y, -1.08), (-0.3 + dx, y, -1.12)], [0.07, 0.04], 6)
+for side, y in (("L", -0.4), ("R", 0.4)):
+    w = empty(f"bones__wing{side}", bones, (-0.1, y, 0.0))
+    tube(w, bone, [(0, 0, 0), (-0.4, 0, 0.34), (-0.86, 0, 0.5)], [0.08, 0.09, 0.06], 8)
+    for x, z in ((-0.4, 0.3), (-0.62, 0.38), (-0.84, 0.46)):
+        tube(w, bone, [(x, 0, z), (x - 0.1, 0, z - 0.42)], [0.055, 0.03], 6)
+
+heap = empty("bone_heap")  # what is left of it for a moment
+for i, (x, z, a) in enumerate(((-0.6, -0.8, 0.2), (0.1, -0.86, -0.15), (0.6, -0.78, 0.5), (-0.2, -0.6, 1.0), (0.34, -0.56, -0.7))):
+    dx, dz = math.cos(a) * 0.36, math.sin(a) * 0.36
+    tube(heap, bone, [(x - dx, -0.1 * i, z - dz), (x + dx, -0.1 * i, z + dz)], [0.1, 0.1], 8)
+fuse(heap, bone, [((0, -0.2, -0.24), (0.5, 0.44, 0.42)), ((0.3, -0.2, -0.36), (0.3, 0.3, 0.22))], 0.05)
+for dx in (-0.1, 0.3):
+    ball(heap, socket, (dx, -0.58, -0.2), (0.16, 0.12, 0.18))
+    ball(heap, glow("#7dff6a"), (dx + 0.02, -0.7, -0.2), (0.07, 0.04, 0.07), sub=2)
+tube(heap, mat("#ffb12e", 0.45), [(0.48, -0.26, -0.36), (0.96, -0.26, -0.5)], [0.2, 0.03], 12)
+
+spider = empty("spider")
+ball(spider, mat("#6a35c9", 0.4), (-0.12, 0, 0.1), (0.74, 0.7, 0.7), 0.03)
+ball(spider, mat("#8a55ee", 0.4), (0.22, -0.3, -0.22), (0.46, 0.42, 0.42))
+for z, r in ((0.34, 0.6), (0.08, 0.7)):
+    flat_ring(spider, mat("#ffb12e", 0.4), (-0.12, 0, z), r, 0.055)
+eyes(spider, (0.3, -0.68, -0.16), ((-0.2, 0.2), (0.2, 0.2)), lid="#5a2ab0", iris="#e8323c", frown=0.08)
+for dx in (-0.12, 0.12):
+    ball(spider, white, (0.3 + dx, -0.7, -0.44), (0.05, 0.05, 0.1), sub=2)
+for side in (-1, 1):
+    for i, (reach, top) in enumerate(((1.25, 0.72), (1.42, 0.4), (1.34, 0.04), (1.05, -0.24))):
+        tube(spider, mat("#3a1a78", 0.45), [(side * 0.4, 0, 0.0), (side * reach * 0.76, -0.1, top + 0.18), (side * reach, -0.14, top - 0.62)], [0.09, 0.08, 0.03], 8)
+cylinder(spider, mat("#2b1a4a", 0.4), (-0.12, 0, 0.72), 0.44, 0.06)
+cylinder(spider, mat("#2b1a4a", 0.4), (-0.12, 0, 0.76), 0.26, 0.42, 0.3)
+cylinder(spider, mat("#ff4f86", 0.4), (-0.12, 0, 0.79), 0.29, 0.12)
+
+pot = empty("cauldron")
+iron = mat("#3a3f5c", 0.35)
+tube(pot, iron, [(0, 0, -0.86 + 1.3 * k / 8) for k in range(9)], [0.98 * math.sin(math.pi * (0.16 + 0.62 * k / 8)) for k in range(9)], 26, caps=False)
+flat_ring(pot, mat("#565d85", 0.35), (0, 0, 0.44), 0.7, 0.13)
+fuse(pot, mat("#7dff4a", 0.15, 0.25), [((x, y, 0.5 + h), (r, r, r * 0.8)) for x, y, h, r in ((-0.36, 0, 0, 0.28), (0.06, -0.1, 0.08, 0.32), (0.4, 0, 0.0, 0.26), (-0.12, 0, 0.3, 0.16))], 0.05)
+for x, z, r in ((0.3, 1.0, 0.1), (-0.3, 1.16, 0.07)):
+    ball(pot, mat("#a6ff7a", 0.1, 0.2), (x, 0, z), (r, r, r), sub=2)
+eyes(pot, (0.14, -0.84, -0.04), ((-0.27, 0.23), (0.27, 0.21)), lid="#2c3048", iris="#3fbf4a", frown=0.1)
+half = [(0.14 + 0.36 * math.cos(a), -0.38 + 0.22 * math.sin(a)) for a in (math.pi + i / 10 * math.pi for i in range(11))]
+plate(pot, mat("#7dff4a", 0.3, 0.3), half, 0.1, (0, -0.86, 0))
+for x in (-0.55, 0.55):
+    tube(pot, iron, [(x, 0, -0.66), (x * 1.25, 0, -1.08)], [0.15, 0.09], 8)
+
+bat = empty("bat")
+ball(bat, mat("#ff5a8a", 0.55), (0, 0, 0), (0.62, 0.56, 0.6), 0.03)
+for x in (-0.26, 0.3):
+    tube(bat, mat("#ff5a8a", 0.55), [(x, 0, 0.4), (x * 1.3, 0, 0.92)], [0.2, 0.02], 10)
+eyes(bat, (0.12, -0.52, 0.08), ((-0.21, 0.21), (0.21, 0.2)), lid="#d13a68", iris="#ffb12e", frown=0)
+for dx in (-0.1, 0.12):
+    tube(bat, white, [(0.14 + dx, -0.54, -0.2), (0.14 + dx, -0.56, -0.38)], [0.06, 0.01], 6, caps=False)
+for side, sx in (("L", -1), ("R", 1)):
+    w = empty(f"bat__wing{side}", bat, (sx * 0.45, 0.1, 0.05))
+    plate(w, mat("#8a2a5c", 0.6), [(sx * x, z) for x, z in ((0, -0.2), (0.1, 0.36), (0.6, 0.66), (1.1, 0.4), (0.98, -0.06), (0.74, 0.12), (0.56, -0.24), (0.34, -0.02))][::sx], 0.1)
+
+hoo = empty("hoo_door")
+wood, plank, stone = mat("#8a4f2c", 0.7), mat("#a5652f", 0.7), mat("#7d86b0", 0.8)
+arch_line = [(-0.9, -1.25), (0.9, -1.25), (0.9, 0.35)] + [(0.9 * math.cos(a), 0.35 + 0.95 * math.sin(a)) for a in (i / 12 * math.pi for i in range(1, 12))] + [(-0.9, 0.35)]
+plate(hoo, wood, arch_line, 0.5)
+for i, x in enumerate((-0.66, -0.22, 0.22, 0.66)):
+    slab(hoo, plank, 0.38, 1.5 + (0.44 if abs(x) < 0.5 else 0.1), 0.12, (x, -0.27, -0.4 + (0.22 if abs(x) < 0.5 else 0.05)))
+for i in range(13):  # stones around the frame
+    a = i / 12 * math.pi
+    ball(hoo, stone, (1.08 * math.cos(a), 0, 0.38 + 1.12 * math.sin(a)), (0.19, 0.36, 0.17), 0.05)
+for side in (-1, 1):
+    for z in (0.02, -0.38, -0.78, -1.16):
+        ball(hoo, stone, (side * 1.08, 0, z), (0.2, 0.36, 0.2), 0.05)
+    tube(hoo, plank, [(side * 0.62, -0.1, 1.2), (side * 0.86, -0.1, 1.74)], [0.24, 0.03], 10)  # ear tufts
+    ring(hoo, brass, (side * 0.4, -0.42, 0.42), 0.4, 0.08)
+    disc(hoo, mat("#ffdf8a", 0.4), 0.38, 0.1, (side * 0.4, -0.38, 0.42))
+eyes(hoo, (0, -0.52, 0.42), ((-0.4, 0.28), (0.4, 0.28)), lid="#c98a2a", iris="#e8741e", frown=0.15, brow_up=1.75)
+tube(hoo, brass, [(0, -0.5, 0.22), (0, -0.78, 0.0), (0, -0.62, -0.22)], [0.2, 0.17, 0.05], 12)  # beak holds the knocker
+for z in (-0.72, -1.06):
+    slab(hoo, mat("#3a3f5c", 0.4), 1.5, 0.12, 0.1, (0, -0.36, z))
+knocker = empty("hoo_door__head", hoo, (0, -0.72, -0.12))
+ring(knocker, brass, (0, 0, -0.36), 0.34, 0.09)
+ball(knocker, brass, (0, -0.02, -0.72), (0.16, 0.14, 0.15), sub=2)
+wings(hoo, -0.95, 0.12, -0.1, [(0.1, 0.36), (-0.4, 0.62), (-0.95, 0.5), (-0.74, 0.18), (-0.96, -0.1), (-0.66, -0.24), (-0.76, -0.52), (-0.2, -0.4), (0.1, -0.2)], "#b5743a", 0.2)
+
+# scenery
+castle = empty("castle")
+far = mat("#4a4f86", 0.85)
+for x, w, h in ((-0.95, 0.62, 2.0), (0, 1.3, 1.5), (0.95, 0.56, 2.5), (0.28, 0.4, 2.9)):
+    cylinder(castle, far, (x, 0, 0), w / 2 * 1.08, h, w / 2, 14)
+    tube(castle, mat("#7a3f8a", 0.8), [(x, 0, h - 0.03), (x, 0, h + w * 1.15)], [w * 0.66, 0.02], 14, caps=False)
+    for i in range(int(h / 0.6)):
+        slab(castle, glow("#ffd37a"), 0.12, 0.2, 0.06, (x + (-0.08 if i % 2 else 0.08) * w, -w / 2 * 1.02, 0.5 + i * 0.55))
+grave = empty("grave")
+plate(grave, mat("#8f97bd", 0.85), [(-0.5, 0), (0.5, 0), (0.5, 0.9)] + [(0.5 * math.cos(a), 0.9 + 0.42 * math.sin(a)) for a in (i / 8 * math.pi for i in range(1, 8))] + [(-0.5, 0.9)], 0.3)
+fuse(grave, mat("#6a72a0", 0.8), [((0, -0.17, 0.82), (0.17, 0.05, 0.23))], 0.04)  # an egg, rest in pieces
+tube(grave, mat("#e9ecff", 0.7), [(-0.17, -0.23, 0.84), (-0.06, -0.24, 0.78), (0.03, -0.24, 0.87), (0.17, -0.23, 0.8)], [0.02] * 4, 6)
+ball(grave, mat("#4f8f5a", 0.9), (0, -0.2, 0.02), (0.74, 0.5, 0.13), 0.04)
+tree = empty("dead_tree")
+bark = mat("#574372", 0.85)
+tube(tree, bark, [(0, 0, 0), (0.06, 0, 0.7), (-0.1, 0, 1.4), (0.1, 0, 2.1)], [0.3, 0.2, 0.17, 0.1], 12, lump=0.06)
+for pts in ([(-0.06, 0, 1.2), (-0.6, 0, 1.6), (-0.76, 0, 2.2), (-1.1, 0, 2.4)], [(0, 0, 1.6), (0.6, 0, 1.9), (0.8, 0, 2.5)], [(0.6, 0, 1.9), (1.1, 0, 1.96), (1.3, 0, 1.7)],
+            [(0.1, 0, 2.1), (-0.1, 0, 2.6), (0.1, 0, 3.0)], [(-0.7, 0, 1.95), (-0.45, 0, 2.5)]):
+    tube(tree, bark, pts, [0.12 - 0.1 * i / (len(pts) - 1) for i in range(len(pts))], 8)
+ball(tree, mat("#2b1650"), (0.0, -0.2, 1.0), (0.13, 0.08, 0.18), sub=2)
+pump = empty("pumpkin")
+fuse(pump, mat("#ff8a2a", 0.5), [((math.cos(a) * 0.4, math.sin(a) * 0.36, 0.46), (0.38, 0.38, 0.46)) for a in (i / 7 * math.tau for i in range(7))], 0.06)
+tube(pump, mat("#4f8f3a"), [(0, 0, 0.86), (0.04, 0, 1.1), (0.2, 0, 1.2)], [0.1, 0.08, 0.06], 8)
+for x in (-0.28, 0.28):
+    plate(pump, glow("#ffe14a"), [(-0.13, -0.1), (0.13, -0.1), (0, 0.13)], 0.1, (x, -0.72, 0.6))
+plate(pump, glow("#ffe14a"), [(-0.4, 0.36), (-0.2, 0.28), (-0.1, 0.36), (0.02, 0.27), (0.14, 0.36), (0.24, 0.28), (0.4, 0.36), (0.2, 0.14), (-0.2, 0.14)], 0.1, (0, -0.72, 0))
+chandelier = empty("chandelier")
+tube(chandelier, mat("#8a7f3f", 0.4), [(0, 0, 0.3), (0, 0, 6)], [0.04, 0.04], 6, caps=False)
+flat_ring(chandelier, brass, (0, 0, 0.3), 0.9, 0.09)
+for i in range(6):
+    a = i / 6 * math.tau
+    x, y = math.cos(a) * 0.9, math.sin(a) * 0.9
+    tube(chandelier, brass, [(x, y, 0.3), (0, 0, 1.0)], [0.035, 0.035], 6)
+    cylinder(chandelier, white, (x, y, 0.36), 0.09, 0.32, sides=8)
+    ball(chandelier, glow("#ffb84a"), (x, y, 0.82), (0.08, 0.08, 0.15), sub=2)
+gate = empty("fence")
+for i in range(6):
+    x = -1.25 + i * 0.5
+    tube(gate, mat("#3a3f66", 0.5), [(x, 0, 0), (x, 0, 1.2 + (i % 2) * 0.2), (x, 0, 1.5 + (i % 2) * 0.2)], [0.06, 0.06, 0.005], 6)
+for z in (0.35, 1.05):
+    tube(gate, mat("#3a3f66", 0.5), [(-1.4, 0, z), (1.4, 0, z)], [0.05, 0.05], 6)
+crow = empty("ghost_lamp")  # a little ghost out for a walk
+fuse(crow, mat("#bff5e0", 0.5, 0.35), [((0, 0, 0.8), (0.42, 0.36, 0.46)), ((-0.1, 0, 0.4), (0.38, 0.3, 0.36)), ((-0.36, 0, 0.08), (0.2, 0.18, 0.18)), ((-0.62, 0, -0.04), (0.1, 0.1, 0.1))], 0.05)
+for dx in (-0.04, 0.24):
+    ball(crow, mat("#2b1650"), (dx, -0.36, 0.86), (0.07, 0.05, 0.11), sub=2)
+tube(crow, brass, [(0.3, -0.1, 0.56), (0.72, -0.1, 0.62), (0.72, -0.1, 0.44)], [0.04] * 3, 6)
+ball(crow, glow("#ffd37a"), (0.72, -0.1, 0.26), (0.15, 0.15, 0.19), sub=2)
+
+ROOST = "boo_hen bones spider cauldron hoo_door pumpkin"
+
 # ---------------------------------------------------------------- export
 roots = [o for o in bpy.context.scene.collection.objects if not o.parent]
 PREVIEW = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -209,7 +371,7 @@ if PREVIEW:
 else:
     for o in roots:
         o.location = (0, 0, 500)
-    for name in BATH.split():  # framed to fit
+    for name in (BATH + " " + ROOST).split():  # framed to fit
         o = bpy.data.objects[name]
         points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" for c in m.bound_box]
         left, right, low, high = (f(p[i] for p in points) for i in (0, 2) for f in (min, max))

@@ -1,7 +1,37 @@
 // The one thing that sets each special enemy apart. Runs every step while it holds its place.
-import { TOP_BOUND, BOTTOM_BOUND, random } from "../config.js";
+import { TOP_BOUND, BOTTOM_BOUND, MAX_ENEMIES, random } from "../config.js";
 
 const inside = (y, edge = 24) => Math.max(TOP_BOUND + edge, Math.min(BOTTOM_BOUND - edge, y));
+
+export function spawnBat({ state: s, sfx }, { x, y, hp, r, formationId = 0 }) {
+  const { enemies } = s.entities;
+  if (enemies.length >= MAX_ENEMIES) return;
+  const formation = s.encounter.activeFormations.get(formationId);
+  if (formation) formation.remaining++;
+  enemies.push({
+    formationId, pattern: "swooper", archetype: "bat", x, y, slotX: 0, slotY: inside(y, 70), r, hp, maxHp: hp, stage: "SWOOP", holdTimer: 0,
+    phase: 0, shootTimer: Infinity, fireInterval: Infinity, bulletSpeed: 0, waveAmp: 58, waveFreq: 2.6, exitVx: -215, hitFlash: 0, knockX: 0, squash: 1
+  });
+  sfx.squeak();
+}
+
+// Enemies that are not done when they are knocked out. Return true to keep it in the game.
+export const LAST_WORDS = {
+  // Falls apart, then pulls itself together. Only once.
+  bones(e, { fx, sfx }) {
+    if (e.heap !== undefined) return false;
+    e.heap = 1.9;
+    e.hp = e.maxHp * 0.6;
+    e.launch = null;
+    e.bowled = 0;
+    e.squash = 1;
+    e.stage = "HOLD";
+    e.holdTimer = Math.max(6, e.holdTimer);
+    fx.spawnParticles(e.x, e.y, "#fff3d6", 14, 240);
+    sfx.rattle();
+    return true;
+  }
+};
 
 export const MOVES = {
   // Shots bounce off while it hides.
@@ -102,5 +132,47 @@ export const MOVES = {
       e.leap = Infinity;
       sfx.pop(3);
     }
+  },
+
+  // A heap of bones: shots bounce off until it stands up again.
+  bones(e, dt, { fx, sfx }) {
+    e.closed = e.heap > 0;
+    if (!e.closed) return;
+    e.heap -= dt;
+    e.shootTimer = Math.max(e.shootTimer, 0.7);
+    if (e.heap > 0) return;
+    e.squash = 1.4;
+    fx.spawnRing(e.x, e.y, 6, 60, "#7dff6a", 0.3);
+    sfx.rattle(1);
+  },
+
+  // Hangs from the ceiling, drops down its thread to where you are, shoots and climbs back.
+  spider(e, dt, { state: s, sfx, combat }) {
+    const top = TOP_BOUND + 14;
+    e.wait = (e.wait ?? 0.4 + e.phase * 0.35) - dt;
+    if (e.wait <= 0) {
+      e.dropping = !e.dropping;
+      e.wait = e.dropping ? 1.5 : 1.3;
+      e.goal = e.dropping ? inside(s.player.y) : top;
+      e.loaded = e.dropping;
+      if (e.dropping) sfx.slip();
+    }
+    e.y += ((e.goal ?? top) - e.y) * Math.min(1, dt * (e.dropping ? 6 : 2.4));
+    if (e.loaded && e.wait < 0.85) {
+      e.loaded = false;
+      e.squash = 1;
+      combat.addEnemyBullet({ x: e.x - 18, y: e.y, vx: -e.bulletSpeed, vy: 0, r: 7.2 });
+    }
+  },
+
+  // Cooks up bats until you knock it over.
+  cauldron(e, dt, ctx) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 26;
+    e.cook = (e.cook ?? 1) - dt;
+    if (e.cook > 0) return;
+    e.cook = 2.1;
+    e.squash = 1.5;
+    ctx.fx.spawnParticles(e.x, e.y - e.r, "#7dff4a", 10, 170);
+    spawnBat(ctx, { x: e.x, y: e.y - e.r, hp: e.maxHp * 0.1, r: 15, formationId: e.formationId });
   }
 };

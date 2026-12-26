@@ -21,7 +21,7 @@
  *  - swoopWarnings / lasers / sweepingGates are hard-capped.
  * ---------------------------------------------------------------------------
  */
-import { MOVES } from "./Specials.js";
+import { LAST_WORDS, MOVES, spawnBat } from "./Specials.js";
 import {
   GAME_W,
   GAME_H,
@@ -381,10 +381,10 @@ export class EncounterSystem {
   addCast({ cast, pattern, hp, size }, makeEnemy) {
     const kinds = Object.entries(cast).flatMap(([kind, n]) => Array(n).fill(kind));
     kinds.forEach((kind, i) => {
-      const { hp: tough, r, shoots } = SPECIALS[kind];
+      const { hp: tough, r, shoots, apart } = SPECIALS[kind];
       const tint = JUICE_COLORS[i % JUICE_COLORS.length];
       const stack = kind === "tiki" ? Math.floor(i / 3) : undefined;
-      const x = stack === undefined ? (pattern === "cast" ? 660 + (i % 2) * 95 : 830) : 640 + stack * 130;
+      const x = apart ? 540 + i * apart : stack === undefined ? (pattern === "cast" ? 660 + (i % 2) * 95 : 830) : 640 + stack * 130;
       const y = stack === undefined ? TOP_BOUND + ((i + 0.5) / kinds.length) * (BOTTOM_BOUND - TOP_BOUND) : BOTTOM_BOUND - 40 - (i % 3) * r * size * 1.7;
       makeEnemy({ archetype: kind, tint, stack, floor: i % 3, startX: GAME_W + 60 + i * 40, startY: y, slotX: x, slotY: y, r, hp: hp * tough, phase: i * 1.3, shootDelay: kind === "penguin" ? 1 + i * 0.95 : shoots ? 1 + i * 0.4 : Infinity, isParryShooter: shoots && i % 2 === 0 });
     });
@@ -686,7 +686,7 @@ export class EncounterSystem {
         }
       }
 
-      if (e.hp <= 0) {
+      if (e.hp <= 0 && !LAST_WORDS[e.archetype]?.(e, this.ctx)) {
         s.run.kills++;
         s.run.beaten[e.archetype] = (s.run.beaten[e.archetype] || 0) + 1;
         s.combat.comboChain++;
@@ -1298,6 +1298,22 @@ export class EncounterSystem {
         spawnClusterBomb(TOP_BOUND + 90 + random() * (BOTTOM_BOUND - TOP_BOUND - 180));
         const aim = Math.atan2(p.y - boss.y, p.x - boss.x);
         combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim) * speedBase, vy: Math.sin(aim) * speedBase, r: 8 });
+      }
+    } else if (t === "hoo_door") {
+      if (patternIdx % 2 === 0) {
+        // Hoots: a column of spikes with an opening that wanders up and down.
+        boss.attackStepTimer = 1.5 / paceMult;
+        const gap = GAME_H / 2 + Math.sin(boss.attackTick * 1.1 + boss.loop) * 110;
+        for (let y = TOP_BOUND + 14; y < BOTTOM_BOUND; y += 44) {
+          if (Math.abs(y - gap) > 82) combat.addEnemyBullet({ x: boss.x - 50, y, vx: -speedBase * 0.9, vy: 0, r: 8 });
+        }
+        if (boss.attackTick % 2) combat.addEnemyBullet({ x: boss.x - 50, y: gap, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
+        sfx.hoot();
+      } else {
+        // The letter box is full of bats.
+        boss.attackStepTimer = 0.9 / paceMult;
+        spawnBat(this.ctx, { x: boss.x - 40, y: boss.attackTick % 2 ? p.y : TOP_BOUND + 70 + random() * 300, hp: 1, r: 17 });
+        if (boss.attackTick % 3 === 2) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase, vy: ((p.y - boss.y) / (boss.x - p.x)) * speedBase, r: 8 });
       }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {

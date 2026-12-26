@@ -34,6 +34,11 @@ const SONGS = [
     bpm: 128, root: 5, chords: [0, 5, -2, 3], swing: 0.3, vowel: "oo", lead: "drip", perc: "bubbles",
     bass: [0, -1, -1, 7, -1, -1, 0, -1, 0, -1, -1, 10, -1, 7, 5, -1],
     riffs: [[3, -1, -1, 5, -1, 3, 2, -1, 0, -1, 2, -1, -1, 3, -1, -1], [6, -1, 5, -1, 3, -1, -1, 5, -1, 2, -1, 3, 0, -1, -1, -1]]
+  },
+  { // tiptoe in the attic
+    bpm: 134, root: -1, chords: [0, 1, 0, -4], swing: 0.4, vowel: "oo", lead: "organ", perc: "bones",
+    bass: [0, -1, -1, -1, 6, -1, -1, -1, 7, -1, -1, -1, 6, -1, 3, -1],
+    riffs: [[5, -1, -1, 5, -1, 4, -1, -1, 1, -1, -1, 2, -1, -1, 0, -1], [-1, 5, 6, -1, 7, -1, 6, 5, -1, 4, -1, 1, -1, 0, -1, -1]]
   }
 ];
 
@@ -442,6 +447,24 @@ export class SoundFX {
     this.noise(0.05, 0.16, 900, "bandpass");
   }
 
+  squeak() {
+    this.voice(1500, 0.09, "eh", 0.08, 2100);
+  }
+
+  rattle(up = 0) {
+    for (let i = 0; i < 6; i++) this.tone(700 + (up ? i : 5 - i) * 130, 0.05, "triangle", 0.16, 400, i * 0.045);
+  }
+
+  hoot() {
+    this.voice(330, 0.2, "oo", 0.2, 300);
+    this.voice(330, 0.45, "oo", 0.22, 250, 0.26);
+  }
+
+  knock(i, vol = 1) {
+    this.tone(170 + i * 14, 0.11, "sine", 0.5 * vol, 80);
+    this.noise(0.05, 0.4 * vol, 1100, "bandpass", 300);
+  }
+
   freeze() {
     [7, 5, 4, 2, 0].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "sine", 0.09, null, i * 0.05));
     this.noise(0.5, 0.2, 9000, "highpass", 3000);
@@ -512,6 +535,9 @@ export class SoundFX {
     } else if (kind === "sleigh") {
       if (s % 2 === 0) for (const f of [5200, 6700]) this.osc(f, 0.07, "sine", s % 4 ? 0.022 : 0.04, null, t, music);
       if (s % 2 === 0) this.hiss(0.05, 0.08, 8200, "highpass", t, music);
+    } else if (kind === "bones") {
+      if ([2, 3, 6, 10, 11, 14].includes(s)) this.osc(900 + (s % 4) * 260, 0.035, "triangle", 0.16, 700, t, music);
+      if (s === 0 && energy > 1) this.osc(1240, 0.7, "sine", 0.03, 1180, t, music);
     } else if (kind === "bubbles") {
       if ([2, 5, 10, 13, 15].includes(s)) this.osc(300 + s * 40, 0.08, "sine", 0.16, 800 + s * 60, t, music);
       if (s % 4 === 2) this.hiss(0.05, 0.12, 7000, "highpass", t, music);
@@ -531,6 +557,8 @@ export class SoundFX {
     } else if (kind === "bell") {
       this.osc(freq * 2, 0.4, "sine", 0.11, null, t, music);
       this.osc(freq * 5.4, 0.16, "sine", 0.03, null, t, music);
+    } else if (kind === "organ") {
+      for (const [k, vol] of [[0.5, 0.07], [1, 0.08], [2, 0.035], [3, 0.03]]) this.osc(freq * k, dur * 1.5, "sine", vol, null, t, music);
     } else if (kind === "drip") {
       this.osc(freq * 0.94, 0.2, "sine", 0.2, freq * 1.02, t, music);
       this.osc(freq * 3, 0.05, "sine", 0.05, null, t, music);
