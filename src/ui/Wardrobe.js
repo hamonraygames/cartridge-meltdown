@@ -124,6 +124,7 @@ export class Wardrobe {
     const stage = $("mannequin");
     let from = null, moved = 0;
     stage.addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); // anywhere else a press closes the panel
       stage.setPointerCapture(e.pointerId);
       from = e.clientX;
       moved = 0;
@@ -134,6 +135,7 @@ export class Wardrobe {
       moved += Math.abs(e.clientX - from);
       from = e.clientX;
     });
+    stage.addEventListener("pointercancel", () => { from = null; });
     stage.addEventListener("pointerup", () => {
       from = null;
       if (moved > 8) return;
