@@ -6,6 +6,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
 import { buddySpot } from "../systems/CombatSystem.js";
+import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { DEBUG, GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
@@ -544,13 +545,15 @@ export class Scene3D {
   }
 
   boss(boss, frozen) {
-    const x = boss.x + boss.jitterX;
-    const y = boss.y + boss.jitterY;
+    if (boss.gone) return;
+    const { dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, yaw = 0 } = boss.pose || {};
+    const x = boss.x + dx;
+    const y = boss.y + dy;
     const r = boss.r;
     const weak = boss.beat === "RECOVERY" && !boss.dying;
     const mode = boss.hitFlash > 0 ? "flash" : frozen ? "ice" : "";
 
-    for (const w of boss.wings || []) {
+    for (const w of boss.dying ? [] : boss.wings || []) {
       const wx = x + w.dx;
       const wy = y + w.dy;
       if (w.destroyed) {
@@ -564,12 +567,24 @@ export class Scene3D {
 
     if (boss.phaseBroken) this.batch.halo.add("#ff2a3d", x, y, -80, r * (2.3 + Math.sin(boss.phase * 9) * 0.15));
     const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.1,
-      { mode, rot: weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05 });
+      { mode, yaw: 0.3 + yaw, rot: rot + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) });
+    item.root.scale.x *= sx;
+    item.root.scale.y *= sy;
+    item.root.scale.z *= sx;
     for (const [i, wing] of item.wings.entries()) {
       if (boss.mid) wing.rotation.x = this.time * 14;
       else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35;
     }
-    if (boss.dying) return;
+    if (boss.dying) {
+      const k = 1 - boss.deathTimer / DEATH_TIME;
+      if (boss.bossType === "dj_mirror") this.discoBeams(x, y, k);
+      if (boss.bossType === "mecha_rooster" && k > 0.5) {
+        const long = 50 + (k - 0.5) * 260 + Math.sin(this.time * 60) * 12;
+        this.batch.halo.add("#ff7a1f", x, y + r * 1.7, -30, long * 1.3);
+        this.put(GEO.cone, "#ffe047", x, y + r * 1.5 + long / 2, -30, 26, long, 26, { rot: Math.PI, glow: 1.4 });
+      }
+      return;
+    }
 
     const { trick } = boss;
     if (trick?.kind === "egg") {
@@ -591,6 +606,15 @@ export class Scene3D {
         this.put(GEO.star, "#ffffff", x + Math.cos(a) * r * 0.9, y - r * 1.45 + Math.sin(a) * 12, 30, 11, 11, 8,
           { rot: this.time * 4, glow: 0.8 });
       }
+    }
+  }
+
+  discoBeams(x, y, k) {
+    const colors = ["#54e8ff", "#ff6fd8", "#ffcf3f", "#4fe88a"];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + k * k * 9;
+      const long = 560 * k;
+      this.batch.shot.add(colors[i % 4], x + Math.cos(a) * long, y + Math.sin(a) * long, -40, long, 3 + k * 6, a);
     }
   }
 

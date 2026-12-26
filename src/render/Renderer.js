@@ -6,7 +6,7 @@
  *
  * The renderer is strictly READ-ONLY: it never mutates game state and it
  * never calls Math.random(). Every random-looking visual value (boss
- * death jitter, exhaust-flame flicker, screen
+ * death poses, exhaust-flame flicker, screen
  * shake offsets) is generated during updates and simply replayed here.
  * ---------------------------------------------------------------------------
  */
@@ -225,15 +225,16 @@ export class Renderer {
     this.drawDebugOverlay(state);
   }
 
-  // Leans in on the ship while its life hangs on one tap.
-  zoom({ combat, player: p, feedback }) {
-    const target = combat.rescue ? 1.5 : 1;
+  // Leans in on the ship while its life hangs on one tap, and on a boss that is going down.
+  zoom({ combat, player, encounter: { boss }, feedback }) {
+    const focus = combat.rescue ? player : boss?.dying && !boss.gone ? boss : null;
+    const target = combat.rescue ? 1.5 : focus ? 1.25 : 1;
     this.scale = (this.scale || 1) + (target - (this.scale || 1)) * 0.14;
     const scale = this.scale < 1.004 ? "" : this.scale.toFixed(3);
     for (const canvas of [this.canvas, this.scene3d.gl.domElement]) canvas.style.scale = scale;
-    if (!scale || !combat.rescue) return;
+    if (!scale || !focus) return;
     const flip = Math.cos(feedback.roll) < 0 ? -1 : 1;
-    const dx = (p.x - GAME_W / 2) * flip, dy = (p.y - GAME_H / 2) * flip;
+    const dx = (focus.x - GAME_W / 2) * flip, dy = (focus.y - GAME_H / 2) * flip;
     const u = this.unit;
     this.canvas.style.transformOrigin = `${(GAME_W / 2 + dx) * u}px ${(GAME_H / 2 + dy) * u}px`;
     this.scene3d.gl.domElement.style.transformOrigin = `${window.innerWidth / 2 + dx * u}px ${window.innerHeight / 2 + dy * u}px`;
@@ -443,8 +444,8 @@ export class Renderer {
     if (!boss) return;
     for (const w of boss.wings || []) {
       if (w.destroyed) continue;
-      const y = boss.y + boss.jitterY + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
-      this.healthBar(boss.x + boss.jitterX + w.dx, y, 46, w.hp / w.maxHp, "#38f9ff");
+      const y = boss.y + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
+      this.healthBar(boss.x + w.dx, y, 46, w.hp / w.maxHp, "#38f9ff");
     }
   }
 

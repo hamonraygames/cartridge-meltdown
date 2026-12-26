@@ -281,6 +281,13 @@ export class SoundFX {
     });
   }
 
+  // The hit that ends a boss: one blow, then the band holds its breath.
+  finalBlow() {
+    this.bigBoom(4);
+    this.shatter();
+    this.muffle(300, 0.6);
+  }
+
   phaseBreak() {
     this.bigBoom();
     this.voice(hz(-8), 0.7, "ah", 0.26, hz(-20));
