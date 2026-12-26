@@ -42,6 +42,8 @@ import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
 import { CALM, createSway } from "./systems/springs.js";
 import { Meta, today } from "./systems/Meta.js";
+import { itemById } from "./wardrobe.js";
+import { Wardrobe } from "./ui/Wardrobe.js";
 import { Renderer } from "./render/Renderer.js";
 import { ShareCard } from "./ui/ShareCard.js";
 import { EvilGenius } from "./director/EvilGenius.js";
@@ -174,12 +176,13 @@ function createGameState() {
 
     ui: {
       paused: false,
-      newHat: null,
+      newItems: [], // won and not looked at yet, the best first
+      fitting: { slot: "body", locked: null, yaw: 0, at: -1e9 }, // the wardrobe screen: see ui/Wardrobe.js
       cardTimer: 0,
       cardBoss: false, // the card announces a boss, not a world
       bonus: null, // { stage, left, prize } of the capsule machine
       goals: null, // how the goals stood when the run ended
-      panel: null, // "settings" or "album" while one is open
+      panel: null, // "settings", "album" or "wardrobe" while one is open
       toasts: [], // { icon, text, fruit, left } shown one at a time
       muted: false
     },
@@ -259,7 +262,8 @@ export class Game {
     for (const [id, action] of [["learnBtn", () => { setTutorialDone(false); this.startRun(); }],
       ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["settingsBtn", () => this.setPanel("settings")],
       ["albumBtn", () => this.setPanel("album")], ["closeSettings", () => this.setPanel(null)], ["closeAlbum", () => this.setPanel(null)],
-      ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["hatBtn", () => this.meta.cycleHat()],
+      ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["wardrobeBtn", () => this.setPanel("wardrobe")],
+      ["closeWardrobe", () => this.setPanel(null)], ["prizeRow", () => this.setPanel("wardrobe")], ["wearBtn", () => this.wearNew()],
       ["pauseBtn", () => this.setPaused(true)], ["quitBtn", () => this.showTitle()], ["skipBonusBtn", () => this.machine.skip()]]) {
       const button = document.getElementById(id);
       button?.addEventListener("pointerdown", () => {
@@ -273,6 +277,9 @@ export class Game {
     }
 
     this.bindSettings();
+    this.wardrobe = new Wardrobe(this);
+    this.meta.collect();
+    this.dressSound();
 
     // --- input ---
     this.input = new InputController(canvas, {
@@ -375,7 +382,43 @@ export class Game {
   }
 
   setPanel(panel) {
-    this.state.ui.panel = panel;
+    const { ui } = this.state;
+    if (ui.panel === "wardrobe") this.wardrobe.close();
+    ui.panel = panel;
+    if (panel === "wardrobe") this.wardrobe.open();
+  }
+
+  // Counts something that can win an item, and hands it out.
+  count(what) {
+    this.meta.count(what);
+    this.collect();
+  }
+
+  collect() {
+    const { ui, phase } = this.state;
+    const won = this.meta.collect();
+    ui.newItems.push(...won);
+    ui.newItems.sort((a, b) => (b.slot === "body") - (a.slot === "body") || !!b.rare - !!a.rare);
+    if (phase === "PLAYING") for (const { icon, name } of won) this.toast(icon, `NEW: ${name}`, 0);
+  }
+
+  wear({ slot, id }) {
+    this.meta.wear(slot, id);
+    this.dressSound();
+  }
+
+  dressSound() {
+    this.sfx.hero = itemById(this.meta.data.outfit.body);
+  }
+
+  // The WEAR button on the score card. The next new item follows, if there is one.
+  wearNew() {
+    const item = this.state.ui.newItems.shift();
+    if (!item) return;
+    this.wear(item);
+    this.meta.see([item]);
+    this.sfx.power();
+    this.state.ui.fitting.at = performance.now();
   }
 
   // Escape, or Android's back button. Returns false when there is nothing to go back from.
@@ -394,7 +437,7 @@ export class Game {
   }
 
   bindSettings() {
-    for (const id of ["settings", "album"]) {
+    for (const id of ["settings", "album", "wardrobe"]) {
       const panel = document.getElementById(id);
       panel?.addEventListener("click", (e) => {
         if (e.target === panel) this.setPanel(null);
@@ -544,7 +587,7 @@ export class Game {
     s.feedback.roll = 0;
     s.ui.paused = false;
     s.ui.panel = null;
-    s.ui.newHat = null;
+    s.ui.newItems.length = 0;
     s.ui.goals = null;
     s.ui.bonus = null;
     s.ui.toasts.length = 0;
@@ -585,6 +628,7 @@ export class Game {
     this.state.feedback.roll = 0;
     this.sfx.setCalm(false);
     this.state.era = ERAS[0];
+    this.state.ui.newItems.length = 0; // the badge on the wardrobe button takes over
     this.shareCard.showCopyButton(false);
   }
 
@@ -604,9 +648,11 @@ export class Game {
 
   // Adds the fruit that is not saved yet to the lifetime total.
   bankFruit(prize = 0) {
-    const { run, ui, meta } = this.state;
-    ui.newHat = meta.bank(run.fruit - run.banked + prize) || ui.newHat;
+    const { run, meta } = this.state;
+    meta.data.fruit += run.fruit - run.banked + prize;
     run.banked = run.fruit;
+    meta.save();
+    this.collect();
   }
 
   // Banks a finished or abandoned run. A revived run is settled again for what it added.
@@ -614,12 +660,12 @@ export class Game {
     const s = this.state;
     s.ui.goals = this.meta.goals(s.run);
     this.meta.saveGoals(s.ui.goals);
+    this.meta.countRun(s.run);
     const prize = s.ui.goals.reduce((sum, g) => sum + (g.done ? g.goal.fruit : 0), 0);
+    if (s.run.daily !== null) s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
     this.bankFruit(prize);
     s.run.settled = { ...s.run, beaten: { ...s.run.beaten }, settled: null };
-    if (s.run.daily !== null) {
-      s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
-    } else if (s.run.score > s.run.bestScore) {
+    if (s.run.daily === null && s.run.score > s.run.bestScore) {
       s.run.bestScore = Math.floor(s.run.score);
       s.run.isNewBest = true;
       this.shareCard.saveBestScore(s.run.bestScore);
@@ -698,7 +744,8 @@ export class Game {
       fruit: r.fruit,
       rescues: r.rescues,
       twist: r.daily === null ? null : this.meta.twist.name,
-      streak: this.meta.streak
+      streak: this.meta.streak,
+      outfit: Object.values(this.meta.data.outfit).map(itemById).filter(Boolean).map((item) => item.name)
     };
   }
 

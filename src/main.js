@@ -9,7 +9,7 @@
  * ---------------------------------------------------------------------------
  */
 import { Game } from "./Game.js";
-import { loadModels, loadWorlds } from "./render/Scene3D.js";
+import { loadModels, loadWorlds, loadWardrobe } from "./render/Scene3D.js";
 import { GAME_W, GAME_H, DEBUG } from "./config.js";
 
 function showStartupError(message) {
@@ -83,6 +83,7 @@ async function boot() {
   try {
     game = new Game(canvas, { copyCardBtn });
     game.renderer.render(game.state); // the slow first frame happens behind the logo
+    loadWardrobe().catch((err) => console.warn("The wardrobe did not load:", err));
     loadWorlds().catch((err) => console.warn("The other worlds did not load:", err));
   } catch (err) {
     showStartupError(String(err && err.message ? err.message : err));

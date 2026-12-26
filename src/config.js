@@ -160,7 +160,8 @@ export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
 // In the capsule machine. chance: how many of these are in it. daily: also in a daily run, where nobody may get ahead.
 export const PRIZES = [
   { id: "revive", icon: "heart", name: "SECOND CHANCE!", note: "Get back in there", chance: 3 },
-  { id: "fruit", icon: "fruit_cherry", name: "FRUIT!", note: "For your next hat", chance: 2, fruit: 50, daily: true },
+  { id: "fruit", icon: "fruit_cherry", name: "FRUIT!", note: "For your wardrobe", chance: 2, fruit: 50, daily: true },
+  { id: "item", name: "NEW OUTFIT!", chance: 2, daily: true },
   { id: "sticker", chance: 2, daily: true },
   { id: "shape", icon: "hero_4", name: "HEAD START!", note: "Start your next run as a square", chance: 1, headStart: true },
   { id: "weapon", icon: "bolt", name: "HEAD START!", note: "Start your next run with thunder", chance: 1, headStart: true }

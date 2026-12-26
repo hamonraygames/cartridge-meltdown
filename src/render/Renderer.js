@@ -85,7 +85,7 @@ export class Renderer {
     }
 
     this.overlay.render(state);
-    if (state.phase === "TITLE") {
+    if (state.phase === "TITLE" || state.ui.panel === "wardrobe") {
       ctx.restore();
       return;
     }

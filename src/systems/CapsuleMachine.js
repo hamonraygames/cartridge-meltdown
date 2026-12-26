@@ -1,7 +1,9 @@
 // When a run ends, each token buys one turn of a toy capsule machine. Every capsule holds something good.
 //   ready  tap to turn the crank    roll  the capsule wobbles    open  look what you got    done  the score card
+import { ITEMS } from "../wardrobe.js";
 import { PRIZES, TOKEN_FRUIT, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS } from "../config.js";
 
+const hidden = (meta) => ITEMS.filter((item) => item.need[0] === "capsule" && !meta.data.got[item.id]);
 const ROLL_TIME = 1.6;
 
 export class CapsuleMachine {
@@ -41,16 +43,25 @@ export class CapsuleMachine {
 
   draw() {
     const { run, meta } = this.ctx.state;
-    const pool = PRIZES.filter((p) => (run.daily === null || p.daily) && !(p.id === "revive" && run.revived) && !meta.data.headStart[p.id]);
+    const pool = PRIZES.filter((p) => (run.daily === null || p.daily) && !(p.id === "revive" && run.revived) && !meta.data.headStart[p.id] && !(p.id === "item" && !hidden(meta).length));
     const capsules = pool.flatMap((p) => Array(p.chance).fill(p));
     const prize = capsules[Math.floor(Math.random() * capsules.length)];
     if (prize.id === "sticker") return this.drawSticker(prize);
+    if (prize.id === "item") return this.drawItem(prize);
     if (prize.fruit) this.addFruit(prize.fruit);
     if (prize.headStart) {
       meta.data.headStart[prize.id] = true;
       meta.save();
     }
     return prize;
+  }
+
+  drawItem(prize) {
+    const { meta } = this.ctx.state;
+    const items = hidden(meta);
+    const { id, icon, name } = items[Math.floor(Math.random() * items.length)];
+    this.ctx.game.count(id);
+    return { ...prize, icon, note: name };
   }
 
   drawSticker(prize) {

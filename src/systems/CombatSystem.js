@@ -448,6 +448,7 @@ export class CombatSystem {
     p.heatPips = 0;
 
     fx.spawnBrokenPolygonShards(p.x, p.y, SHAPE_TIERS[p.tier].color, 10);
+    if (sfx.hero) fx.spawnParticles(p.x, p.y, sfx.hero.crumbs, 16, 240);
 
     if (p.tier > 0) {
       p.tier -= 1;

@@ -10,6 +10,7 @@ import { buddySpot } from "../systems/CombatSystem.js";
 import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { GANG } from "../systems/Funny.js";
+import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
 import { DEBUG, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
@@ -126,14 +127,46 @@ const GEO = {
   star: polygon(5, 0.5)
 };
 
-// Where a hat sits, in model units above the centre, for each hero shape.
-const HEAD = { 1: 0.4, 3: 0.72, 4: 1.0, 5: 1.0, 6: 0.94, 8: 1.12 };
+// Where things go on each hero shape and character, in model units: the top of the head,
+// and the belt's middle, height and half its width. lean: how far behind the middle hair grows.
+const FIT = {
+  1: { head: 0.5, lean: -0.25, belt: [-0.15, -0.44, 0.52] },
+  3: { head: 0.76, lean: -0.24, belt: [-0.24, -0.62, 0.58] },
+  4: { head: 1.0, belt: [0, -0.62, 0.52] },
+  5: { head: 1.0, belt: [-0.1, -0.64, 0.84] },
+  6: { head: 0.94, belt: [0, -0.64, 0.8] },
+  8: { head: 1.12, belt: [0, -0.66, 0.96] },
+  toast: { head: 0.86, belt: [0, -0.62, 0.78] },
+  dice: { head: 0.78, belt: [0, -0.62, 0.8] },
+  cactus: { head: 0.92, belt: [0, -0.5, 0.74] },
+  cloud: { head: 0.86, belt: [0, -0.5, 0.88] },
+  washer: { head: 0.88, belt: [0, -0.76, 0.8] },
+  teapot: { head: 0.82, belt: [0, -0.56, 0.76] },
+  robot: { head: 0.72, belt: [0, -0.62, 0.8] },
+  mummy: { head: 0.62, belt: [0, -0.56, 0.9] },
+  sandwich: { head: 0.8, belt: [0, -0.72, 0.92] }
+};
+
+const pulse = (t, every, long) => { const k = (t % every) / long; return k < 1 ? k * k * (3 - 2 * k) : 0; };
+// How each character fidgets. wave moves its loose parts, also in play; the rest is for the title and the wardrobe.
+const FIDGETS = {
+  toast: (t) => ({ hop: Math.sin(pulse(t, 2.6, 0.5) * Math.PI) * 0.6 }), // pops up
+  dice: (t) => ({ rot: pulse(t, 3, 0.7) * Math.PI * 2, hop: Math.sin(pulse(t, 3, 0.7) * Math.PI) * 0.5 }),
+  cactus: (t) => ({ rot: Math.sin(t * 2.4) * 0.1, wave: Math.sin(t * 7) * 0.25 }),
+  cloud: (t) => ({ squash: Math.sin(t * 1.8) * 0.06, hop: Math.sin(t * 1.3) * 0.12, wave: Math.sin(t * 9) * 0.12 }),
+  washer: (t) => ({ rot: Math.sin(t * 38) * 0.02 * (Math.sin(t * 1.5) > 0), wave: t * 5 }),
+  teapot: (t) => ({ rot: Math.sin(pulse(t, 3.2, 1.1) * Math.PI) * 0.3, wave: Math.sin(t * 30) * 0.07 }),
+  robot: (t) => ({ rot: Math.round(Math.sin(t * 2.2) * 2) * 0.07, wave: Math.round(Math.sin(t * 4) * 2) * 0.22 }),
+  mummy: (t) => ({ rot: Math.sin(t * 24) * 0.035 * (t % 3 < 0.8) }),
+  sandwich: (t) => ({ squash: Math.sin(t * 5) * 0.07, wave: Math.sin(t * 5) * 0.2 })
+};
 
 // Whole-body colours: paint, glow and how strong it glows.
 const DYES = {
   ice: ["#9fe4ff", "#2f8fd0", 0.55],
   sick: ["#8fd84a", "#3f8f1a", 0.3],
-  gold: ["#ffc21f", "#ffa000", 0.8]
+  gold: ["#ffc21f", "#ffa000", 0.8],
+  shadow: ["#1c0b3a", "#1c0b3a", 0.6]
 };
 
 // Toy shading: each vertex brings its own roughness and metalness, and the sky lights the edges.
@@ -249,6 +282,41 @@ export async function loadModels() {
   (await readModels("models")).forEach(addModel);
 }
 
+// Joins what someone wears into one model, so an outfit costs hardly any extra draw calls.
+// pieces: [model, position, scale, leave out these parts]
+function joinModels(name, pieces) {
+  const root = new THREE.Group();
+  root.name = name;
+  const solid = { clay: [], glow: [], shell: [] };
+  for (const [from, at, scale, without = []] of pieces) {
+    const spot = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion(), new THREE.Vector3(...scale));
+    const add = (mesh, matrix) => {
+      solid[mesh.material.name].push(mesh.geometry.clone().applyMatrix4(matrix));
+      if (shells.has(mesh.geometry)) solid.shell.push(shells.get(mesh.geometry).clone().applyMatrix4(matrix));
+    };
+    for (const child of library.get(from).children) {
+      const id = child.name.split("__")[1];
+      if (child.isMesh) {
+        add(child, spot);
+      } else if (id === "top") {
+        if (!without.includes(id)) for (const mesh of child.children) add(mesh, new THREE.Matrix4().makeTranslation(child.position).premultiply(spot));
+      } else {
+        const moving = child.clone();
+        moving.name = `${name}__${id}`;
+        moving.position.applyMatrix4(spot);
+        moving.scale.set(...scale);
+        root.add(moving);
+      }
+    }
+  }
+  for (const [geos, material] of [[solid.clay, CLAY], [solid.glow, GLOW]]) {
+    if (geos.length) root.add(new THREE.Mesh(mergeGeometries(geos), material));
+  }
+  shells.set(root.children.at(solid.glow.length ? -2 : -1).geometry, mergeGeometries(solid.shell));
+  for (const geo of Object.values(solid).flat()) geo.dispose();
+  library.set(name, root);
+}
+
 const chores = []; // done one per frame, so the game stays smooth
 
 // The worlds you cannot reach in the first minute. Until one is ready, the doors do not offer it.
@@ -261,6 +329,16 @@ export async function loadWorlds() {
   for (const era of ERAS) {
     if (era.loading) chores.push((scene) => scene.addWorld(era.id), () => { era.loading = false; });
   }
+}
+
+// Until this is here, the hero wears only its hat.
+export async function loadWardrobe() {
+  const roots = await readModels("wardrobe");
+  while (roots.length) {
+    const some = roots.splice(0, 4);
+    chores.push(() => some.forEach(addModel));
+  }
+  chores.push((scene) => { scene.looks.ready = true; });
 }
 
 export class Scene3D {
@@ -291,6 +369,9 @@ export class Scene3D {
     this.materials = new Map();
     this.models = new Map(); // model name -> { items, used }
     this.variants = new Map();
+    for (const name of [...library.keys()]) if (name.startsWith("look|")) library.delete(name); // made for a lost scene
+    this.looks = { outfit: null, names: [], ready: library.has("toast") };
+    this.wake = []; // where the trail's shapes were left behind
     const spike = library.get("spike").children[0].geometry;
     const halo = { map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     this.batch = {
@@ -392,10 +473,11 @@ export class Scene3D {
       }
       if (DYES[mode] && m.emissive) {
         const [paint, glow, strength] = DYES[mode];
-        m.color.lerp(new THREE.Color(paint), 0.6);
+        m.color.lerp(new THREE.Color(paint), mode === "shadow" ? 1 : 0.6);
         m.emissive.set(glow);
         m.emissiveIntensity = strength;
       }
+      if (mode === "shadow" && !m.emissive) m.color.set(DYES.shadow[0]);
       if (mode === "ghost") {
         m.transparent = true;
         m.opacity = 0.45;
@@ -426,7 +508,8 @@ export class Scene3D {
       root.rotation.order = "ZYX";
       const part = (id) => root.getObjectByName(`${name}__${id}`);
       const eyes = part("eyes");
-      pool.items.push({ root, meshes, eyes, eyeY: eyes?.position.y, head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean) });
+      pool.items.push({ root, meshes, eyes, eyeY: eyes?.position.y, head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean),
+        flaps: root.children.filter((c) => c.name.includes("__flap")), giant: part("giant"), hurt: part("hurt") });
       this.scene.add(root);
     }
     const item = pool.items[pool.used++];
@@ -497,8 +580,10 @@ export class Scene3D {
     RIM.value.set(WORLDS[state.era.id].rim);
 
     this.background(state);
-    if (state.phase === "TITLE") {
-      this.keyArt(state.meta?.data.hat, state.background.sway);
+    if (state.ui.panel === "wardrobe") {
+      this.fitting(state);
+    } else if (state.phase === "TITLE") {
+      this.keyArt(state);
     } else {
       this.hazards(state);
       const { entities, encounter } = state;
@@ -514,6 +599,7 @@ export class Scene3D {
       if (state.phase === "PLAYING") this.player(state);
       for (const k of state.player.kunai) this.model("kunai", k.x - Math.cos(k.rot) * 12, k.y - Math.sin(k.rot) * 12, 34, 15, { rot: k.rot, mode: k.fuse < 0.14 ? "flash" : "" });
       this.effects(state.effects, state.player);
+      if (state.phase === "GAMEOVER" && (state.ui.bonus?.stage ?? "done") === "done") this.afterwards(state);
     }
 
     for (let i = this.used; i < this.pool.length; i++) this.pool[i].visible = false;
@@ -889,6 +975,12 @@ export class Scene3D {
     }
     const [edge, core] = b.kind === "spread" ? ["#ff9d1a", "#fff3c4"] : ["#1fa8f0", "#e6fbff"];
     const long = b.kind === "lance" || b.kind === "parry" ? 19 : 14;
+    const { charm } = this.batch;
+    if (charm) {
+      halo.add(charm.tint, b.x, b.y, 6, long * 1.5);
+      charm.add("#ffffff", b.x, b.y, 14, b.r * 1.2 + 5, undefined, this.time * 5 + b.y);
+      return;
+    }
     halo.add(edge, b.x, b.y, 6, long * 1.5);
     shot.add(edge, b.x, b.y, 10, long, b.r * 2, ang);
     shot.add(core, b.x, b.y, 16, long * 0.7, b.r, ang);
@@ -902,11 +994,14 @@ export class Scene3D {
     // A costume is worth a closer look.
     const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1);
     const boost = p.overdriveTimer > 0;
+    const outfit = outfitOf(state);
+    const trail = this.trail(outfit);
+    if (trail) this.leaveTrail(px - r * 1.6, p.y, r * 0.5);
 
     for (let i = 0; i < p.trail.length; i++) {
       const tr = p.trail[i];
       const k = (i + 1) / p.trail.length;
-      this.batch.halo.add(boost ? "#ffb400" : color, tr.x - (p.trail.length - i) * 5, tr.y, -20, r * 1.3 * k);
+      this.batch.halo.add(boost ? "#ffb400" : trail?.tint || color, tr.x - (p.trail.length - i) * 5, tr.y, -20, r * 1.3 * k);
     }
 
     // After a hit or with full armour gone, the white ring turns into a warning.
@@ -932,17 +1027,19 @@ export class Scene3D {
     if (p.muzzleFlash > 0) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
 
     const pop = 1 + p.flipAnim * 0.14;
-    this.hero(sides, px, p.y, 5, r * 1.25, p.weapon?.head || state.meta?.data.hat, {
+    this.hero(sides, px, p.y, 5, r * 1.25, outfit, {
+      costume: p.weapon?.head, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
       sx: pop * (1 - p.squash), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
       mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
     if (p.weapon?.held) this.arms(p, px, r * 1.25);
+    this.pal(outfit.pal, px, p.y, r * 1.25, !!p.weapon?.held);
     if (p.weapon?.id === "twin" && cramped) {
       const y = mirrorY(p.y);
       this.batch.halo.add(p.weapon.color, px, y, -10, r * 2.6);
       this.batch.ring.add(p.weapon.color, px, y, 4, r + 12.5);
-      this.hero(sides, px, y, 5, r * 1.25, state.meta?.data.hat, { rot: getEdgeAimTilt({ y }) * 0.65 - p.dir * 0.14, yaw: 0.2 + p.flipAnim * 0.5, pitch: -p.dir * 0.2 });
+      this.hero(sides, px, y, 5, r * 1.25, outfit, { rot: getEdgeAimTilt({ y }) * 0.65 - p.dir * 0.14, yaw: 0.2 + p.flipAnim * 0.5, pitch: -p.dir * 0.2 });
     }
     for (let i = 0; i < (p.perks.buddy || 0); i++) {
       const spot = buddySpot(p, i);
@@ -1073,25 +1170,172 @@ export class Scene3D {
     }
   }
 
-  hero(sides, x, y, z, scale, hat, options = {}) {
+  // The name of the model for this shape in this outfit. Made the first time it is needed.
+  look(sides, outfit, costume) {
+    if (!this.looks.ready) return `hero_${sides}`;
+    const key = JSON.stringify(outfit);
+    if (this.looks.outfit !== key) this.changeLooks(key, outfit);
+    const { body, hair, eyes, wear, hat } = outfit;
+    if (!body && !eyes && !wear && (!hair || costume)) return `hero_${sides}`;
+    const name = `look|${sides}|${costume ? "costume" : ""}`;
+    if (library.has(name)) return name;
+
+    const base = body || `hero_${sides}`;
+    const [x, up, wide] = FIT[body || sides].belt;
+    const small = !body && sides === 1 ? 0.78 : 1;
+    const topless = costume || hat || hair ? ["top"] : [];
+    const pieces = [[base, [0, 0, 0], [1, 1, 1], topless]];
+    if (body) pieces.push([`corners_${sides}`, [0, 0, 0], [1.1, 1.1, 1]]);
+    if (hair && !costume) pieces.push([hair, [FIT[body || sides].lean || 0, FIT[body || sides].head, 0], [small, small, small]]);
+    if (eyes) pieces.push([eyes, [0.16 * (1 - small), 0.12 * (1 - small), small < 1 ? 0.14 : 0], [small, small, small]]);
+    const { fit } = itemById(wear) || {};
+    if (fit === "shape") pieces.push([`${wear}_${body ? "x" : sides}`, [0, 0, 0], [1, 1, 1]]);
+    if (fit === "belt") pieces.push([wear, [x, up, 0], [wide, 1, 1]]);
+    if (fit === "chest") pieces.push([wear, [0, up, 0], [1, 1, 1]]);
+    if (fit === "back") pieces.push([wear, [0, 0.5, 0], [1, 1, 1]]);
+    joinModels(name, pieces);
+    this.looks.names.push(name);
+    return name;
+  }
+
+  // Throws the old outfit away and prepares the new one, a shape per frame.
+  changeLooks(key, outfit) {
+    for (const name of this.looks.names) {
+      for (const { root } of this.models.get(name)?.items || []) this.scene.remove(root);
+      for (const mesh of library.get(name).children) {
+        if (!mesh.isMesh) continue;
+        shells.get(mesh.geometry)?.dispose();
+        mesh.geometry.dispose();
+      }
+      this.models.delete(name);
+      library.delete(name);
+    }
+    this.looks.names = [];
+    this.looks.outfit = key;
+    if (!Object.values(outfit).some(Boolean)) return;
+    for (const costume of [false, true]) for (const { sides } of SHAPE_TIERS) {
+      chores.push(() => {
+        if (this.looks.outfit === key) this.model(this.look(sides, outfit, costume), GAME_W / 2, GAME_H / 2, 0, 0.001);
+      });
+    }
+  }
+
+  // Everything that has a hero in it draws it here: the game, title, wardrobe and score card.
+  hero(sides, x, y, z, scale, outfit, options = {}) {
     const { dizzy, sick, hatHop, sneeze, asleep } = this.funny;
+    const { costume, idle } = options;
+    const body = this.looks.ready ? outfit.body : null;
+    const { hop: jump = 0, rot: lean = 0, squash = 0, wave = 0 } = FIDGETS[body]?.(this.time) || {};
+    if (idle && !asleep) {
+      y -= jump * scale;
+      options = { ...options, rot: (options.rot || 0) + lean, sx: (options.sx || 1) * (1 - squash), sy: (options.sy || 1) * (1 + squash) };
+    }
     options = this.mood(options);
     const { rot = 0, sy = 1, mode = "", lag = 0, lagTilt = 0, hatSize = 1 } = options;
-    const { eyes } = this.model(`hero_${sides}`, x, y, z, scale, { ...options, lag: lag * 0.4 });
+    const { eyes, wings: arms, flaps, giant, hurt } = this.model(this.look(sides, outfit, costume), x, y, z, scale, { ...options, lag: lag * 0.4 });
+    arms.forEach((arm, i) => { arm.rotation.z = i || arms.length === 1 ? wave : -wave; });
+    flaps.forEach((flap, i) => { flap.rotation.z = Math.sin(this.time * 9 + i * 1.8) * 0.16 + lagTilt * 0.5; });
+    if (giant) giant.visible = !!options.big;
+    if (hurt) hurt.visible = !!options.hurt;
     if (asleep || sneeze < 0.8) eyes.scale.y = 0.1;
     if (asleep) {
       this.zzz(x + scale * 0.6, y - scale, scale);
     } else if (dizzy || sick) {
-      this.swirls(eyes, scale * (sides === 1 ? 0.36 : 0.44));
+      this.swirls(eyes, scale * (sides === 1 && !body ? 0.36 : 0.44));
       if (dizzy) this.stars(x, y - scale * 1.5, scale * 1.3, Math.max(8, scale * 0.2));
     }
-    if (!hat) return;
+    const hat = costume || outfit.hat;
+    if (!hat || !library.has(hat)) return;
     const cloth = hat === "headband" || hat === "hood";
-    const up = cloth ? 0 : ((HEAD[sides] + (hatSize - 1) * 0.5) * sy + Math.max(-0.06, lag)) * scale;
+    const lift = costume || !this.looks.ready ? 0 : itemById(outfit.hair)?.lift || 0;
+    const up = cloth ? 0 : ((FIT[body || sides].head + lift + (hatSize - 1) * 0.5) * sy + Math.max(-0.06, lag)) * scale;
     const hop = Math.min(1, hatHop);
     const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, cloth ? scale : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
     if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
+  }
+
+  // The worn trail, with its shape ready to be drawn. Also used for shots, see playerBullet().
+  trail({ trail: id }) {
+    const { charm } = this.batch;
+    if (!this.looks.ready) return null;
+    if (charm && charm.id !== id) {
+      for (const mesh of [charm.mesh, charm.shell]) {
+        if (!mesh) continue; // tiny shapes have no outline
+        this.scene.remove(mesh);
+        mesh.dispose();
+      }
+      delete this.batch.charm;
+      this.wake = [];
+    }
+    if (!id) return null;
+    const { geometry } = library.get(id).children[0];
+    const { color } = itemById(id);
+    this.batch.charm ||= Object.assign(new Batch(this.scene, geometry, 260, { material: CLAY, shell: shells.get(geometry) }), { id, tint: color });
+    return this.batch.charm;
+  }
+
+  leaveTrail(x, y, size) {
+    const last = this.wake.at(-1);
+    if (!last || this.time - last.born > 0.07) this.wake.push({ x, y, size, born: this.time });
+    this.wake = this.wake.filter((w) => this.time - w.born < 0.9);
+    for (const { x, y, size, born } of this.wake) {
+      const k = (this.time - born) / 0.9;
+      this.batch.charm.add("#ffffff", x - k * size * 20, y + Math.sin(born * 40) * size * 1.4, -16, size * (1 - k), undefined, born * 9 + k * 4);
+    }
+  }
+
+  // Follows the hero a little late. Each one is tied on, held or free.
+  pal(id, x, y, scale, busy = false, mode = "") {
+    if (!id || !this.looks.ready) return;
+    const { at: [dx, dy], string, held } = itemById(id);
+    if (held && busy) return;
+    const t = this.time;
+    const spot = this.palSpot ||= { y };
+    spot.y = Math.abs(spot.y - y) > scale * 5 ? y : spot.y + (y - spot.y) * (held ? 0.5 : 0.13);
+    const size = scale * (id === "pal_yoyo" ? 0.34 : 0.56);
+    const px = x + dx * scale;
+    const py = (id === "pal_yoyo" ? y + (0.9 + Math.abs(Math.sin(t * 3)) * 1.1) * scale : spot.y + dy * scale) + Math.sin(t * 2.6) * scale * (held ? 0.03 : 0.1);
+    const lean = Math.max(-0.5, Math.min(0.5, (y - spot.y) / scale * 0.3));
+    const { wings, flaps } = this.model(id, px, py, held ? 24 : -14, size, { yaw: 0.25, rot: (id === "pal_yoyo" ? t * 9 : id === "pal_umbrella" ? -0.9 : Math.sin(t * 2) * 0.12) + lean, mode });
+    for (const wing of wings) wing.rotation.y = t * 22;
+    for (const flap of flaps) flap.rotation.z = Math.sin(t * 6) * 0.3;
+    if (!string) return;
+    const [ax, ay, bx, by] = [x - scale * 0.2, y + scale * (dy > 0 ? 0.5 : 0.1), px, py + size * (id === "pal_balloon" ? 0.7 : 0)];
+    const sag = dy > 0 && id !== "pal_yoyo" ? scale * 0.3 : scale * 0.08;
+    let from = [ax, ay];
+    for (let i = 1; i <= 5; i++) {
+      const to = [ax + (bx - ax) * i / 5, ay + (by - ay) * i / 5 + Math.sin(i / 5 * Math.PI) * sag];
+      const long = Math.hypot(to[0] - from[0], to[1] - from[1]) / 2 + 0.5;
+      this.batch.bolt.add(mode ? DYES.shadow[0] : "#fff4e0", (from[0] + to[0]) / 2, (from[1] + to[1]) / 2, -18, long, Math.max(1.6, scale * 0.045), Math.atan2(to[1] - from[1], to[0] - from[0]));
+      from = to;
+    }
+  }
+
+  // The hero big and dressed up, turning on the spot. `at`: when it last put something on.
+  showOff(sides, x, y, z, scale, state, options = {}) {
+    const outfit = outfitOf(state);
+    const { at, yaw } = state.ui.fitting;
+    const k = Math.min(1, (performance.now() - at) / 600);
+    const spin = (1 - (1 - k) ** 3) * Math.PI * 2;
+    const squash = Math.sin(k * Math.PI * 3) * (1 - k) * 0.25;
+    const trail = this.trail(outfit);
+    if (trail) this.leaveTrail(x - scale * 1.4, y, scale * 0.26);
+    this.batch.halo.add("#ffe9a8", x, y, -80, scale * 2.6);
+    this.hero(sides, x, y, z, scale, outfit, { idle: true, yaw: 0.3 + Math.sin(this.time * 0.9) * 0.35 + yaw + spin, sx: 1 - squash, sy: 1 + squash, ...options });
+    this.pal(outfit.pal, x, y, scale, false, options.mode);
+  }
+
+  // The wardrobe screen. The rest of it is in ui/Wardrobe.js.
+  fitting(state) {
+    const shapes = [3, 4, 5, 6, 8];
+    this.showOff(shapes[Math.floor(this.time / 3) % shapes.length], 228, 282, 60, 74, state, { mode: state.ui.fitting.locked ? "shadow" : "" });
+  }
+
+  // Beside the score card, trying on what was won.
+  afterwards(state) {
+    const won = state.ui.newItems.length > 0;
+    this.showOff(SHAPE_TIERS[state.run.peakTier].sides, 126, 282, 160, 50, state, { hurt: !won, rot: won ? 0 : Math.sin(this.time * 2) * 0.06 });
   }
 
   // Lightning between two points: a jagged line that jumps to a new shape many times a second.
@@ -1184,7 +1428,9 @@ export class Scene3D {
   }
 
   // Title screen: the hero, trying on every shape, against the whole gang.
-  keyArt(hat, sway) {
+  keyArt(state) {
+    const { background: { sway } } = state;
+    const outfit = outfitOf(state);
     const t = this.time;
     const bob = (k, size = 6) => Math.sin(t * 2 + k) * size;
     const shapes = [3, 4, 5, 6, 8];
@@ -1195,7 +1441,9 @@ export class Scene3D {
     this.batch.halo.add("#36c8ff", 178, y, -60, 90 + Math.sin(t * 20) * 6);
     this.put(GEO.cone, "#8ff0ff", 158, y, -20, 20, 70 + Math.sin(t * 24) * 10, 20, { rot: -Math.PI / 2, glow: 1.4 });
     const { asleep } = this.funny;
-    this.hero(asleep ? 4 : shapes[Math.floor(turn) % shapes.length], x, y - this.poked("hero").hop, 20, r * pop, hat, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
+    this.hero(asleep ? 4 : shapes[Math.floor(turn) % shapes.length], x, y - this.poked("hero").hop, 20, r * pop, outfit, { idle: true, yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
+    if (this.trail(outfit)) this.leaveTrail(150, y, 20);
+    this.pal(outfit.pal, x, y, r * 0.86);
 
     // The gang wobbles with the scenery when a button is pressed.
     const show = (name, k, z, size = 6, options = {}) => {
