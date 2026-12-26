@@ -78,6 +78,13 @@ export function createPlayer() {
     giantHitTimer: 0,
     weapon: null,
     weaponTimer: 0,
+    armAim: 0, // where a costume's gun points
+    armRest: 0,
+    armFlash: 0,
+    slash: null, // { left, from, y } while a cut is on screen
+    kunai: [], // stuck in someone, about to burst
+    roped: null, // the enemy on the cowboy's rope
+    ropeEnd: null, // { x, y, left } a rope that caught nobody
     magnet: 0, // seconds left of fruit flying to you
     double: 0, // seconds left of double score
     slow: 0, // seconds left of slow motion
@@ -127,6 +134,8 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
+    this.ctx.costumes.update(dt);
+    p.recoilX *= Math.pow(0.001, rawStep);
     if (s.encounter.boss?.trick?.kind === "mash") return; // BossTricks steers
 
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
@@ -134,10 +143,6 @@ export class CombatSystem {
 
     p.y += p.dir * this.ctx.director.playerSpeed * dt;
     this.updateGiant(dt);
-    if (p.weaponTimer > 0) {
-      p.weaponTimer -= dt;
-      if (p.weaponTimer <= 0) p.weapon = null;
-    }
 
     p.hurtR = 9.5 * 0.82 ** this.perk("tiny");
     p.visualR = 18 * 0.85 ** this.perk("tiny");
@@ -168,7 +173,6 @@ export class CombatSystem {
 
     p.squashX += (1 - p.squashX) * Math.min(1, rawStep * 22);
     p.squashY += (1 - p.squashY) * Math.min(1, rawStep * 22);
-    p.recoilX *= Math.pow(0.001, rawStep);
     if (p.trailFlashTimer > 0) p.trailFlashTimer = Math.max(0, p.trailFlashTimer - rawStep);
     if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - rawStep * 12);
     if (p.flipAnim > 0) p.flipAnim = Math.max(0, p.flipAnim - rawStep * 5.8);
@@ -340,44 +344,49 @@ export class CombatSystem {
 
   /** Hits everything on the ship's row at once. */
   beam(y, dmg, color, half) {
-    const s = this.ctx.state;
-    const p = s.player;
-    const fx = this.ctx.fx;
-    const beams = s.hazards.playerBeams;
-    // Visual beam (capped); the damage below always applies.
-    const hits = []; // the lightning runs through these
-    if (beams.length < MAX_PLAYER_BEAMS) beams.push({ y, color, hits, life: 0.3, maxLife: 0.3 });
+    const { player: p, hazards } = this.ctx.state;
+    const hits = this.hitAll((x, ey, r) => x > p.x - 10 && Math.abs(ey - y) < r + half, dmg, color);
+    // Visual beam (capped); the lightning runs through the hits.
+    if (hazards.playerBeams.length < MAX_PLAYER_BEAMS) hazards.playerBeams.push({ y, color, hits, life: 0.3, maxLife: 0.3 });
+  }
 
+  /** Hurts everything that is inside(x, y, r), and says what it hit. */
+  hitAll(inside, dmg, color) {
+    const s = this.ctx.state;
+    const fx = this.ctx.fx;
+    const hits = [];
     for (const e of s.entities.enemies) {
-      if (!isEnemyVulnerable(e) || e.x < p.x - 10 || Math.abs(e.y - y) > e.r + half) continue;
+      if (!isEnemyVulnerable(e) || !inside(e.x, e.y, e.r)) continue;
       e.hp -= dmg;
       e.hitFlash = 0.14;
       e.knockX = 18;
       e.squash = 1.0;
-      hits.push({ x: e.x, y: e.y });
+      hits.push({ x: e.x, y: e.y, e });
       fx.spawnParticles(e.x, e.y, color, 8, 240, 120);
     }
 
     for (const k of s.entities.pickups) {
-      if (k.type === "star" && k.x > p.x && Math.abs(k.y - y) < k.r + half) this.ctx.pickups.changeStar(k);
+      if (k.type === "star" && inside(k.x, k.y, k.r)) this.ctx.pickups.changeStar(k);
     }
 
     const boss = s.encounter.boss;
-    if (!boss || boss.dying) return;
+    if (!boss || boss.dying) return hits;
     const mult = boss.beat === "SHOWTIME" ? 0.35 : 1;
     for (const w of boss.wings || []) {
-      if (!w.destroyed && Math.abs(boss.y + w.dy - y) < w.r + half) {
+      if (!w.destroyed && inside(boss.x + w.dx, boss.y + w.dy, w.r)) {
         this.ctx.encounters.damageBossWing(w, dmg * mult, boss.x + w.dx, boss.y + w.dy, color);
+        hits.push({ x: boss.x + w.dx, y: boss.y + w.dy });
       }
     }
-    if (Math.abs(boss.y - y) < boss.r + half) {
+    if (inside(boss.x, boss.y, boss.r)) {
       boss.hp -= dmg * mult;
-      hits.push({ x: boss.x - boss.r * 0.5, y, stops: true });
+      hits.push({ x: boss.x - boss.r * 0.5, y: boss.y, stops: true });
       boss.hitFlash = 0.16;
       boss.squash = 1.0;
       this.ctx.game.addScore(200);
-      fx.spawnParticles(boss.x - boss.r * 0.5, y, color, 14, 280, 120);
+      fx.spawnParticles(boss.x - boss.r * 0.5, boss.y, color, 14, 280, 120);
     }
+    return hits;
   }
 
   // ===================================================================
@@ -415,6 +424,7 @@ export class CombatSystem {
 
     if (p.tier === 0 && p.rescues > 0) {
       p.rescues--;
+      p.recoilX = 0; // the camera zooms in on the rail
       s.combat.rescue = { left: RESCUE_TIME };
       sfx.lastCorner();
       return;
@@ -667,6 +677,10 @@ export class CombatSystem {
       const spot = buddySpot(p, i);
       this.addPlayerBullet(spot.x + 16, spot.y, 900, 0, 1.6 + t * 0.4, 6, "#ffcf3f", "spread", false, 3);
     }
+    if (p.weapon?.tap) {
+      this.ctx.costumes[p.weapon.tap](tilt);
+      return;
+    }
     if (twin && !copy) this.fireShapeBlast(superheated, mirrorY(y), true);
     const fx = this.ctx.fx;
 
@@ -684,7 +698,7 @@ export class CombatSystem {
     );
     fx.spawnParticles(p.x - 12, p.y, superheated ? "#00e5ff" : "#4ef2ff", superheated ? 12 : 7, 195);
 
-    if (p.weapon && !twin) {
+    if (p.weapon && !p.weapon.head && !twin) {
       this.fireWeapon(p.weapon, bx, by, tilt);
       return;
     }
@@ -767,12 +781,12 @@ export class CombatSystem {
     }
   }
 
-  findNearestTargetAhead(bx, by) {
+  findNearestTargetAhead(bx, by, reach = 520) {
     const s = this.ctx.state;
     const boss = s.encounter.boss;
     const enemies = s.entities.enemies;
     let best = null;
-    let bestDist = 520;
+    let bestDist = reach;
     if (boss && !boss.dying && boss.x > bx - 10) {
       if (boss.wings) {
         for (const w of boss.wings) {
@@ -888,8 +902,9 @@ export class CombatSystem {
     }
   }
 
-  // Rockets hurt everything around the hit.
-  explode(b) {
+  // Rockets hurt everything around the hit; kunai stick to what they hit.
+  explode(b, target = null) {
+    if (b.kind === "kunai" && target) this.ctx.costumes.stick(b, target);
     if (!b.blast) return;
     const { fx, sfx, state: s } = this.ctx;
     sfx.bigBoom(4);

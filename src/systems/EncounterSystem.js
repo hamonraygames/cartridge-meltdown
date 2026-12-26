@@ -442,7 +442,7 @@ export class EncounterSystem {
     if (e.small || !formation || enemies.length + 2 > MAX_ENEMIES) return;
     for (const side of [-1, 1]) {
       const y = Math.max(TOP_BOUND + 24, Math.min(BOTTOM_BOUND - 24, e.y + side * 52));
-      enemies.push({ ...e, small: true, launch: null, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
+      enemies.push({ ...e, small: true, launch: null, cut: false, roped: false, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
         phase: e.phase + side, hitFlash: 0, knockX: 12, squash: 1, stage: "HOLD", holdTimer: Math.max(4, e.holdTimer) });
       formation.remaining++;
     }
@@ -703,7 +703,7 @@ export class EncounterSystem {
             e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
             e.squash = 1.0;
             fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
-            combat.explode(b);
+            combat.explode(b, e);
             if (!b.pierce) pBullets.splice(j, 1);
             else if (b.kind !== "sonic" && b.kind !== "boomerang") b.pierce = false;
             if (e.hp <= 0) {
@@ -784,8 +784,13 @@ export class EncounterSystem {
 
         if (!e.isBloater && s.entities.tumblers.length < 26) {
           const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
-          s.entities.tumblers.push({ archetype: e.archetype, tint: e.tint, x: e.x, y: e.y, vx, vy: Math.max(-560, Math.min(460, vy)), r: e.r,
-            rot: 0, spin: 6 + Math.random() * 9, hits: 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 });
+          // The samurai leaves two halves.
+          for (const half of e.cut ? [1, -1] : [0]) {
+            const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
+              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
+            if (e.roped) s.player.roped = t;
+            else s.entities.tumblers.push(t);
+          }
         }
         if (e.isBloater) this.ctx.pickups.spawnBurst(e.x, e.y, 5);
         if (e.archetype === "gift") this.ctx.pickups.spawnBurst(e.x, e.y, 6);
@@ -1095,7 +1100,7 @@ export class EncounterSystem {
             else if (boss.beat === "RECOVERY") sfx.critHit();
             this.damageBossWing(w, b.dmg * dmgMult, b.x, b.y, sparkColor);
             this.ctx.game.addScore(18);
-            combat.explode(b);
+            combat.explode(b, boss);
             if (!b.pierce) {
               pBullets.splice(j, 1);
               hitWing = true;
@@ -1116,7 +1121,7 @@ export class EncounterSystem {
         if (boss.beat !== "SHOWTIME") boss.squash = 0.7;
         this.ctx.game.addScore(boss.beat === "RECOVERY" ? 24 : 12);
         fx.spawnParticles(b.x, b.y, sparkColor, 4, 150, 90);
-        combat.explode(b);
+        combat.explode(b, boss);
         pBullets.splice(j, 1);
       }
     }

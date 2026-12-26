@@ -463,9 +463,9 @@ export class Renderer {
     if (p.weapon) {
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
-      ctx.strokeStyle = p.weapon.color;
+      ctx.strokeStyle = p.weaponTimer < 2 && p.weaponTimer % 0.3 < 0.15 ? "#ffffff" : p.weapon.color;
       ctx.beginPath();
-      ctx.arc(px, p.y, 41, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p.weaponTimer / p.weapon.time));
+      ctx.arc(px, p.y, p.weapon.head ? 54 : 41, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p.weaponTimer / p.weapon.time));
       ctx.stroke();
     }
 

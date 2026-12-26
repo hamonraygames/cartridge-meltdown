@@ -387,6 +387,55 @@ export class SoundFX {
     [0, 2, 4, 6].forEach((n, i) => this.tone(this.note(n), 0.1, "triangle", 0.14, null, 0.8 + i * 0.18));
   }
 
+  gunShot() {
+    this.noise(0.07, 0.3, 2400, "lowpass", 300);
+    this.tone(190, 0.06, "square", 0.1, 55);
+  }
+
+  slash(hits) {
+    this.noise(0.16, 0.3, 2200, "bandpass", 9000);
+    if (!hits) return;
+    this.tone(2300, 0.28, "triangle", 0.09, 1900, 0.02);
+    this.noise(0.12, 0.34, 5200, "highpass", 1600, 0.03);
+    this.tone(150, 0.16, "sine", 0.26, 50, 0.03);
+  }
+
+  throwKunai() {
+    for (const t of [0, 0.03, 0.06]) this.noise(0.06, 0.16, 3200, "bandpass", 8000, t);
+  }
+
+  stick() {
+    this.tone(1150, 0.05, "triangle", 0.1, 500);
+  }
+
+  kunaiBurst() {
+    this.noise(0.16, 0.24, 2600, "lowpass", 200);
+    this.tone(240, 0.12, "sine", 0.18, 60);
+  }
+
+  // A good heavy pan rings when it hits something.
+  pan(hits) {
+    this.noise(0.12, 0.18, 700, "bandpass", 2600);
+    if (!hits) return;
+    for (const [f, vol] of [[523, 0.2], [1247, 0.12], [1980, 0.07]]) this.tone(f, 0.45, "triangle", vol, f * 0.97);
+    this.noise(0.05, 0.3, 3000, "bandpass");
+  }
+
+  revolver() {
+    this.noise(0.18, 0.36, 3000, "lowpass", 160);
+    this.tone(210, 0.14, "square", 0.12, 45);
+  }
+
+  lasso() {
+    this.noise(0.2, 0.2, 900, "bandpass", 4200);
+    this.voice(this.note(3, 12), 0.22, "ee", 0.14, this.note(6, 12), 0.04);
+  }
+
+  costumeOff() {
+    this.voice(this.note(4, 12), 0.35, "oh", 0.18, this.note(0, 12));
+    this.noise(0.2, 0.16, 1800, "lowpass", 300);
+  }
+
   // A boss is coming.
   roar() {
     this.voice(hz(-10), 1.1, "ah", 0.34, hz(-22), 0.2);

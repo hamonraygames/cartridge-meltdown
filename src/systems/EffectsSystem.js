@@ -138,6 +138,13 @@ export class EffectsSystem {
     }
   }
 
+  // An empty case, thrown out of the commando's gun.
+  spawnShell(x, y) {
+    const shards = this.ctx.state.effects.brokenShards;
+    if (shards.length >= MAX_BROKEN_SHARDS) shards.shift();
+    shards.push({ x, y, vx: -60 - Math.random() * 120, vy: -200 - Math.random() * 120, rot: 0, vRot: 18, size: 7, shell: true, color: "#ffc93a", life: 0.7, maxLife: 0.7 });
+  }
+
   // Floating words and numbers.
   spawnPopup(x, y, text, color, size) {
     const popups = this.ctx.state.effects.popups;

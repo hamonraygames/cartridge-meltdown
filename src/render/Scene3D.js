@@ -149,6 +149,24 @@ export function cloneMaterial(base) {
   return copy;
 }
 
+// Keeps one half of a model (side: 1 or -1), hollow like a chocolate egg.
+function cutInHalf(m, side) {
+  const shade = m.onBeforeCompile;
+  m.side = THREE.DoubleSide;
+  m.customProgramCacheKey = () => `${shade} cut`;
+  m.onBeforeCompile = (shader) => {
+    shade(shader);
+    shader.uniforms.cutSide = { value: side };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCut;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCut = position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCut;\nuniform float cutSide;")
+      .replace("#include <clipping_planes_fragment>", "if (cutSide * (vCut.y + vCut.x * 0.4) < 0.0) discard;")
+      .replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight = vec3(1.0, 0.86, 0.66);\n#include <opaque_fragment>");
+  };
+}
+
 const library = new Map(); // model name -> template
 const CLAY = new THREE.MeshStandardMaterial({ vertexColors: true, name: "clay" });
 CLAY.onBeforeCompile = toyShading;
@@ -269,6 +287,7 @@ export class Scene3D {
     for (const [mode, opacity] of [["", 1], ["ghost", 0.5]]) {
       for (const pool of this.models.values()) pool.used = 0;
       for (const name of library.keys()) this.model(name, GAME_W / 2, GAME_H / 2, 0, 1, { mode });
+      this.model("clay_dodo", GAME_W / 2, GAME_H / 2, 0, 1, { mode: "cut" });
       this.put(GEO.box, "#ffffff", 0, 0, 0, 1, 1, 1, { opacity });
       this.gl.render(this.scene, this.camera);
     }
@@ -349,6 +368,7 @@ export class Scene3D {
         m.transparent = true;
         m.opacity = 0.45;
       }
+      if (mode.startsWith("cut")) cutInHalf(m, mode === "cut" ? 1 : -1);
       this.variants.set(key, m);
     }
     return this.variants.get(key);
@@ -387,7 +407,7 @@ export class Scene3D {
     item.root.rotation.set(pitch, yaw, -rot);
     for (const mesh of item.meshes) {
       mesh.material = this.variant(mesh.userData.base, mode, tint);
-      for (const child of mesh.children) if (child.material === OUTLINE) child.visible = mode !== "ghost";
+      for (const child of mesh.children) if (child.material === OUTLINE) child.visible = mode !== "ghost" && !mode.startsWith("cut");
     }
     if (item.eyes) item.eyes.scale.y = (this.time + blink) % 3.4 < 0.12 ? 0.12 : 1;
     return item;
@@ -453,6 +473,7 @@ export class Scene3D {
       this.each(entities.pickups, (k) => this.pickup(k));
       if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
       if (state.phase === "PLAYING") this.player(state);
+      for (const k of state.player.kunai) this.model("kunai", k.x - Math.cos(k.rot) * 12, k.y - Math.sin(k.rot) * 12, 34, 15, { rot: k.rot, mode: k.fuse < 0.14 ? "flash" : "" });
       this.effects(state.effects, state.player);
     }
 
@@ -543,7 +564,7 @@ export class Scene3D {
   // Knocked-out enemies spin away and fall towards the camera.
   tumbler(t) {
     const near = Math.min(260, t.age * 260);
-    this.foe(t.archetype, t.x, t.y, near, t.r * 1.25, 0, { rot: t.rot, tint: t.tint, mode: t.age < 0.07 ? "flash" : "" });
+    this.foe(t.archetype, t.x, t.y, near, t.r * 1.25, 0, { rot: t.rot, tint: t.tint, mode: t.half ? (t.half > 0 ? "cut" : "cut2") : t.age < 0.07 ? "flash" : "" });
     if (t.hits > 0 && t.age < 0.5) this.batch.halo.add("#ffd36b", t.x, t.y, -20, t.r * 2.2 * (1 - t.age * 2));
   }
 
@@ -577,7 +598,7 @@ export class Scene3D {
     if (k.type === "item") {
       halo.add(k.kind.color, k.x, k.y, -10, 58 + Math.sin(this.time * 6) * 8);
       this.batch.ring.add("#ffffff", k.x, k.y, 4, 36 + Math.sin(this.time * 6) * 2);
-      this.model(k.kind.model, k.x, k.y, 20, 22, { rot: Math.sin(this.time * 3) * 0.2, yaw: Math.sin(this.time * 2) * 0.5, blink: 1 });
+      this.model(k.kind.model, k.x, k.y, 20, k.kind.head ? 27 : 22, { rot: Math.sin(this.time * 3) * 0.2, yaw: Math.sin(this.time * 2) * 0.5, blink: 1 });
       return;
     }
     halo.add(k.kind.color, k.x, k.y, -10, k.r * 2.1);
@@ -713,6 +734,21 @@ export class Scene3D {
       }
       return;
     }
+    if (b.kind === "kunai") {
+      halo.add("#a78bff", b.x, b.y, 6, 22);
+      this.model("kunai", b.x, b.y, 14, 15, { rot: ang });
+      return;
+    }
+    if (b.kind === "egg") {
+      halo.add("#ffcf3f", b.x, b.y, 6, 32);
+      this.model("fried_egg", b.x, b.y, 14, 17, { rot: this.time * 14 });
+      return;
+    }
+    if (b.kind === "tracer" || b.kind === "slug") {
+      shot.add("#ff8a1f", b.x, b.y, 10, 26, 6, ang);
+      shot.add("#fff6c8", b.x, b.y, 16, 20, 3, ang);
+      return;
+    }
     const [edge, core] = b.kind === "spread" ? ["#ff9d1a", "#fff3c4"] : ["#1fa8f0", "#e6fbff"];
     const long = b.kind === "lance" || b.kind === "parry" ? 19 : 14;
     halo.add(edge, b.x, b.y, 6, long * 1.5);
@@ -725,7 +761,8 @@ export class Scene3D {
     const { sides, color } = SHAPE_TIERS[p.tier];
     const px = p.x - p.recoilX;
     const aim = getEdgeAimTilt(p);
-    const r = p.visualR * (1 + p.giant * 3.2);
+    // A costume is worth a closer look.
+    const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1);
     const boost = p.overdriveTimer > 0;
 
     for (let i = 0; i < p.trail.length; i++) {
@@ -737,8 +774,9 @@ export class Scene3D {
     // After a hit or with full armour gone, the white ring turns into a warning.
     const danger = p.tier === 0 && !p.hasBubble;
     const cramped = p.giant < 0.05;
-    if (cramped) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
-    if (cramped) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
+    const ringed = cramped && !p.weapon?.head; // a costume has its timer ring
+    if (ringed) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
+    if (ringed || (cramped && danger)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
 
     if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0) return;
 
@@ -756,11 +794,12 @@ export class Scene3D {
     if (p.muzzleFlash > 0) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
 
     const pop = 1 + p.flipAnim * 0.14;
-    this.hero(sides, px, p.y, 5, r * 1.25, state.meta?.data.hat, {
+    this.hero(sides, px, p.y, 5, r * 1.25, p.weapon?.head || state.meta?.data.hat, {
       sx: pop * p.squashX, sy: pop * p.squashY, rot: aim * 0.65 + p.dir * 0.14,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
-      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : ""
+      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
+    if (p.weapon?.held) this.arms(p, px, r * 1.25);
     if (p.weapon?.id === "twin" && cramped) {
       const y = mirrorY(p.y);
       this.batch.halo.add(p.weapon.color, px, y, -10, r * 2.6);
@@ -785,12 +824,58 @@ export class Scene3D {
     }
   }
 
+  // What a costume holds in front of the hero.
+  arms(p, px, size) {
+    const { held } = p.weapon;
+    const x = px + size * 0.35, y = p.y + size * 0.42, z = size * 1.1;
+    if (p.roped || p.ropeEnd) this.rope(x, y, p.roped || p.ropeEnd);
+    if (held === "machine_gun" || held === "revolver") {
+      const c = Math.cos(p.armAim), n = Math.sin(p.armAim);
+      const kick = p.armFlash * size * 0.18;
+      this.model(held, x - c * kick, y - n * kick, z, size * 0.95, { rot: p.armAim, yaw: 0.12 });
+      if (p.armFlash <= 0) return;
+      const long = held === "revolver" ? 1.6 : 2;
+      const mx = x + c * size * long, my = y + n * size * long;
+      this.batch.halo.add("#ffb12e", mx, my, z, size * 1.7 * p.armFlash);
+      this.put(GEO.star, "#fff0a0", mx, my, z, size * 0.6 * p.armFlash, size * 0.6 * p.armFlash, 4, { rot: this.time * 40, glow: 1.4 });
+      return;
+    }
+    if (held === "frying_pan") {
+      this.model(held, x, y, z, size * 0.95, { rot: -1.1 + Math.min(1, p.armFlash) * 1.5, yaw: 0.12 });
+      return;
+    }
+    const swing = p.slash ? 1 - p.slash.left * 4 : 0;
+    this.model(held, x, y, z, size * (held === "kunai" ? 0.7 : 0.95), { rot: p.slash ? -1.7 + swing * 2.6 : held === "kunai" ? -0.6 + p.armFlash : -0.95, yaw: 0.12 });
+    if (!p.slash) return;
+    const { from, left } = p.slash;
+    const fade = Math.min(1, left * 9);
+    const tip = Math.max(from, px);
+    for (const [color, wide] of [["#4fc4ff", 46], ["#ffffff", 20]]) this.batch.halo.add(color, (from + tip) / 2, p.slash.y, 8, (tip - from) * 0.75, wide * fade);
+    this.model("slash", px + 4, p.slash.y, 60, 74, { sx: fade, rot: -0.5 + swing * 0.8 });
+  }
+
+  rope(x, y, end) {
+    const n = 7;
+    const at = (i) => [x + ((end.x - x) * i) / n, y + ((end.y - y) * i) / n + Math.sin((i / n) * Math.PI) * 10];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = at(i), [bx, by] = at(i + 1);
+      const long = Math.hypot(bx - ax, by - ay) / 2 + 1, rot = Math.atan2(by - ay, bx - ax);
+      this.batch.bolt.add("#5a2f1a", (ax + bx) / 2, (ay + by) / 2, 30, long + 1, 7, rot);
+      this.batch.bolt.add("#f0c878", (ax + bx) / 2, (ay + by) / 2, 38, long, 3.5, rot);
+    }
+    if (end.r) this.foe(end.archetype, end.x, end.y, 20, end.r * 1.25, 0, { rot: end.rot, tint: end.tint });
+    this.batch.ring.add("#f0c878", end.x, end.y, 50, (end.r || 18) * 1.15);
+  }
+
   hero(sides, x, y, z, scale, hat, options = {}) {
     this.model(`hero_${sides}`, x, y, z, scale, options);
     if (!hat) return;
     const { rot = 0, sy = 1, mode = "" } = options;
-    const up = HEAD[sides] * scale * sy;
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, scale, { rot: rot - 0.1, yaw: options.yaw, mode });
+    const cloth = hat === "headband" || hat === "hood";
+    const { hatSize = 1 } = options;
+    const up = cloth ? 0 : (HEAD[sides] + (hatSize - 1) * 0.5) * scale * sy;
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, cloth ? scale : scale * hatSize, cloth ? options : { rot: rot - 0.1, yaw: options.yaw, mode });
+    if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }
 
@@ -862,6 +947,10 @@ export class Scene3D {
     }
     for (const s of fx.brokenShards) {
       const size = s.size * Math.min(1, (s.life / s.maxLife) * 2);
+      if (s.shell) {
+        this.batch.shot.add(s.color, s.x, s.y, 45, size, 5, s.rot);
+        continue;
+      }
       this.batch.shards.add(s.color, s.x, s.y, 25, size, size, s.rot, s.rot * 1.7);
     }
     for (const part of fx.particles) {

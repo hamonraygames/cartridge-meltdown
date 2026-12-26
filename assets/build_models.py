@@ -848,9 +848,14 @@ tube(wizard, mat("#5a3fe0", 0.6), [(0, 0, 0), (-0.02, 0, 0.55), (-0.2, 0, 1.0), 
 tube(wizard, mat("#5a3fe0", 0.6), [(0, 0, -0.03), (0, 0, 0.05)], [0.78, 0.74], 24, caps=False)
 tube(wizard, metal("#ffcf3f", 0.35), [(0, 0, 0.07), (0, 0, 0.19)], [0.445, 0.41], 18, caps=False)
 plate(wizard, mat("#ffe14a", 0.3, 0.4), [(x * 0.15, z * 0.15) for x, z in five(1)], 0.08, (0.02, -0.36, 0.42))
-chef = empty("hat_chef")
-fuse(chef, mat("#ffffff", 0.8), [((x, 0, z), (r, r, r * 0.8)) for x, z, r in ((-0.32, 0.6, 0.34), (0.32, 0.6, 0.34), (0, 0.72, 0.4), (0, 0.4, 0.38))], 0.06)
-tube(chef, mat("#f1f4ff", 0.7), [(0, 0, 0), (0, 0, 0.36)], [0.42, 0.42], 20, caps=False)
+
+
+def chef_hat(parent):
+    fuse(parent, mat("#ffffff", 0.8), [((x, 0, z), (r, r, r * 0.8)) for x, z, r in ((-0.32, 0.6, 0.34), (0.32, 0.6, 0.34), (0, 0.72, 0.4), (0, 0.4, 0.38))], 0.06)
+    tube(parent, mat("#f1f4ff", 0.7), [(0, 0, 0), (0, 0, 0.36)], [0.42, 0.42], 20, caps=False)
+
+
+chef_hat(empty("hat_chef"))
 crown = empty("hat_crown")
 goldM = metal("#ffc21a", 0.22)
 ring(crown, goldM, (0, 0, 0.08), 0.46, 0.13, rot=(math.pi / 2, 0, 0))
@@ -858,15 +863,20 @@ for i in range(6):
     a = i / 6 * math.tau
     tube(crown, goldM, [(math.cos(a) * 0.46, math.sin(a) * 0.46, 0.1), (math.cos(a) * 0.54, math.sin(a) * 0.54, 0.62)], [0.17, 0.03], 8)
     ball(crown, mat(["#ff2a55", "#38d9ff", "#4fe88a"][i % 3], 0.2, 0.2), (math.cos(a) * 0.55, math.sin(a) * 0.55, 0.66), (0.09,) * 3, sub=2)
-cowboy = empty("hat_cowboy")
-leather = mat("#a8622c", 0.6)
-tube(cowboy, leather, [(0, 0, 0), (0, 0, 0.35), (0, 0, 0.62), (0, 0, 0.7)], [0.47, 0.42, 0.36, 0.2], 20, caps=False)
-for sx in (-1, 1):
-    ball(cowboy, leather, (sx * 0.2, 0, 0.62), (0.22, 0.34, 0.16), sub=3)
-    tube(cowboy, leather, [(0, 0, 0.02), (sx * 0.6, 0, 0.02), (sx * 0.98, 0, 0.26)], [0.2, 0.17, 0.09], 12)
-ball(cowboy, leather, (0, 0, 0.02), (0.82, 0.62, 0.09))
-tube(cowboy, mat("#e8323c", 0.5), [(0, 0, 0.09), (0, 0, 0.22)], [0.48, 0.46], 20, caps=False)
-plate(cowboy, metal("#ffcf3f", 0.3), [(x * 0.17, z * 0.17) for x, z in five(1)], 0.08, (0, -0.49, 0.18))
+
+
+def cowboy_hat(parent):
+    leather = mat("#a8622c", 0.6)
+    tube(parent, leather, [(0, 0, 0), (0, 0, 0.35), (0, 0, 0.62), (0, 0, 0.7)], [0.47, 0.42, 0.36, 0.2], 20, caps=False)
+    for sx in (-1, 1):
+        ball(parent, leather, (sx * 0.2, 0, 0.62), (0.22, 0.34, 0.16), sub=3)
+        tube(parent, leather, [(0, 0, 0.02), (sx * 0.6, 0, 0.02), (sx * 0.98, 0, 0.26)], [0.2, 0.17, 0.09], 12)
+    ball(parent, leather, (0, 0, 0.02), (0.82, 0.62, 0.09))
+    tube(parent, mat("#e8323c", 0.5), [(0, 0, 0.09), (0, 0, 0.22)], [0.48, 0.46], 20, caps=False)
+    plate(parent, metal("#ffcf3f", 0.3), [(x * 0.17, z * 0.17) for x, z in five(1)], 0.08, (0, -0.49, 0.18))
+
+
+cowboy_hat(empty("hat_cowboy"))
 cake = empty("hat_cake")
 tube(cake, mat("#ffb3d1", 0.6), [(0, 0, 0), (0, 0, 0.42)], [0.56, 0.54], 22, caps=False)
 ball(cake, mat("#fffaf0", 0.5), (0, 0, 0.42), (0.6, 0.58, 0.13))
@@ -879,6 +889,133 @@ ball(cake, glow("#ffd23f"), (0, 0, 1.06), (0.11, 0.11, 0.17), sub=2)
 halo = empty("hat_halo")
 ring(halo, glow("#ffe98a"), (0, 0, 0.42), 0.55, 0.1, rot=(math.pi / 2 - 0.35, 0, 0))
 HATS = ["hat_party", "hat_propeller", "hat_chef", "hat_viking", "hat_top", "hat_wizard", "hat_crown", "hat_cowboy", "hat_cake", "hat_halo"]
+
+# ---------------------------------------------------------------- costumes: headgear, arms, and both together as the pickup
+def tails(parent, color, x, z, moving=None):
+    """Two loose ends of cloth behind a knot. With a name they become parts the game can flutter."""
+    ball(parent, mat(color, 0.6), (x, 0, z), (0.16, 0.2, 0.16), sub=2)
+    for side, drop in (("wingL", 0.06), ("wingR", -0.3)):
+        end = empty(f"{moving}__{side}", parent, (x, 0, z)) if moving else parent
+        dx, dz = (0, 0) if moving else (x, z)
+        plate(end, mat(color, 0.6), [(dx, dz + 0.1), (dx - 0.5, dz + 0.2 + drop), (dx - 1.05, dz + 0.16 + drop), (dx - 0.92, dz + drop),
+                                     (dx - 1.08, dz - 0.16 + drop), (dx - 0.5, dz - 0.08 + drop), (dx, dz - 0.1)], 0.1)
+
+
+def headband(parent, moving=None):
+    band = ring(parent, mat("#f0283c", 0.55), (0, 0, 0.68), 0.7, 0.07, rot=(math.pi / 2, 0, 0), squash=0.92)
+    band.scale = (1, 2.0, 1)
+    tails(parent, "#f0283c", -0.76, 0.68, moving)
+
+
+def machine_gun(parent):
+    steel, dark = metal("#7d86a8", 0.3), mat("#38304f", 0.45)
+    slab(parent, dark, 1.0, 0.42, 0.36, (0.1, 0, 0))
+    slab(parent, mat("#5f8a4a", 0.6), 0.5, 0.46, 0.4, (0.1, -0.04, -0.36))
+    tube(parent, steel, [(0.55, 0, 0.04), (1.35, 0, 0.04)], [0.17, 0.17], 14, caps=False)
+    for x in (0.72, 0.92, 1.12):
+        ring(parent, dark, (x, 0, 0.04), 0.18, 0.035, rot=(0, 0, math.pi / 2))
+    tube(parent, dark, [(1.3, 0, 0.04), (1.75, 0, 0.04)], [0.09, 0.09], 12, caps=False)
+    tube(parent, steel, [(1.66, 0, 0.04), (1.86, 0, 0.04)], [0.12, 0.16], 14, caps=False)
+    plate(parent, mat("#a8622c", 0.6), [(-0.36, 0.14), (-0.36, -0.12), (-0.95, -0.32), (-0.95, 0.1)], 0.24)
+    tube(parent, dark, [(-0.2, 0, 0.26), (0.0, 0, 0.42), (0.34, 0, 0.42), (0.46, 0, 0.24)], [0.05] * 4, 8)
+    for i in range(7):  # the ammo belt
+        a = i / 6
+        x, z = 0.0 - 0.75 * a, 0.02 - 1.0 * a + 0.42 * a * a
+        tube(parent, metal("#ffc21a", 0.25), [(x - 0.03, -0.24, z + 0.11), (x + 0.03, -0.42, z - 0.05)], [0.075, 0.05], 8)
+
+
+def kabuto(parent):
+    lacquer, trim = mat("#c4243c", 0.35), metal("#ffc93a", 0.22)
+    ball(parent, mat("#3b3f7a", 0.35), (0, 0, 0.06), (0.62, 0.58, 0.5))
+    for z, r in ((0.0, 0.66), (-0.13, 0.78), (-0.26, 0.9)):
+        tube(parent, lacquer, [(0, 0, z + 0.1), (0, 0, z - 0.05)], [r - 0.1, r], 24, caps=False)
+    ring(parent, trim, (0, 0, 0.09), 0.61, 0.06, rot=(math.pi / 2, 0, 0))
+    ball(parent, trim, (0, 0, 0.58), (0.1, 0.1, 0.1), sub=2)
+    for sx in (-1, 1):
+        plate(parent, trim, [(sx * 0.04, 0.14), (sx * 0.34, 0.42), (sx * 0.5, 0.78), (sx * 0.48, 1.22), (sx * 0.76, 0.76), (sx * 0.6, 0.32), (sx * 0.28, 0.06)][::sx], 0.12, (0, -0.6, 0.06))
+    disc(parent, trim, 0.17, 0.14, (0, -0.64, 0.2))
+
+
+def katana(parent):
+    tube(parent, mat("#3b3f7a", 0.6), [(-0.42, 0, -0.03), (0.2, 0, 0)], [0.1, 0.1], 10)
+    for x in (-0.3, -0.14, 0.02):
+        ring(parent, mat("#fff4dc", 0.5), (x, 0, -0.02), 0.1, 0.025, rot=(0, 0.5, math.pi / 2))
+    ring(parent, metal("#ffc93a", 0.22), (0.24, 0, 0), 0.15, 0.07, rot=(0, 0, math.pi / 2))
+    spine = [(0.26 + i * 0.25, 0.1 + 0.018 * i * i / 2) for i in range(8)]
+    edge = [(x + 0.03, z - 0.2 + 0.004 * i) for i, (x, z) in enumerate(spine)]
+    plate(parent, metal("#e4ecff", 0.15), spine + [(2.3, 0.62)] + edge[::-1], 0.1)
+    plate(parent, glow("#dff6ff"), [(x, z + 0.07) for x, z in edge] + [(2.26, 0.58)] + edge[::-1], 0.13)
+
+
+def hood(parent, moving=None):
+    cloth = mat("#4a4fa0", 0.7)
+    for cut, keep in ((0.46, 1), (-0.1, -1)):  # open around the eyes
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+        bmesh.ops.scale(bm, vec=(0.98, 0.76, 1.0), verts=bm.verts)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, cut), plane_no=(0, 0, keep), clear_inner=True)
+        obj(bm, parent, cloth)
+        ring(parent, mat("#7f86e0", 0.6), (0, 0, cut), 0.98 * math.sqrt(1 - cut * cut), 0.055, rot=(math.pi / 2, 0, 0), squash=0.78)
+    tails(parent, "#4a4fa0", -0.92, 0.46, moving)
+
+
+def kunai(parent):
+    plate(parent, metal("#dfe6ff", 0.18), [(1.2, 0), (0.24, 0.36), (0.0, 0), (0.24, -0.36)], 0.2)
+    plate(parent, mat("#ffffff", 0.3, 0.3), [(1.02, 0.02), (0.3, 0.24), (0.2, 0.02)], 0.24)
+    tube(parent, mat("#3a2f66", 0.6), [(0.08, 0, 0), (-0.62, 0, 0)], [0.11, 0.11], 10)
+    ring(parent, metal("#dfe6ff", 0.2), (-0.82, 0, 0), 0.2, 0.07)
+
+
+def fried_egg(parent, x=0, y=0, k=1.0):
+    fuse(parent, mat("#fffdf4", 0.4), [((x + dx * k, y, z * k), (r * k, 0.16 * k, r * k)) for dx, z, r in
+                                       ((0, 0, 0.62), (0.44, 0.24, 0.4), (-0.4, 0.34, 0.38), (-0.3, -0.42, 0.42), (0.36, -0.4, 0.36))], 0.06 * k)
+    ball(parent, mat("#ffb51f", 0.2), (x, y - 0.14 * k, 0), (0.36 * k, 0.22 * k, 0.36 * k))
+    ball(parent, mat("#ffffff", 0.2, 0.5), (x - 0.12 * k, y - 0.34 * k, 0.14 * k), (0.08 * k, 0.04 * k, 0.06 * k), sub=2)
+
+
+def frying_pan(parent):
+    iron = mat("#4a4468", 0.35)
+    tube(parent, mat("#d9483a", 0.5), [(-0.3, 0, 0), (0.55, 0, 0)], [0.12, 0.09], 12)
+    disc(parent, iron, 0.74, 0.26, (1.25, 0, 0))
+    ring(parent, metal("#aab2d0", 0.25), (1.25, -0.08, 0), 0.72, 0.08)
+    fried_egg(parent, 1.25, -0.2, 0.6)
+
+
+def revolver(parent):
+    steel = metal("#c3cbe6", 0.22)
+    plate(parent, mat("#8a4a26", 0.55), [(0.12, 0.08), (-0.26, 0.12), (-0.5, -0.62), (-0.12, -0.68)], 0.24)
+    slab(parent, steel, 0.7, 0.34, 0.26, (0.2, 0, 0.12))
+    tube(parent, steel, [(0.5, 0, 0.2), (1.45, 0, 0.2)], [0.12, 0.12], 14, caps=False)
+    tube(parent, metal("#8790b5", 0.3), [(0.06, 0, 0.12), (0.5, 0, 0.12)], [0.24, 0.24], 8, caps=False)
+    tube(parent, steel, [(-0.14, 0, 0.24), (-0.28, 0, 0.44)], [0.07, 0.05], 8)
+    ring(parent, steel, (0.16, 0, -0.18), 0.15, 0.04)
+
+
+def costume(name, head, head_at, arms, arms_at, arms_turn, size=0.8):
+    root = empty(name)
+    for part, build, loc, turn, scale in (("arms", arms, arms_at, arms_turn, size), ("head", head, head_at, 0, 0.95)):
+        holder = empty(f"{name}__{part}", root, loc)
+        holder.rotation_euler, holder.scale = (0, turn, 0), (scale,) * 3
+        build(holder)
+
+
+headband(empty("headband"), "headband")
+hood(empty("hood"), "hood")
+for build in (machine_gun, kabuto, katana, kunai, fried_egg, frying_pan, revolver):
+    build(empty(build.__name__))
+costume("pow_commando", headband, (0.3, -0.1, -0.1), machine_gun, (-0.25, -0.3, -0.3), -0.35, 0.85)
+costume("pow_samurai", kabuto, (0, -0.5, 0.0), katana, (-0.85, 0, -0.75), -0.5, 0.95)
+costume("pow_ninja", hood, (0, 0.1, 0.15), kunai, (-0.3, -0.95, -0.35), -0.6, 0.85)
+costume("pow_chef", chef_hat, (0.1, 0, 0.05), frying_pan, (-0.95, -0.4, -0.7), -0.25, 0.9)
+costume("pow_cowboy", cowboy_hat, (0, 0, 0.15), revolver, (-0.45, -0.4, -0.55), -0.2, 0.95)
+
+slash = empty("slash")
+for color, thin, y in (("#8fe0ff", 0.42, 0.05), ("#ffffff", 0.24, -0.05)):
+    arc = [i / 20 * 2.7 - 1.35 for i in range(21)]
+    outer = [(math.cos(a), math.sin(a)) for a in arc]
+    inner = [(math.cos(a) - thin * math.cos(a / 1.35 * math.pi / 2), math.sin(a) * 0.98) for a in arc[1:-1]]
+    plate(slash, glow(color), outer + inner[::-1], 0.04, (0, y, 0))
+COSTUMES = ["pow_commando", "pow_samurai", "pow_ninja", "pow_chef", "pow_cowboy"]
 
 # ---------------------------------------------------------------- letters and capsules
 STROKES = {
@@ -1266,9 +1403,9 @@ for name in ICONS + FACES + [f"hero_{n}" for n in HEROES] + ["coin", "gunship", 
     render(os.path.join(here, "icons", f"{name}.png"), 160, 160)
     o.location = (0, 0, 500)
 
-# The sticker album (STICKERS in config.js) and the letters: framed to fit.
+# The sticker album (STICKERS in config.js), the letters and the costumes: framed to fit.
 for name in ["clay_dodo", "ptero", "tiki", "shelly", "egg", "disco_bot", "mirror_ball", "jelly", "speaker", "bloater", "santa_chicken", "ginger_tank",
-             "penguin", "gift", "snowman", "glitch", "storm", "crt", "cartridge", "capsule"] + [f"letter_{c}" for c in STROKES]:
+             "penguin", "gift", "snowman", "glitch", "storm", "crt", "cartridge", "capsule"] + [f"letter_{c}" for c in STROKES] + COSTUMES:
     o = bpy.data.objects[name]
     points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" for c in m.bound_box]
     left, right, low, high = (f(p[i] for p in points) for i in (0, 2) for f in (min, max))

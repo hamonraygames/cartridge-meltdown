@@ -1,5 +1,5 @@
 // Fruit trails, power stars and the weapons they give.
-import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
+import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 
 const TRAIL_SPEED = 430;
@@ -62,6 +62,11 @@ export class PickupSystem {
     const { tier } = this.ctx.state.player;
     const kind = tier < 2 && random() < 0.6 ? ITEMS[0] : ITEMS[Math.floor(random() * ITEMS.length)];
     this.floatIn("item", { kind });
+  }
+
+  spawnCostume() {
+    const others = COSTUMES.filter((c) => c !== this.ctx.state.player.weapon);
+    this.floatIn("item", { kind: others[Math.floor(random() * others.length)] });
   }
 
   floatIn(type, extra) {
@@ -176,7 +181,7 @@ export class PickupSystem {
 
   shootStar(star) {
     const { playerBullets } = this.ctx.state.entities;
-    const j = playerBullets.findIndex((b) => Math.hypot(b.x - star.x, b.y - star.y) < star.r + b.r + 6);
+    const j = playerBullets.findIndex((b) => b.kind !== "tracer" && Math.hypot(b.x - star.x, b.y - star.y) < star.r + b.r + 6);
     if (j < 0) return;
     if (!playerBullets[j].pierce) playerBullets.splice(j, 1);
     this.changeStar(star);
@@ -211,9 +216,10 @@ export class PickupSystem {
   }
 
   takeItem(kind) {
-    const { state: s, combat, game } = this.ctx;
+    const { state: s, combat, costumes, game } = this.ctx;
     const p = s.player;
-    if (kind.id === "life") combat.gainTier();
+    if (kind.head) costumes.arm(kind);
+    else if (kind.id === "life") combat.gainTier();
     else if (kind.id === "shield") combat.grantBubble();
     else if (kind.time) p[kind.id] = kind.time;
     else combat.blastAll();
@@ -269,10 +275,8 @@ export class PickupSystem {
   }
 
   takeWeapon(star) {
-    const s = this.ctx.state;
     const weapon = WEAPONS[star.weapon];
-    s.player.weapon = weapon;
-    s.player.weaponTimer = weapon.time;
+    this.ctx.costumes.arm(weapon);
     this.celebrate(weapon);
   }
 }
