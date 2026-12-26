@@ -191,6 +191,14 @@ export const WEAPONS = [
   { id: "twin", name: "TWIN!", color: "#7dff8a", time: 11 }
 ];
 
+// Caught like an item, worn in the weapon slot. What each one does is in Costumes.js.
+// tap: the Costumes method that replaces your shot.
+export const COSTUMES = [
+  { id: "commando", name: "COMMANDO!", hint: "YOUR GUN FIRES BY ITSELF", model: "pow_commando", color: "#ff4a3a", time: 9, head: "headband", held: "machine_gun" },
+  { id: "samurai", name: "SAMURAI!", hint: "TAP TO DASH AND SLASH", model: "pow_samurai", color: "#7fdcff", time: 10, head: "kabuto", held: "katana", tap: "slash" },
+  { id: "ninja", name: "NINJA!", hint: "KUNAI STICK, THEN BURST", model: "pow_ninja", color: "#a78bff", time: 10, head: "hood", held: "kunai", tap: "throwKunai" }
+];
+
 export const HATS = [
   { id: "hat_party", fruit: 60 },
   { id: "hat_propeller", fruit: 200 },

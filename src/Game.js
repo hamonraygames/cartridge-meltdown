@@ -37,6 +37,7 @@ import { InputController } from "./systems/InputController.js";
 import { CombatSystem, createPlayer } from "./systems/CombatSystem.js";
 import { EncounterSystem } from "./systems/EncounterSystem.js";
 import { PickupSystem } from "./systems/PickupSystem.js";
+import { Costumes } from "./systems/Costumes.js";
 import { BossTricks } from "./systems/BossTricks.js";
 import { Meta, today } from "./systems/Meta.js";
 import { Renderer } from "./render/Renderer.js";
@@ -223,12 +224,14 @@ export class Game {
     this.encounters = new EncounterSystem(gameCtx);
     this.pickups = new PickupSystem(gameCtx);
     this.tricks = new BossTricks(gameCtx);
+    this.costumes = new Costumes(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
     gameCtx.fx = this.fx;
     gameCtx.combat = this.combat;
     gameCtx.encounters = this.encounters;
     gameCtx.pickups = this.pickups;
     gameCtx.tricks = this.tricks;
+    gameCtx.costumes = this.costumes;
 
     // --- persistence + share button ---
     this.meta = new Meta();
