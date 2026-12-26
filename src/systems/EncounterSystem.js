@@ -1257,7 +1257,7 @@ export class EncounterSystem {
     } else if (t === "admiral") {
       if (patternIdx % 2 === 0) {
         // Rows of spikes that roll like waves.
-        boss.attackStepTimer = 0.95 / paceMult;
+        boss.attackStepTimer = 0.78 / paceMult;
         const odd = boss.attackTick % 2;
         const rows = odd ? [172, 304, 436] : [106, 238, 370, 482];
         rows.forEach((y, i) => {
@@ -1268,23 +1268,27 @@ export class EncounterSystem {
         boss.attackStepTimer = 1.2 / paceMult;
         spawnClusterBomb(TOP_BOUND + 90 + random() * (BOTTOM_BOUND - TOP_BOUND - 180));
         const aim = Math.atan2(p.y - boss.y, p.x - boss.x);
-        combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim) * speedBase, vy: Math.sin(aim) * speedBase, r: 8 });
+        for (const turn of [-0.18, 0, 0.18]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim + turn) * speedBase, vy: Math.sin(aim + turn) * speedBase, r: 8 });
+        }
       }
     } else if (t === "hoo_door") {
       if (patternIdx % 2 === 0) {
         // Hoots: a column of spikes with an opening that wanders up and down.
-        boss.attackStepTimer = 1.5 / paceMult;
-        const gap = GAME_H / 2 + Math.sin(boss.attackTick * 1.1 + boss.loop) * 110;
+        boss.attackStepTimer = 1.15 / paceMult;
+        const gap = GAME_H / 2 + Math.sin(boss.attackTick * 1.9 + boss.loop) * 130;
         for (let y = TOP_BOUND + 14; y < BOTTOM_BOUND; y += 44) {
-          if (Math.abs(y - gap) > 82) combat.addEnemyBullet({ x: boss.x - 50, y, vx: -speedBase * 0.9, vy: 0, r: 8 });
+          if (Math.abs(y - gap) > 72) combat.addEnemyBullet({ x: boss.x - 50, y, vx: -speedBase * 0.9, vy: 0, r: 8 });
         }
         if (boss.attackTick % 2) combat.addEnemyBullet({ x: boss.x - 50, y: gap, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
         sfx.hoot();
       } else {
         // The letter box is full of bats.
-        boss.attackStepTimer = 0.9 / paceMult;
+        boss.attackStepTimer = 0.72 / paceMult;
         spawnBat(this.ctx, { x: boss.x - 40, y: boss.attackTick % 2 ? p.y : TOP_BOUND + 70 + random() * 300, hp: 1, r: 17 });
-        if (boss.attackTick % 3 === 2) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase, vy: ((p.y - boss.y) / (boss.x - p.x)) * speedBase, r: 8 });
+        for (const drift of boss.attackTick % 2 ? [-60, 60] : [0]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase, vy: ((p.y - boss.y) / (boss.x - p.x)) * speedBase + drift, r: 8 });
+        }
       }
     } else if (t === "pharaoh") {
       if (patternIdx % 2 === 0) {
@@ -1307,9 +1311,9 @@ export class EncounterSystem {
       }
     } else if (t === "chef") {
       if (patternIdx % 2 === 0) {
-        // Rings of spikes, donut style: go around them.
-        boss.attackStepTimer = 1.25 / paceMult;
-        const y = GAME_H / 2 + [-110, 110, 0][boss.attackTick % 3];
+        // Rings of spikes, donut style, right at you: go around them.
+        boss.attackStepTimer = 0.9 / paceMult;
+        const y = Math.max(TOP_BOUND + 70, Math.min(BOTTOM_BOUND - 70, p.y));
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
           combat.addEnemyBullet({ x: boss.x - 90 + Math.cos(a) * 62, y: y + Math.sin(a) * 62, vx: -speedBase * 0.95, vy: 0, r: 8 });
@@ -1317,8 +1321,8 @@ export class EncounterSystem {
         combat.addEnemyBullet({ x: boss.x - 90, y, vx: -speedBase * 0.95, vy: 0, r: 10.5, isParryOrb: true });
       } else {
         // Cookies in the air.
-        boss.attackStepTimer = 0.85 / paceMult;
-        for (const reach of boss.attackTick % 2 ? [0.7, 1] : [0.85, 1.15]) lob(this.ctx, boss.x - 40, boss.y - 60, reach);
+        boss.attackStepTimer = 0.75 / paceMult;
+        for (const reach of boss.attackTick % 2 ? [0.7, 1, 1.3] : [0.85, 1.15]) lob(this.ctx, boss.x - 40, boss.y - 60, reach);
         sfx.pop(2);
       }
     } else if (t === "mecha_rooster") {

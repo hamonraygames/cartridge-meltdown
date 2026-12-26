@@ -366,6 +366,7 @@ export const ERAS = [
 export function isEnemyVulnerable(e) {
   if (e.stage === "ENTER") return false;
   if (e.x > GAME_W - 44) return false;
+  if (e.y > BOTTOM_BOUND + e.r) return false; // under the floor
   return true;
 }
 
