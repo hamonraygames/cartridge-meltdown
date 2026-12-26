@@ -120,7 +120,10 @@ export const SPECIALS = {
   cauldron: { hp: 6, r: 31 }, // cooks up bats until it is gone
   scarab: { hp: 2.2, r: 25 }, // rolls across, bouncing off floor and ceiling
   cobra: { hp: 2.6, r: 25 }, // pops up out of the sand, spits and ducks
-  sphinx: { hp: 2.4, r: 28 } // takes aim, then fires a very fast spike
+  sphinx: { hp: 2.4, r: 28 }, // takes aim, then fires a very fast spike
+  donut: { hp: 2.2, r: 25 }, // loops out to you and back
+  popcorn: { hp: 2.4, r: 27 }, // lobs kernels that fall on you
+  dough: { hp: 5, r: 23 } // rises until it bursts
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -147,7 +150,8 @@ export const STICKERS = [
   [["glitch", "Glitch"], ["bandit", "Bandit"], ["storm", "Grump Cloud"], ["crt", "Old Telly"], ["cartridge", "Cartridge"], ["perfect_circle", "The Circle"]],
   [["squeaky", "Squeaky"], ["soap", "Slippy"], ["puffin", "Puffin"], ["plunger", "Plungy"], ["toy_boat", "Tiny Boat"], ["admiral", "Admiral Squeak"]],
   [["boo_hen", "Boo Hen"], ["bones", "Rattles"], ["spider", "Sir Dangle"], ["cauldron", "Bad Soup"], ["pumpkin", "Grumpkin"], ["hoo_door", "Hoo's There"]],
-  [["mummy_ibis", "Mummy Ibis"], ["scarab", "Rollo"], ["cobra", "Sssid"], ["sphinx", "Hensphinx"], ["camel", "Gary"], ["pharaoh", "Pharaoh Nugget"]]
+  [["mummy_ibis", "Mummy Ibis"], ["scarab", "Rollo"], ["cobra", "Sssid"], ["sphinx", "Hensphinx"], ["camel", "Gary"], ["pharaoh", "Pharaoh Nugget"]],
+  [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -190,6 +194,8 @@ export const GOALS = [
   { id: "hoo1", icon: "hoo_door", text: "Get past Hoo's There", foe: "hoo_door", need: 1, fruit: 80 },
   { id: "scarab1", icon: "scarab", text: "Stop 12 rolling scarabs", foe: "scarab", need: 12, fruit: 60 },
   { id: "pharaoh1", icon: "pharaoh", text: "Beat Pharaoh Nugget", foe: "pharaoh", need: 1, fruit: 80 },
+  { id: "dough1", icon: "dough", text: "Flatten 8 lumps of dough", foe: "dough", need: 8, fruit: 60 },
+  { id: "chef1", icon: "chef", text: "Beat Chef Peckish", foe: "chef", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -319,6 +325,15 @@ export const ERAS = [
     bossName: "PHARAOH NUGGET",
     accent: "#ffc23a",
     bpm: 122
+  },
+  {
+    id: 7,
+    name: "BAD BAKERY",
+    flock: { walker: "muffin", flyer: "muffin", core: "donut" },
+    bossType: "chef",
+    bossName: "CHEF PECKISH",
+    accent: "#ff8fc0",
+    bpm: 150
   }
 ];
 

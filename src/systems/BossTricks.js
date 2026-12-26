@@ -5,6 +5,7 @@
 //   pump   know when to stop: blow the duck up, but not too far
 //   knock  keep the beat: knock on the door the way it knocks
 //   jars   keep your eye on it: which jar has the golden egg?
+//   stack  let go at the right time: drop pancakes on the chef's hat
 import { GAME_W, GAME_H, PARRY_RADIUS, random } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -12,6 +13,9 @@ const STARE_WARN = 1.1;
 const STARE_WATCH = 2;
 const MASH_TAPS = 18;
 const MASH_TIME = 6;
+const STACK_NEED = 5;
+const STACK_MISSES = 3;
+const STACK_SLACK = 44; // how far off the middle a pancake may land
 const JAR_SWAPS = 4;
 const SWAP_TIME = 0.55;
 const JAR_STEP = 0.75; // seconds the light stays on one jar
@@ -50,6 +54,7 @@ export class BossTricks {
     if (boss.bossType === "admiral") this.startPump(boss);
     else if (boss.bossType === "hoo_door") this.startKnock(boss);
     else if (boss.bossType === "pharaoh") this.startJars(boss);
+    else if (boss.bossType === "chef") this.startStack(boss);
     else this.startStare(boss);
     return true;
   }
@@ -86,6 +91,13 @@ export class BossTricks {
     this.shout("WATCH THE EGG!", "#ffcf4a", 64);
   }
 
+  // The next pancake swings from side to side (x) until you tap; then it falls (drop, 0 to 1).
+  startStack(boss) {
+    boss.trick = { kind: "stack", steers: true, tower: [], misses: 0, swing: 0, x: 0, drop: 0, left: 14 };
+    this.ctx.sfx.shapeUp();
+    this.shout("DROP IT ON HIM!", "#ffd9a0", 60);
+  }
+
   // The trick worked: a big hit, and time for more.
   win(boss, word, color, score) {
     const { state: s, fx, sfx, pickups, game } = this.ctx;
@@ -113,9 +125,9 @@ export class BossTricks {
   }
 
   // Flies the ship to a place in front of the boss and holds it there.
-  steer(boss, gap, dt) {
+  steer(boss, gap, dt, y = GAME_H / 2) {
     const { player: p } = this.ctx.state;
-    boss.y += (GAME_H / 2 - boss.y) * Math.min(1, dt * 5);
+    boss.y += (y - boss.y) * Math.min(1, dt * 5);
     p.x += (boss.x - gap - p.x) * Math.min(1, dt * 9);
     p.y += (boss.y - p.y) * Math.min(1, dt * 9);
   }
@@ -163,6 +175,12 @@ export class BossTricks {
       return true;
     } else if (t.kind === "jars") {
       if (t.light >= 0 && t.picked === undefined) this.pickJar(t);
+      return true;
+    } else if (t.kind === "stack") {
+      if (!t.drop) {
+        t.drop = 0.01;
+        sfx.slip();
+      }
       return true;
     }
     return false;
@@ -251,6 +269,7 @@ export class BossTricks {
     else if (t.kind === "pump") this.updatePump(boss, t, dt);
     else if (t.kind === "knock") this.updateKnock(boss, t, dt);
     else if (t.kind === "jars") this.updateJars(boss, t, dt);
+    else if (t.kind === "stack") this.updateStack(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -379,6 +398,35 @@ export class BossTricks {
       boss.trick = null;
       this.shout("TOO SLOW!", "#ff5fd2", 64);
     }
+  }
+
+  updateStack(boss, t, dt) {
+    const { sfx, fx } = this.ctx;
+    this.steer(boss, 330, dt, GAME_H / 2 + 80);
+    t.left -= dt;
+    if (!t.drop) {
+      t.swing += dt * (2.5 + t.tower.length * 0.25);
+      t.x = Math.sin(t.swing) * 150;
+      if (t.left > 0) return;
+      boss.trick = null;
+      this.shout("GONE COLD!", "#ff5fd2", 64);
+      return;
+    }
+    t.drop += dt * 3;
+    if (t.drop < 1) return;
+    t.drop = 0;
+    if (Math.abs(t.x) > STACK_SLACK) {
+      sfx.shieldClink();
+      if (++t.misses >= STACK_MISSES) this.lose(boss, "HE ATE THEM!");
+      return;
+    }
+    t.tower.push(t.x);
+    boss.squash = 1.5;
+    sfx.plop();
+    sfx.starChange(t.tower.length);
+    fx.triggerShake(0.12, 5);
+    this.ctx.game.addScore(300);
+    if (t.tower.length >= STACK_NEED) this.win(boss, "PANCAKED!", "#ffd9a0", 4000);
   }
 
   updateMash(boss, t, dt) {

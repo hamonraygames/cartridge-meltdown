@@ -464,6 +464,152 @@ for x, h, r, c in ((0, 2.3, 0.4, "#ff8a2a"), (-0.28, 1.9, 0.24, "#ff8a2a"), (0.3
 
 NILE = "mummy_ibis scarab cobra sphinx pharaoh camel"
 
+# ---------------------------------------------------------------- the bad bakery
+icing, mint, choco, dough_, sponge = mat("#ff8fc0", 0.35), mat("#7fe0c0", 0.4), mat("#7a4228", 0.45), mat("#ffe2ad", 0.6), mat("#e8a85a", 0.75)
+SPRINKLES = ["#ffd23f", "#4ec9ff", "#ff4f7a", "#7dff8a", "#fffdf6"]
+
+
+def sprinkles(root, spots, size=0.05):
+    for i, (x, y, z) in enumerate(spots):
+        a = i * 1.9
+        tube(root, mat(SPRINKLES[i % 5], 0.4), [(x - math.cos(a) * 0.08, y, z - math.sin(a) * 0.08), (x + math.cos(a) * 0.08, y, z + math.sin(a) * 0.08)], [size, size], 6)
+
+
+muffin = empty("muffin")
+for i in range(16):  # paper case with folds
+    a = i / 16 * math.tau
+    tube(muffin, mat("#4ec9c0" if i % 2 else "#fffdf6", 0.6), [(math.cos(a) * 0.46, math.sin(a) * 0.46, -0.86), (math.cos(a) * 0.7, math.sin(a) * 0.7, -0.1)], [0.12, 0.17], 6)
+ball(muffin, mat("#ffd23f", 0.6), (0, 0, 0.1), (0.72, 0.68, 0.56), 0.03)
+for z, r in ((0.5, 0.5), (0.72, 0.36), (0.92, 0.2)):
+    ball(muffin, icing, (-0.04, 0, z), (r, r, r * 0.52), 0.03)
+ball(muffin, mat("#e8283c", 0.2), (-0.04, 0, 1.12), (0.15, 0.15, 0.15), sub=2)
+eyes(muffin, (0.2, -0.6, 0.18), ((-0.21, 0.21), (0.23, 0.2)), lid="#e0a92a", iris="#d4387a", frown=0.1)
+tube(muffin, mat("#ff8a2a", 0.4), [(0.52, -0.4, 0.02), (1.0, -0.46, -0.08)], [0.18, 0.03], 10)
+sprinkles(muffin, [(-0.34, -0.36, 0.56), (0.06, -0.5, 0.6), (0.24, -0.3, 0.76), (-0.2, -0.28, 0.82)], 0.035)
+legs(muffin, 0, -0.78, 0.24)
+wings(muffin, -0.4, 0.62, 0.02, [(0.24, 0.12), (-0.2, 0.26), (-0.66, 0.28), (-0.54, 0.02), (-0.2, -0.22), (0.16, -0.14)], "#ffe06a", 0.14)
+
+donut = empty("donut")
+ring(donut, sponge, (0, 0, 0), 0.66, 0.34)
+ring(donut, mat("#5a7dff", 0.3), (0, -0.1, 0), 0.66, 0.31)
+sprinkles(donut, [(math.cos(a) * r, -0.41, math.sin(a) * r) for a, r in ((0.3, 0.7), (1.0, 0.6), (1.6, 0.74), (3.3, 0.72), (4.0, 0.6), (4.6, 0.7), (5.3, 0.62), (5.9, 0.76))])
+eyes(donut, (0.0, -0.46, 0.5), ((-0.27, 0.24), (0.27, 0.23)), lid="#3f5fd6", iris="#d4387a", frown=0.12)
+tube(donut, ink, [(-0.2, -0.42, -0.6), (0.02, -0.44, -0.7), (0.26, -0.42, -0.58)], [0.035, 0.05, 0.035], 8)
+for dx in (-0.06, 0.12):
+    plate(donut, white, [(-0.05, 0.06), (0.05, 0.06), (0, -0.07)][::-1], 0.05, (dx, -0.47, -0.7))
+
+pop = empty("popcorn")
+box = [(-0.62, 0.3), (0.62, 0.3), (0.46, -0.98), (-0.46, -0.98)]
+plate(pop, white, box[::-1], 0.8)
+for x in (-0.42, 0.0, 0.42):
+    plate(pop, mat("#8a4fe0", 0.5), [(x - 0.1, 0.3), (x + 0.1, 0.3), (x * 0.76 + 0.08, -0.98), (x * 0.76 - 0.08, -0.98)][::-1], 0.08, (0, -0.42, 0))
+for i, (x, y, z, r) in enumerate(((-0.44, -0.1, 0.42, 0.26), (0, -0.2, 0.5, 0.3), (0.44, -0.1, 0.42, 0.26), (-0.22, 0.05, 0.72, 0.26), (0.24, 0, 0.74, 0.27), (0, 0, 0.96, 0.2))):
+    fuse(pop, mat("#fff1b8" if i % 2 else "#fffdf6", 0.7), [((x + math.cos(a) * r * 0.5, y, z + math.sin(a) * r * 0.5), (r * 0.62, r * 0.7, r * 0.62)) for a in (0.4, 2.0, 3.6, 5.2)], 0.05)
+eyes(pop, (0.08, -0.52, -0.08), ((-0.23, 0.22), (0.23, 0.2)), lid="#dcd2ff", iris="#e8541e", frown=0.11)
+ball(pop, ink, (0.1, -0.46, -0.5), (0.2, 0.06, 0.13))
+ball(pop, mat("#ff5c77"), (0.1, -0.5, -0.56), (0.12, 0.05, 0.06), sub=2)
+
+dough = empty("dough")
+fuse(dough, dough_, [((0, 0, 0), (0.86, 0.74, 0.76)), ((-0.56, 0, -0.34), (0.42, 0.4, 0.36)), ((0.56, 0, -0.34), (0.42, 0.4, 0.36)), ((-0.12, 0, 0.56), (0.42, 0.4, 0.36))], 0.06)
+eyes(dough, (0.12, -0.66, 0.14), ((-0.27, 0.23), (0.27, 0.26)), lid="#eec27a", iris="#8a4fe0", frown=0)
+ball(dough, ink, (0.14, -0.72, -0.3), (0.15, 0.06, 0.12))
+for dx in (-0.46, 0.68):
+    ball(dough, mat("#ff9fb0", 0.7), (dx + 0.02, -0.6, -0.16), (0.13, 0.06, 0.09), sub=2)
+tube(dough, mat("#fffdf6", 0.8), [(-0.5, -0.3, 0.62), (-0.1, -0.4, 0.9), (0.3, -0.3, 0.72)], [0.12, 0.16, 0.1], 8)  # flour
+
+chef = empty("chef")
+goose = mat("#fffaf0", 0.55)
+fuse(chef, goose, [((-0.1, 0, -0.5), (0.94, 0.74, 0.7)), ((-0.9, 0, -0.26), (0.34, 0.28, 0.26)), ((0.2, 0, 0.1), (0.42, 0.4, 0.5)), ((0.26, 0, 0.6), (0.54, 0.48, 0.48))], 0.055)
+eyes(chef, (0.34, -0.46, 0.7), ((-0.23, 0.23), (0.24, 0.22)), lid="#e6dccb", iris="#2f6fd6", frown=0.13)
+for z, r in ((0.42, 0.2), (0.28, 0.14)):
+    ball(chef, mat("#ff8a1f", 0.35), (0.94, -0.1, z), (0.42, 0.32, r * 0.62))
+for side in (-1, 1):  # a very proud moustache
+    tube(chef, choco, [(0.72, -0.44, 0.5), (0.72 + side * 0.24, -0.56, 0.42), (0.72 + side * 0.44, -0.5, 0.58)], [0.09, 0.09, 0.015], 8)
+cylinder(chef, white, (0.18, 0, 0.98), 0.42, 0.36)
+fuse(chef, white, [((0.18 + math.cos(a) * 0.32, math.sin(a) * 0.3, 1.46), (0.32, 0.32, 0.28)) for a in (i / 6 * math.tau for i in range(6))] + [((0.18, 0, 1.58), (0.34, 0.34, 0.26))], 0.05)
+flat_ring(chef, icing, (0.18, 0, 1.04), 0.42, 0.06)
+flat_ring(chef, mat("#e8323c", 0.5), (0.2, 0, 0.12), 0.44, 0.1)  # neckerchief
+plate(chef, mat("#e8323c", 0.5), [(-0.16, 0.1), (0.16, 0.1), (0.02, -0.26)][::-1], 0.08, (0.4, -0.48, 0.02))
+ball(chef, mint, (0.12, -0.24, -0.54), (0.74, 0.58, 0.58))  # apron
+plate(chef, white, [(-0.24, 0.12), (0.24, 0.12), (0.18, -0.16), (-0.18, -0.16)][::-1], 0.06, (0.24, -0.82, -0.56))
+tube(chef, sponge, [(-0.3, -0.9, -0.86), (0.98, -0.9, -0.1)], [0.17, 0.17], 14)  # rolling pin
+for a, b in (((-0.3, -0.9, -0.86), (-0.52, -0.9, -0.99)), ((0.98, -0.9, -0.1), (1.2, -0.9, 0.03))):
+    tube(chef, choco, [a, b], [0.07, 0.08], 8)
+legs(chef, -0.05, -1.12, 0.34)
+wings(chef, -0.5, 0.74, -0.2, [(0.36, 0.26), (-0.2, 0.44), (-0.92, 0.46), (-0.72, 0.16), (-0.96, -0.08), (-0.64, -0.2), (-0.7, -0.46), (-0.1, -0.34), (0.24, -0.2)], "#fff4e0", 0.18)
+
+pancake = empty("pancake")
+tube(pancake, sponge, [(0, 0, -0.2), (0, 0, -0.15), (0, 0, 0.12), (0, 0, 0.2)], [0.86, 1, 1, 0.9], 26, caps=False)
+ball(pancake, sponge, (0, 0, 0.16), (0.92, 0.92, 0.07))
+flat_ring(pancake, dough_, (0, 0, -0.02), 0.97, 0.08)
+fuse(pancake, mat("#a8521f", 0.12), [((0, 0, 0.18), (0.6, 0.5, 0.09)), ((0.4, -0.52, 0.08), (0.14, 0.24, 0.12)), ((-0.36, -0.52, 0.06), (0.12, 0.24, 0.14))], 0.04)
+slab(pancake, mat("#ffe98a", 0.35), 0.34, 0.16, 0.34, (0, -0.1, 0.32))
+
+# scenery
+cake = empty("layer_cake")
+for z, r, c in ((0.0, 1.1, icing), (0.72, 0.84, mint), (1.36, 0.58, icing)):
+    cylinder(cake, sponge, (0, 0, z), r, 0.5, sides=26)
+    cylinder(cake, c, (0, 0, z + 0.44), r * 1.04, 0.24, r * 0.98, 26)
+    ball(cake, c, (0, 0, z + 0.66), (r * 0.99, r * 0.99, 0.07))
+    for i in range(int(r * 13)):
+        a = i / int(r * 13) * math.tau
+        tube(cake, c, [(math.cos(a) * r, math.sin(a) * r, z + 0.5), (math.cos(a) * r * 1.02, math.sin(a) * r * 1.02, z + 0.3 - (i % 3) * 0.08)], [0.12, 0.09], 6)
+ball(cake, mat("#e8283c", 0.2), (0, 0, 2.2), (0.2, 0.2, 0.2))
+oven = empty("oven")
+slab(oven, mat("#e85a6a", 0.4), 1.7, 1.7, 1.1, (0, 0, 0.95))
+slab(oven, mat("#fff1d8", 0.5), 1.78, 0.36, 1.16, (0, 0, 1.92))
+slab(oven, mat("#3a2440"), 1.24, 0.86, 0.1, (0, -0.56, 0.86))
+slab(oven, glow("#ffb03a"), 1.04, 0.66, 0.08, (0, -0.6, 0.86))
+for x in (-0.3, 0.3):
+    ball(oven, choco, (x, -0.66, 0.68), (0.2, 0.06, 0.15))  # something is baking
+tube(oven, chrome, [(-0.6, -0.7, 1.42), (0.6, -0.7, 1.42)], [0.06, 0.06], 8)
+for x in (-0.6, -0.2, 0.2, 0.6):
+    ball(oven, choco, (x, -0.6, 1.92), (0.1, 0.07, 0.1), sub=2)
+tube(oven, chrome, [(0.5, 0, 2.1), (0.5, 0, 3.4)], [0.2, 0.2], 12, caps=False)
+lolly = empty("lollipop")
+tube(lolly, white, [(0, 0, 0), (0, 0, 1.7)], [0.07, 0.07], 8)
+swirl = []
+for i in range(44):
+    a, r = i / 43 * math.tau * 2.6, 0.06 + 0.6 * i / 43
+    swirl.append((math.cos(a) * r, -0.16, 2.2 + math.sin(a) * r))
+disc(lolly, icing, 0.72, 0.3, (0, 0, 2.2))
+tube(lolly, white, swirl, [0.07] * 44, 6)
+mixer = empty("mixer")
+mint2 = mat("#5fcfb4", 0.3)
+slab(mixer, mint2, 1.7, 0.2, 0.9, (0, 0, 0.1))
+tube(mixer, mint2, [(-0.6, 0, 0.1), (-0.62, 0, 1.3)], [0.3, 0.26], 14)
+tube(mixer, mint2, [(-0.7, 0, 1.5), (0.0, 0, 1.56), (0.62, 0, 1.5)], [0.34, 0.38, 0.28], 16)
+tube(mixer, chrome, [(0.4, 0, 1.3), (0.4, 0, 0.9)], [0.08, 0.05], 8)
+tube(mixer, chrome, [(0.34, 0, 0.22), (0.34, 0, 0.5), (0.34, 0, 0.96)], [0.3, 0.5, 0.58], 20, caps=False)
+ball(mixer, dough_, (0.34, 0, 0.92), (0.52, 0.52, 0.12))
+ball(mixer, icing, (0.92, 0, 1.5), (0.08, 0.18, 0.18), sub=2)
+pans = empty("pans")
+tube(pans, brass, [(-1.3, 0, 0), (1.3, 0, 0)], [0.05, 0.05], 8)
+for x in (-1.1, 1.1):
+    tube(pans, brass, [(x, 0, 0), (x, 0, 6)], [0.03, 0.03], 6, caps=False)
+for x, r, c in ((-0.85, 0.4, "#d9703a"), (0.05, 0.5, "#5a5f7a"), (0.9, 0.34, "#d9703a")):
+    tube(pans, choco, [(x, -0.04, -0.04), (x, -0.04, -0.7)], [0.05, 0.06], 8)
+    disc(pans, metal(c, 0.3), r, 0.18, (x, -0.04, -0.7 - r))
+    disc(pans, metal("#3a3f55", 0.4), r * 0.8, 0.06, (x, -0.14, -0.7 - r))
+milk = empty("milk")
+slab(milk, white, 0.9, 1.3, 0.8, (0, 0, 0.65))
+plate(milk, mat("#4ea8f0", 0.4), [(-0.45, 0), (0.45, 0), (0.1, 0.44), (0.1, 0.64), (-0.1, 0.64), (-0.1, 0.44)], 0.78, (0, 0, 1.3))
+slab(milk, mat("#4ea8f0", 0.4), 0.92, 0.24, 0.82, (0, 0, 0.16))
+fuse(milk, mat("#3a3450"), [((-0.16, -0.41, 0.86), (0.2, 0.04, 0.15)), ((0.2, -0.41, 0.6), (0.15, 0.04, 0.13))], 0.035)  # cow spots
+sweets = empty("candy_jar")
+tube(sweets, mat("#cfeef5", 0.1), [(0, 0, 0), (0, 0, 0.1), (0, 0, 0.3)], [0.5, 0.62, 0.66], 20, caps=False)
+ball(sweets, icing, (0, 0, 0.6), (0.5, 0.5, 0.46))
+for i in range(30):
+    a = i / 10 * math.tau + (i // 10) * 0.3
+    ball(sweets, mat(SPRINKLES[(i * 3 + i // 10) % 5], 0.25), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.36 + (i // 10) * 0.26), (0.17, 0.17, 0.16), sub=2)
+for z, r in ((0.3, 0.66), (0.98, 0.6)):
+    flat_ring(sweets, mat("#eafcff", 0.1), (0, 0, z), r, 0.045)
+cylinder(sweets, mat("#e85a6a", 0.4), (0, 0, 1.04), 0.6, 0.2, 0.56)
+ball(sweets, mat("#e85a6a", 0.4), (0, 0, 1.32), (0.14, 0.14, 0.14), sub=2)
+ball(sweets, mat("#e85a6a", 0.4), (0, 0, 1.22), (0.55, 0.55, 0.05), sub=2)
+
+BAKERY = "muffin donut popcorn dough chef layer_cake"
+
 # ---------------------------------------------------------------- export
 roots = [o for o in bpy.context.scene.collection.objects if not o.parent]
 PREVIEW = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -519,7 +665,7 @@ if PREVIEW:
 else:
     for o in roots:
         o.location = (0, 0, 500)
-    for name in " ".join((BATH, ROOST, NILE)).split():  # framed to fit
+    for name in " ".join((BATH, ROOST, NILE, BAKERY)).split():  # framed to fit
         o = bpy.data.objects[name]
         points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" for c in m.bound_box]
         left, right, low, high = (f(p[i] for p in points) for i in (0, 2) for f in (min, max))

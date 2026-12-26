@@ -21,7 +21,7 @@
  *  - swoopWarnings / lasers / sweepingGates are hard-capped.
  * ---------------------------------------------------------------------------
  */
-import { LAST_WORDS, MOVES, spawnBat, spawnMinion } from "./Specials.js";
+import { LAST_WORDS, lob, MOVES, spawnBat, spawnMinion } from "./Specials.js";
 import {
   GAME_W,
   GAME_H,
@@ -1333,6 +1333,22 @@ export class EncounterSystem {
         for (const turn of [-0.2, 0, 0.2]) {
           combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: Math.cos(aim + turn) * speedBase, vy: Math.sin(aim + turn) * speedBase, r: 8 });
         }
+      }
+    } else if (t === "chef") {
+      if (patternIdx % 2 === 0) {
+        // Rings of spikes, donut style: go around them.
+        boss.attackStepTimer = 1.25 / paceMult;
+        const y = GAME_H / 2 + [-110, 110, 0][boss.attackTick % 3];
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          combat.addEnemyBullet({ x: boss.x - 90 + Math.cos(a) * 62, y: y + Math.sin(a) * 62, vx: -speedBase * 0.95, vy: 0, r: 8 });
+        }
+        combat.addEnemyBullet({ x: boss.x - 90, y, vx: -speedBase * 0.95, vy: 0, r: 10.5, isParryOrb: true });
+      } else {
+        // Cookies in the air.
+        boss.attackStepTimer = 0.85 / paceMult;
+        for (const reach of boss.attackTick % 2 ? [0.7, 1] : [0.85, 1.15]) lob(this.ctx, boss.x - 40, boss.y - 60, reach);
+        sfx.pop(2);
       }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {

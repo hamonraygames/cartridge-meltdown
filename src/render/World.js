@@ -166,6 +166,21 @@ export const WORLDS = [
       ["colossus", -900, 150, [-750, 620]], ["obelisk", -780, 125, [-200, 1250]], ["pillar", -640, 92, [-980, 380, 1560]],
       ["camel", -480, 64, [-480, 980]], ["brazier", -380, 58, [-780, 100, 760, 1450]]
     ]
+  },
+  {
+    sky: ["#f58bb4", "#ffbdd0", "#fff0d8"], fog: "#ffd3d6", rim: "#e87aa6",
+    flakes: ["#ffffff", 0.35, 1],
+    disc: null, light: ["#fff2dc", 2.2, "#ffe6f2", "#d98aa8", 1.3],
+    ground: (ctx) => tiles(ctx, "#fff8ec", ["#8fdcc4", "#fff1dc"]),
+    paint(ctx) {
+      ctx.fillStyle = "#ffffff30";
+      for (let x = 0; x < 512; x += 32) ctx.fillRect(x, 0, 16, 512);
+    },
+    props: [
+      ["layer_cake", -1350, 250, [-1000, 350, 1600], { speed: 0.6 }], ["pans", -1000, 130, [-500, 850], { lift: 800, sway: 0.05 }],
+      ["oven", -900, 140, [-650, 700, 1750], { speed: 0.85 }], ["lollipop", -700, 120, [-250, 420, 1250]],
+      ["mixer", -520, 92, [-900, 60, 980]], ["milk", -430, 72, [-420, 620, 1480]], ["candy_jar", -340, 60, [-120, 1200]]
+    ]
   }
 ];
 

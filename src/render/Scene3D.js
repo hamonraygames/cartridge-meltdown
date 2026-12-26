@@ -541,6 +541,8 @@ export class Scene3D {
     }
     if (e.archetype === "soap" && e.slip) look.rot += e.slip * 0.0012;
     if (e.heap < 0.5) look.rot += Math.sin(this.time * 45) * 0.12 * (e.heap > 0);
+    if (e.archetype === "donut") look.rot = e.loop ? -e.loop * Math.PI * 4 : Math.min(0, e.wait - 0.6);
+    if (e.archetype === "dough" && e.r > e.small * 1.75) look.rot += Math.sin(this.time * 45) * 0.08;
     if (e.archetype === "spider") this.put(GEO.box, "#e9e4ff", x, e.y / 2 - 40, -6, 2.4, e.y + 80, 2.4, { glow: 0.4 });
     if (e.archetype === "cobra") {
       look.rot = 0;
@@ -670,6 +672,7 @@ export class Scene3D {
       this.batch.halo.add("#ff1f3a", x - r * 0.4, y - r * 0.6, 60, trick.watching ? 90 + Math.sin(this.time * 9) * 10 : 40);
     }
     if (trick?.kind === "jars") this.jars(trick, x, GAME_H / 2 + 30);
+    if (trick?.kind === "stack") this.pancakes(trick, x - 14, y - r * 2);
     if (trick) return;
 
     // Shielded: a bubble. Weak: dizzy stars.
@@ -684,6 +687,15 @@ export class Scene3D {
           { rot: this.time * 4, glow: 0.8 });
       }
     }
+  }
+
+  pancakes({ tower, x: offset, drop, misses }, x, top) {
+    const size = 46, thick = 17;
+    tower.forEach((dx, i) => this.model("pancake", x + dx * 0.5, top - i * thick, 10 + i, size));
+    const land = top - tower.length * thick;
+    const start = 92;
+    this.model("pancake", x + offset, start + (land - start) * drop * drop, 40, size, { rot: drop ? 0 : -offset * 0.002 });
+    for (let i = 0; i < 3 - misses; i++) this.model("pancake", x - 330 + i * 52, 112, 40, 20);
   }
 
   jars({ egg, spots, pair, slide, up, light, picked }, bossX, y) {

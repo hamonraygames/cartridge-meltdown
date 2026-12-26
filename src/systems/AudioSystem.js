@@ -44,6 +44,11 @@ const SONGS = [
     bpm: 122, root: 0, scale: [0, 1, 4, 7, 8], chords: [0, 0, 1, 0], swing: 0.12, vowel: "ah", lead: "reed", perc: "clay",
     bass: [0, -1, -1, 0, -1, -1, 7, -1, 0, -1, 1, -1, 0, -1, -1, 7],
     riffs: [[3, -1, 4, 3, -1, 2, -1, 3, -1, -1, 1, -1, 2, 1, 0, -1], [5, -1, -1, 6, 5, -1, 4, -1, 3, 4, 3, -1, 2, -1, -1, -1]]
+  },
+  { // sticky fingers
+    bpm: 150, root: 3, scale: [0, 2, 4, 7, 9], chords: [0, 9, 5, 7], swing: 0.22, vowel: "eh", lead: "whistle", perc: "whisk",
+    bass: [0, -1, 7, -1, 4, -1, 7, -1, 0, -1, 7, -1, 4, 5, 6, -1],
+    riffs: [[2, -1, 3, 4, -1, 4, -1, 6, 5, -1, 4, -1, 3, -1, -1, -1], [4, 4, -1, 3, -1, 2, 3, -1, 1, -1, 2, -1, 0, -1, -1, 1]]
   }
 ];
 
@@ -548,6 +553,9 @@ export class SoundFX {
       if ([0, 6, 8].includes(s)) this.osc(190, 0.16, "sine", 0.34, 120, t, music);
       else if ([3, 4, 10, 12, 13].includes(s)) this.osc(620, 0.04, "triangle", 0.14, 480, t, music);
       if (s % 2) this.hiss(0.025, 0.05, 7400, "bandpass", t, music);
+    } else if (kind === "whisk") {
+      this.hiss(0.03, s % 4 === 2 ? 0.14 : 0.05, 6400, "bandpass", t, music);
+      if (s === 7 || s === 15) this.osc(1500, 0.06, "sine", 0.08, null, t, music);
     } else if (kind === "bones") {
       if ([2, 3, 6, 10, 11, 14].includes(s)) this.osc(900 + (s % 4) * 260, 0.035, "triangle", 0.16, 700, t, music);
       if (s === 0 && energy > 1) this.osc(1240, 0.7, "sine", 0.03, 1180, t, music);
@@ -570,6 +578,8 @@ export class SoundFX {
     } else if (kind === "bell") {
       this.osc(freq * 2, 0.4, "sine", 0.11, null, t, music);
       this.osc(freq * 5.4, 0.16, "sine", 0.03, null, t, music);
+    } else if (kind === "whistle") {
+      this.osc(freq * 1.94, dur * 1.3, "sine", 0.12, freq * 2, t, music);
     } else if (kind === "reed") {
       this.osc(freq * 0.97, dur * 1.6, "sawtooth", 0.05, freq, t, music);
       this.osc(freq, dur * 1.6, "square", 0.03, null, t, music);

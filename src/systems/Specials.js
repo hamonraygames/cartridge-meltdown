@@ -21,6 +21,12 @@ export function spawnBat(ctx, bat) {
   ctx.sfx.squeak();
 }
 
+// A spike in a high arc that lands on you, or shorter or further with another `reach`.
+export function lob({ state: { player: p }, combat }, x, y, reach = 1) {
+  const time = 1.6, gravity = 420;
+  combat.addEnemyBullet({ x, y, vx: ((p.x - x) / time) * reach, vy: (p.y - y) / time - (gravity * time) / 2, ay: gravity, r: 7.6 });
+}
+
 // Enemies that are not done when they are knocked out. Return true to keep it in the game.
 export const LAST_WORDS = {
   // Falls apart, then pulls itself together. Only once.
@@ -241,5 +247,50 @@ export const MOVES = {
     combat.addEnemyBullet({ x: e.x - 30, y: e.y, vx: Math.cos(angle) * 760, vy: Math.sin(angle) * 760, r: 8 });
     fx.spawnRing(e.x - 30, e.y, 6, 40, "#ff3b5c", 0.2);
     sfx.zap();
+  },
+
+  // Winds up, then loops out to your side of the field and back.
+  donut(e, dt, { sfx }) {
+    e.wait = (e.wait ?? 0.8 + e.phase * 0.75) - dt;
+    if (e.wait > 0) {
+      if (e.wait < 0.6) e.x = e.slotX + (0.6 - e.wait) * 60;
+      return;
+    }
+    if (!e.loop) sfx.slip();
+    e.loop = (e.loop || 0) + dt / 2.5;
+    const turn = e.loop * Math.PI * 2;
+    e.x = e.slotX + 36 * (1 - e.loop) - (1 - Math.cos(turn)) * 265;
+    e.y = e.slotY + Math.sin(turn) * (e.slotY < (TOP_BOUND + BOTTOM_BOUND) / 2 ? 120 : -120);
+    if (e.loop < 1) return;
+    e.loop = 0;
+    e.wait = 2.4;
+    e.y = e.slotY;
+  },
+
+  // Throws kernels in a high arc that comes down on you.
+  popcorn(e, dt, ctx) {
+    e.y = e.slotY + Math.sin(e.phase * 0.6) * 18;
+    e.wait = (e.wait ?? 0.8 + e.phase * 0.4) - dt;
+    if (e.wait > 0) return;
+    e.wait = 2.5;
+    e.squash = 1.6;
+    for (const reach of [0.75, 1, 1.25]) lob(ctx, e.x, e.y - e.r, reach);
+    ctx.sfx.pop(4);
+  },
+
+  // Rises and rises. Full size, it bursts.
+  dough(e, dt, { fx, sfx, combat }) {
+    e.small ??= e.r;
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 16;
+    e.r += e.small * 0.19 * dt;
+    if (e.r < e.small * 2.1) return;
+    e.r = e.small;
+    e.squash = 1.6;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      combat.addEnemyBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 7.2 });
+    }
+    fx.spawnRing(e.x, e.y, 20, 120, "#ffe2ad", 0.3);
+    sfx.juiceSplat(1);
   }
 };

@@ -932,6 +932,7 @@ export class CombatSystem {
         b.wavePhase += dt * b.waveFreq;
         b.y = b.baseY + Math.sin(b.wavePhase) * b.waveAmp;
       } else {
+        if (b.ay) b.vy += b.ay * dt;
         b.y += b.vy * dt;
       }
 
