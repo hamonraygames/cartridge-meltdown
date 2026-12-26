@@ -193,7 +193,7 @@ export const WEAPONS = [
   { id: "spread", name: "SPREAD!", color: "#ffcf3f", time: 9 },
   { id: "thunder", name: "THUNDER!", color: "#38d9ff", time: 8 },
   { id: "rocket", name: "ROCKETS!", color: "#ff5a3c", time: 9 },
-  { id: "sonic", name: "SONIC!", color: "#ff5fd2", time: 9 },
+  { id: "sonic", name: "SHOCKWAVE!", color: "#ff5fd2", time: 9 },
   { id: "boomerang", name: "BOOMERANG!", color: "#ffa12e", time: 10 },
   { id: "twin", name: "TWIN!", color: "#7dff8a", time: 11 }
 ];
