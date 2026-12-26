@@ -222,12 +222,12 @@ function mergeMeshes(group, meshes, material) {
 }
 
 function merge(group) {
-  const meshes = group.children.filter((c) => c.isMesh && c.material.name !== "tint");
+  const meshes = group.children.filter((c) => c.isMesh && !c.material.name.startsWith("tint"));
   const glows = (mesh) => mesh.material.name.startsWith("glow_");
   mergeMeshes(group, meshes.filter((m) => !glows(m)), CLAY);
   mergeMeshes(group, meshes.filter(glows), GLOW);
   for (const mesh of group.children) {
-    if (!mesh.isMesh || mesh.material.name !== "tint") continue;
+    if (!mesh.isMesh || !mesh.material.name.startsWith("tint")) continue;
     mesh.geometry = plainGeometry(mesh);
     mesh.material.vertexColors = true;
     mesh.material.onBeforeCompile = toyShading;
@@ -377,7 +377,7 @@ export class Scene3D {
 
   // Swaps a model's own material for a flash, ghost or recoloured copy.
   variant(base, mode, tint) {
-    const color = base.name === "tint" ? tint : null;
+    const color = base.name.startsWith("tint") ? tint : null;
     if (!mode && !color) return base;
     const key = `${base.uuid}|${mode}|${color}`;
     if (!this.variants.has(key)) {
@@ -420,7 +420,7 @@ export class Scene3D {
         meshes.push(o);
       });
       for (const mesh of meshes) {
-        const shell = mesh.material.name === "tint" ? mesh.geometry : shells.get(mesh.geometry);
+        const shell = mesh.material.name.startsWith("tint") ? mesh.geometry : shells.get(mesh.geometry);
         if (shell) mesh.add(new THREE.Mesh(shell, OUTLINE));
       }
       root.rotation.order = "ZYX";

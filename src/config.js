@@ -56,6 +56,7 @@ export const MAX_PLAYER_BEAMS = 6;
 // Palette & persistence
 // ---------------------------------------------------------------------------
 export const JUICE_COLORS = ["#72ff47", "#ff47c2", "#ff9f1c", "#00f5d4", "#ffe600"];
+export const JELLY_COLORS = ["#ff9f1c", "#ff5a6e", "#ffd23f"];
 
 // Stable release key for the personal best. The old "_v9" score is migrated
 // on first load (see ui/ShareCard.js).

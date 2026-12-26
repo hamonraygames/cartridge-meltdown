@@ -34,6 +34,7 @@ import {
   MAX_LASERS,
   MAX_SWEEPING_GATES,
   JUICE_COLORS,
+  JELLY_COLORS,
   SHAPE_TIERS,
   SPECIALS,
   isEnemyVulnerable,
@@ -378,7 +379,7 @@ export class EncounterSystem {
     const kinds = Object.entries(cast).flatMap(([kind, n]) => Array(n).fill(kind));
     kinds.forEach((kind, i) => {
       const { hp: tough, r, shoots, apart } = SPECIALS[kind];
-      const tint = JUICE_COLORS[i % JUICE_COLORS.length];
+      const tint = JELLY_COLORS[i % JELLY_COLORS.length];
       const stack = kind === "tiki" ? Math.floor(i / 3) : undefined;
       const x = apart ? 540 + i * apart : stack === undefined ? (pattern === "cast" ? 660 + (i % 2) * 95 : 830) : 640 + stack * 130;
       const y = stack === undefined ? TOP_BOUND + ((i + 0.5) / kinds.length) * (BOTTOM_BOUND - TOP_BOUND) : BOTTOM_BOUND - 40 - (i % 3) * r * size * 1.7;
