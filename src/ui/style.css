@@ -35,6 +35,11 @@ html, body {
 #ui { --u: min(100vw / 960, 100vh / 540); position: fixed; inset: 0; pointer-events: none; }
 #ui img { display: block; }
 
+/* Every button squashes under the finger and springs back. */
+#ui button { transform-origin: bottom; transition: scale 0.4s cubic-bezier(0.3, 2.6, 0.5, 1), filter 0.1s; }
+#ui button:active { scale: 1.1 0.84; transition-duration: 0.04s; }
+[data-phase="PLAYING"] .title .play { animation: squish 0.3s; }
+
 .screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; }
 [data-phase="TITLE"] .title,
 [data-phase="PLAYING"] .hud,
@@ -78,10 +83,8 @@ html, body {
   border-radius: 50%;
   box-shadow: inset 0 calc(3 * var(--u)) 0 #ffffff55, 0 calc(5 * var(--u)) 0 var(--ink);
   cursor: pointer;
-  transition: translate 0.1s, filter 0.1s;
 }
 .round:hover { filter: brightness(1.15); }
-.round:active { translate: 0 calc(3 * var(--u)); }
 .round img { width: 70%; }
 .round svg { width: 58%; fill: #fff; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 [data-phase="TITLE"] .corner .round, [data-phase="GAMEOVER"] .corner .round, [data-phase="PLAYING"][data-tutorial] #skipBtn, #copyCardBtn { pointer-events: auto; }
@@ -134,11 +137,9 @@ html, body {
   box-shadow: inset 0 calc(3 * var(--u)) 0 #ffffff55, 0 calc(6 * var(--u)) 0 var(--ink);
   cursor: pointer;
   pointer-events: none;
-  transition: translate 0.1s, filter 0.1s;
 }
 [data-phase="TITLE"] .side { pointer-events: auto; }
 .side:hover { filter: brightness(1.12); }
-.side:active { translate: 0 calc(3 * var(--u)); }
 .side strong { font-size: calc(25 * var(--u)); line-height: 1; font-weight: 400; }
 .side small { display: flex; align-items: center; font-size: calc(14 * var(--u)); color: #ffe9a8; }
 .side small img { width: calc(18 * var(--u)); }
@@ -243,7 +244,6 @@ html, body {
 
 .basket { position: absolute; right: calc(max(40px, 50 * var(--u)) + 26 * var(--u)); bottom: calc(14 * var(--u)); display: flex; align-items: center; font: 400 calc(26 * var(--u)) "Lilita One", sans-serif; color: #fff; -webkit-text-stroke: calc(6 * var(--u)) var(--ink); paint-order: stroke fill; }
 .basket img { width: calc(38 * var(--u)); filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
-.basket.bump { animation: pop 0.25s; }
 #pauseBtn { position: absolute; right: calc(16 * var(--u)); bottom: calc(12 * var(--u)); pointer-events: none; }
 [data-phase="PLAYING"]:not([data-paused]) #pauseBtn { pointer-events: auto; }
 
@@ -442,6 +442,7 @@ html, body {
 
 @keyframes bob { 50% { transform: translateY(calc(-7 * var(--u))) rotate(0.6deg); } }
 @keyframes pulse { 50% { transform: scale(1.06); } }
+@keyframes squish { 20% { transform: scale(1.12, 0.78); } 55% { transform: scale(0.95, 1.1); } }
 @keyframes pop { 40% { transform: scale(1.4); } }
 @keyframes shake { 20%, 60% { translate: calc(-5 * var(--u)) 0; } 40%, 80% { translate: calc(5 * var(--u)) 0; } }
 @keyframes tap { 0%, 100% { transform: translate(18%, 22%); } 50% { transform: none; } }

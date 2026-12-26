@@ -1,6 +1,7 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
 import { SHAPE_TIERS, ERAS, PERKS, LETTERS, STICKERS, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
+import { CALM } from "../systems/springs.js";
 import { today } from "../systems/Meta.js";
 import { WAVES } from "../director/EvilGenius.js";
 
@@ -22,6 +23,10 @@ function source(el, name) {
   if (el.shown !== name) el.src = icon((el.shown = name));
 }
 
+function bump(el) {
+  if (!CALM) el.animate({ scale: [1, 1.22, 0.93, 1] }, 260);
+}
+
 // Restarts a CSS animation.
 function kick(el, name) {
   el.classList.remove(name);
@@ -36,6 +41,9 @@ export class Overlay {
     this.hearts = [...$("hearts").children];
     this.tier = 1;
     this.count = 0;
+    this.kills = 0;
+    this.momentum = 0;
+    this.coins = 0;
   }
 
   render(state) {
@@ -111,6 +119,13 @@ export class Overlay {
     this.hearts.forEach((heart, i) => heart.classList.toggle("on", i <= p.tier));
     $("hearts").classList.toggle("danger", p.tier === 0 && !p.hasBubble);
 
+    if (p.tierKills > this.kills) bump($("nextShape"));
+    if (p.momentum > this.momentum + 2) bump($("boost").firstElementChild);
+    if (p.parryBubbleProgress > this.coins) bump($("shield").firstElementChild);
+    this.kills = p.tierKills;
+    this.momentum = p.momentum;
+    this.coins = p.parryBubbleProgress;
+
     const last = SHAPE_TIERS.length - 1;
     source($("nextShape"), `hero_${SHAPE_TIERS[Math.min(p.tier + 1, last)].sides}`);
     style($("shapeFill"), "width", `${p.tier === last ? 100 : Math.round((p.tierKills / SHAPE_TIERS[p.tier].killsToNext) * 100)}%`);
@@ -129,7 +144,7 @@ export class Overlay {
     html($("letters"), run.letters ? LETTERS.map((l, i) => img(l.model, i < run.letters ? "on" : "")).join("") : "");
     style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.6).toFixed(2));
 
-    if (String(run.fruit) !== $("fruit").textContent) kick($("fruit").parentElement, "bump");
+    if (String(run.fruit) !== $("fruit").textContent) bump($("fruit").parentElement);
     text($("fruit"), String(run.fruit));
 
     html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
