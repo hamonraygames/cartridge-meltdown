@@ -228,7 +228,7 @@ export class Scene3D {
     this.pool = [];
     this.used = 0;
     this.quality = 1; // share of the full resolution
-    this.speed = { frames: 0, total: 0, last: 0, before: Infinity, done: false };
+    this.speed = { frames: 0, total: 0, last: 0, slow: 0, before: Infinity, done: false };
     this.materials = new Map();
     this.models = new Map(); // model name -> { items, used }
     this.variants = new Map();
@@ -264,7 +264,9 @@ export class Scene3D {
     if (s.done || ++s.frames < 60) return;
     const average = s.total / s.frames;
     s.frames = s.total = 0;
-    if (average < 22) return;
+    s.slow = average < 22 ? 0 : s.slow + 1;
+    if (s.slow < 2) return; // one stutter is not a slow phone
+    s.slow = 0;
     s.done = average > s.before * 0.92 || this.quality < 0.5;
     s.before = average;
     this.quality *= s.done ? 1 / 0.75 : 0.75;

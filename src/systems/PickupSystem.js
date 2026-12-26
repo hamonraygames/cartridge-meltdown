@@ -237,7 +237,10 @@ export class PickupSystem {
     const { id, name, fresh, pageDone } = s.meta.drawSticker(world, boss);
     this.celebrate({ name: fresh ? "NEW STICKER!" : "STICKER!", color: "#ff7ab8" });
     this.award(id, `${fresh ? "NEW STICKER: " : ""}${name.toUpperCase()}`, fresh ? 0 : DOUBLE_PRIZE);
-    if (pageDone) this.award("trophy", "ALBUM PAGE DONE!", PAGE_PRIZE);
+    if (!pageDone) return;
+    // Saved at once, like the sticker, so closing the app cannot lose it.
+    s.ui.newHat = s.meta.bank(PAGE_PRIZE) || s.ui.newHat;
+    this.ctx.game.toast("trophy", "ALBUM PAGE DONE!", PAGE_PRIZE);
   }
 
   award(icon, text, fruit) {

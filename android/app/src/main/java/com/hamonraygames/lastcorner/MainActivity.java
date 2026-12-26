@@ -1,6 +1,7 @@
 package com.hamonraygames.lastcorner;
 
 import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -53,7 +54,13 @@ public class MainActivity extends ComponentActivity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !request.getUrl().getHost().equals(Uri.parse(HOME).getHost());
+                if (request.getUrl().getHost().equals(Uri.parse(HOME).getHost())) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+                } catch (ActivityNotFoundException e) {
+                    // no browser on this device
+                }
+                return true;
             }
 
             @Override

@@ -365,6 +365,12 @@ export class Game {
   }
 
   bindSettings() {
+    for (const id of ["settings", "album"]) {
+      const panel = document.getElementById(id);
+      panel?.addEventListener("click", (e) => {
+        if (e.target === panel) this.setPanel(null);
+      });
+    }
     const { data } = this.meta;
     for (const key of ["music", "sound"]) {
       const slider = document.getElementById(`${key}Range`);
@@ -500,6 +506,7 @@ export class Game {
     s.feedback.flipped = false;
     s.feedback.roll = 0;
     s.ui.paused = false;
+    s.ui.panel = null;
     s.ui.newHat = null;
     s.ui.goals = null;
     s.ui.toasts.length = 0;
@@ -544,7 +551,7 @@ export class Game {
     s.ui.goals = this.meta.goals(s.run);
     this.meta.saveGoals(s.ui.goals);
     const prize = s.ui.goals.reduce((sum, g) => sum + (g.done ? g.goal.fruit : 0), 0);
-    s.ui.newHat = this.meta.bank(s.run.fruit + prize);
+    s.ui.newHat = this.meta.bank(s.run.fruit + prize) || s.ui.newHat;
     if (s.run.daily !== null) {
       s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
     } else if (s.run.score > s.run.bestScore) {

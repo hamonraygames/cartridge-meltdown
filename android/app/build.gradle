@@ -4,6 +4,9 @@ def keyFile = rootProject.file("key.properties")
 def key = new Properties()
 if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
 
+// Every automatic release is one higher; a build on your own computer is 0.
+def build = (System.getenv("BUILD_NUMBER") ?: "0") as int
+
 android {
     namespace "com.hamonraygames.lastcorner"
     compileSdk 36
@@ -12,8 +15,8 @@ android {
         applicationId "com.hamonraygames.lastcorner"
         minSdk 26
         targetSdk 36
-        versionCode 1 // must go up with every upload to Google Play
-        versionName "1.0.0"
+        versionCode build + 1 // must go up with every upload to Google Play
+        versionName "1.0.$build"
     }
 
     signingConfigs {
