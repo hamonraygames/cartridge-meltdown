@@ -626,7 +626,6 @@ export class EncounterSystem {
       const e = enemies[i];
       e.phase += dt * 3.1;
       if (e.hitFlash > 0) e.hitFlash -= rawStep;
-      if (e.squash > 0) e.squash = Math.max(0, e.squash - rawStep * 8);
       e.knockX *= Math.pow(0.002, rawStep);
 
       if (e.stage === "SWOOP") {
@@ -705,7 +704,7 @@ export class EncounterSystem {
             e.hp -= b.dmg;
             e.hitFlash = 0.08;
             e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
-            e.squash = 1.0;
+            fx.jiggle(e, b);
             fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
             combat.explode(b);
             if (!b.pierce) pBullets.splice(j, 1);
@@ -765,6 +764,7 @@ export class EncounterSystem {
               s.run.strikes++;
               fx.spawnPopup(e.x - 40, e.y - 60, "STRIKE!", "#ff5fd2", 46);
               fx.triggerSlowMo(0.3, 0.4);
+              fx.blast(e.x, e.y, 200);
               this.ctx.game.addScore(2000);
               sfx.strike();
             }
@@ -886,6 +886,7 @@ export class EncounterSystem {
           this.ctx.sfx.laserFire();
           fx.triggerShake(0.16, 5.2);
           fx.triggerEdgeFlash("#ff2a85", 0.14);
+          fx.blast(GAME_W, l.y, 120);
         }
       } else {
         l.duration -= dt;
@@ -940,6 +941,7 @@ export class EncounterSystem {
     if (!boss || !wing || wing.destroyed) return;
     wing.hp -= dmg;
     wing.hitFlash = 0.08;
+    wing.squash = 1;
     fx.spawnParticles(hitX, hitY, sparkColor, 4, 165, 90);
     if (wing.hp <= 0) {
       wing.destroyed = true;
@@ -1035,7 +1037,6 @@ export class EncounterSystem {
 
     boss.phase += dt;
     if (boss.hitFlash > 0) boss.hitFlash -= rawStep;
-    if (boss.squash > 0) boss.squash = Math.max(0, boss.squash - rawStep * 8);
     if (boss.wings) {
       for (const w of boss.wings) {
         if (w.hitFlash > 0) w.hitFlash -= rawStep;
@@ -1145,7 +1146,8 @@ export class EncounterSystem {
         else if (boss.beat === "RECOVERY") sfx.critHit();
         boss.hp -= b.dmg * dmgMult;
         boss.hitFlash = 0.05;
-        if (boss.beat !== "SHOWTIME") boss.squash = 0.7;
+        boss.squash = boss.beat === "SHOWTIME" ? 0.35 : 0.7;
+        boss.tiltV = ((boss.y - b.y) / boss.r) * 4;
         this.ctx.game.addScore(boss.beat === "RECOVERY" ? 24 : 12);
         fx.spawnParticles(b.x, b.y, sparkColor, 4, 150, 90);
         combat.explode(b);

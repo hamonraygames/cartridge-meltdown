@@ -62,8 +62,8 @@ export function createPlayer() {
     invuln: 0,
     burstCooldown: 0,
     flipAnim: 0,
-    squashX: 1,
-    squashY: 1,
+    squash: 0, // above 0: tall and thin, see springs.js
+    hat: {}, // hat and eyes lag behind
     trailFlashTimer: 0,
     recoilX: 0,
     muzzleFlash: 0,
@@ -150,8 +150,8 @@ export class CombatSystem {
       p.y = TOP_BOUND;
       p.dir = 1;
       p.flipAnim = 0.7;
-      p.squashX = 1.36;
-      p.squashY = 0.64;
+      p.squash = -0.34;
+      this.lagBehind(p);
       sfx.wallBounce();
       fx.spawnDodgeRipple(p.x, TOP_BOUND - 6, -1, true);
       fx.spawnParticles(p.x, TOP_BOUND - 8, "#4ef2ff", 7, 130);
@@ -159,15 +159,13 @@ export class CombatSystem {
       p.y = BOTTOM_BOUND;
       p.dir = -1;
       p.flipAnim = 0.7;
-      p.squashX = 1.36;
-      p.squashY = 0.64;
+      p.squash = -0.34;
+      this.lagBehind(p);
       sfx.wallBounce();
       fx.spawnDodgeRipple(p.x, BOTTOM_BOUND + 6, 1, true);
       fx.spawnParticles(p.x, BOTTOM_BOUND + 8, "#4ef2ff", 7, 130);
     }
 
-    p.squashX += (1 - p.squashX) * Math.min(1, rawStep * 22);
-    p.squashY += (1 - p.squashY) * Math.min(1, rawStep * 22);
     p.recoilX *= Math.pow(0.001, rawStep);
     if (p.trailFlashTimer > 0) p.trailFlashTimer = Math.max(0, p.trailFlashTimer - rawStep);
     if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - rawStep * 12);
@@ -178,6 +176,13 @@ export class CombatSystem {
     // Exhaust-flame jitter is decided here, in the simulation, so the
     // renderer stays free of Math.random().
     p.exhaustJit = Math.random() * 7;
+  }
+
+  // The body has turned; the nose, hat and eyes follow.
+  lagBehind(p) {
+    p.tilt = -p.dir * 0.28;
+    p.hat.squashV = p.dir * 11;
+    p.hat.tiltV = -p.dir * 9;
   }
 
   // Bouncing off a wall pops the spikes around you.
@@ -231,8 +236,8 @@ export class CombatSystem {
     const oldDir = p.dir;
     p.dir *= -1;
     p.flipAnim = 1.0;
-    p.squashX = 1.34;
-    p.squashY = 0.66;
+    p.squash = 0.34;
+    this.lagBehind(p);
     fx.spawnDodgeRipple(p.x, p.y, oldDir, false);
 
     if (p.burstCooldown <= 0) {
@@ -399,6 +404,7 @@ export class CombatSystem {
       return;
     }
 
+    p.squash = -0.34;
     if (p.hasBubble) {
       p.hasBubble = false;
       p.invuln = 1.2;

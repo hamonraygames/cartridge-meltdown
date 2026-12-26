@@ -50,6 +50,12 @@ export class Renderer {
     this.scene3d.resize(window.innerWidth, window.innerHeight, scale);
   }
 
+  // Where a button's middle is, in playfield pixels.
+  toGameX(button) {
+    const { left, width } = button.getBoundingClientRect();
+    return GAME_W / 2 + (left + width / 2 - window.innerWidth / 2) / this.unit;
+  }
+
   // ===================================================================
   // MAIN ORCHESTRATION (layer order preserved from the original render())
   // ===================================================================
@@ -171,7 +177,7 @@ export class Renderer {
         const w = 16 + t * 44;
         ctx.beginPath();
         ctx.moveTo(dr.x - w, dr.y);
-        ctx.lineTo(dr.x + w, dr.y);
+        ctx.quadraticCurveTo(dr.x, dr.y + dr.dir * 22 * Math.cos(t * 7) * (1 - t), dr.x + w, dr.y);
         ctx.stroke();
       } else {
         ctx.strokeStyle = "#ffe047";

@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
+import { swayAt } from "../systems/springs.js";
 import { buddySpot } from "../systems/CombatSystem.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { DEBUG, GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
@@ -354,7 +355,7 @@ export class Scene3D {
   }
 
   // A pooled copy of a Blender model; x and y are game pixels.
-  model(name, x, y, z, scale, { sx = 1, sy = 1, yaw = 0, pitch = 0, rot = 0, mode = "", tint = null, blink = 0 } = {}) {
+  model(name, x, y, z, scale, { sx = 1, sy = 1, yaw = 0, pitch = 0, rot = 0, mode = "", tint = null, blink = 0, lag = 0 } = {}) {
     if (!library.has(name)) return null;
     if (!this.models.has(name)) this.models.set(name, { items: [], used: 0 });
     const pool = this.models.get(name);
@@ -372,7 +373,8 @@ export class Scene3D {
       }
       root.rotation.order = "ZYX";
       const part = (id) => root.getObjectByName(`${name}__${id}`);
-      pool.items.push({ root, meshes, eyes: part("eyes"), head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean) });
+      const eyes = part("eyes");
+      pool.items.push({ root, meshes, eyes, eyeY: eyes?.position.y, head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean) });
       this.scene.add(root);
     }
     const item = pool.items[pool.used++];
@@ -388,7 +390,10 @@ export class Scene3D {
       mesh.material = this.variant(mesh.userData.base, mode, tint);
       for (const child of mesh.children) if (child.material === OUTLINE) child.visible = mode !== "ghost";
     }
-    if (item.eyes) item.eyes.scale.y = (this.time + blink) % 3.4 < 0.12 ? 0.12 : 1;
+    if (item.eyes) {
+      item.eyes.scale.y = (this.time + blink) % 3.4 < 0.12 ? 0.12 : 1;
+      item.eyes.position.y = item.eyeY + lag;
+    }
     return item;
   }
 
@@ -439,7 +444,7 @@ export class Scene3D {
 
     this.background(state);
     if (state.phase === "TITLE") {
-      this.keyArt(state.meta?.data.hat);
+      this.keyArt(state.meta?.data.hat, state.background.sway);
     } else {
       this.hazards(state);
       const { entities, encounter } = state;
@@ -449,7 +454,7 @@ export class Scene3D {
       this.each(entities.enemyBullets, (b) => this.enemyBullet(b));
       this.each(entities.playerBullets, (b) => this.playerBullet(b));
       this.each(entities.tumblers, (t) => this.tumbler(t));
-      this.each(entities.pickups, (k) => this.pickup(k));
+      this.each(entities.pickups, (k) => this.pickup(k, state.player));
       if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
       if (state.phase === "PLAYING") this.player(state);
       this.effects(state.effects, state.player);
@@ -468,6 +473,7 @@ export class Scene3D {
 
   background({ era, background: bg, effects }) {
     this.world.update(era.id, bg.bgScroll, GAME_W + this.side * 2);
+    this.pulse = bg.pulse;
     // Stars over the disco, snow in the Christmas world, embers in the meltdown.
     const flakes = era.id === 0 ? [] : bg.stars;
     for (const st of flakes) {
@@ -485,7 +491,7 @@ export class Scene3D {
 
   // Everything faces the player: mirrored, but still turned towards the camera.
   foe(name, x, y, z, scale, squash, options = {}) {
-    return this.model(name, x, y, z, scale, { sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, ...options });
+    return this.model(name, x, y, z, scale, { sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, lag: -squash * 0.35, ...options });
   }
 
   enemy(e, frozen) {
@@ -493,16 +499,16 @@ export class Scene3D {
     const ghost = !isEnemyVulnerable(e);
     const mode = e.hitFlash > 0 ? "flash" : ghost ? "ghost" : frozen ? "ice" : "";
     if (e.isBloater) {
-      const wob = Math.sin(e.phase * 5) * 0.12;
+      const wob = Math.sin(e.phase * 5) * 0.12 - (e.squash || 0) * 0.2;
       this.model("bloater", x, e.y, 0, e.r * 1.05,
-        { sx: 1 + wob, sy: 1 - wob, yaw: -0.15, mode, tint: e.juiceColor, blink: e.phase });
+        { sx: 1 + wob, sy: 1 - wob, yaw: -0.15, rot: e.tilt, mode, tint: e.juiceColor, blink: e.phase });
       return;
     }
 
     // A spike grows at the mouth just before it is fired.
     const charge = e.stage === "HOLD" && e.archetype !== "penguin" ? Math.max(0, 1 - e.shootTimer / 0.6) : 0;
-    const look = { mode, blink: e.phase, tint: e.tint, rot: Math.sin(e.phase * 2) * 0.08 };
-    let squash = e.squash * 0.22 - charge * 0.1;
+    const look = { mode, blink: e.phase, tint: e.tint, rot: Math.sin(e.phase * 2) * 0.08 + (e.tilt || 0) };
+    let squash = e.squash * 0.22 - charge * 0.1 - (frozen ? 0 : this.pulse * 0.03);
     if (e.archetype === "jelly") squash += Math.sin(e.phase * 3) * 0.08;
     if (e.archetype === "tiki") look.rot *= 0.5;
     if (e.archetype === "glitch" && e.jump < 0.25) look.mode = "ghost";
@@ -510,7 +516,7 @@ export class Scene3D {
     if (e.archetype === "penguin") {
       const ready = e.stage === "DASH" ? 1 : Math.max(0, 1 - e.shootTimer / 0.9);
       this.batch.halo.add("#ffb12e", x + e.r * 2.1, e.y + e.r, 0, e.r * (0.6 + ready * 1.8 + Math.sin(this.time * 40) * 0.15));
-      look.rot = ready * 0.16;
+      look.rot = ready * 0.16 + (e.tilt || 0);
     }
     const item = this.foe(e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
     if (item?.head) {
@@ -546,33 +552,38 @@ export class Scene3D {
     if (t.hits > 0 && t.age < 0.5) this.batch.halo.add("#ffd36b", t.x, t.y, -20, t.r * 2.2 * (1 - t.age * 2));
   }
 
-  pickup(k) {
+  pickup(k, p) {
     const { halo } = this.batch;
+    const wob = (k.squash || 0) * 0.25;
+    const tilt = k.tilt || 0;
+    // Swells just before it is swallowed.
+    const swell = 1 + 0.45 * past(-Math.hypot(k.x - p.x, k.y - p.y), -80, -36);
+    const sx = swell * (1 - wob), sy = swell * (1 + wob);
     if (k.type === "star") {
       const { id, color } = WEAPONS[k.weapon];
       const pop = 1 + Math.max(0, k.hitTimer) * 1.6;
       halo.add(color, k.x, k.y, -10, 62 + Math.sin(this.time * 6) * 8);
-      this.model(`pow_${id}`, k.x, k.y, 20, 25 * pop, { tint: color, rot: Math.sin(this.time * 3) * 0.12, yaw: Math.sin(this.time * 2) * 0.45 });
+      this.model(`pow_${id}`, k.x, k.y, 20, 25 * pop, { sx, sy, tint: color, rot: tilt + Math.sin(this.time * 3) * 0.12, yaw: Math.sin(this.time * 2) * 0.45 });
       return;
     }
     if (k.type === "letter") {
       halo.add(k.kind.color, k.x, k.y, -10, 66 + Math.sin(this.time * 6) * 8);
-      this.model(k.kind.model, k.x, k.y, 20, 25, { rot: Math.sin(this.time * 3) * 0.16, yaw: Math.sin(this.time * 2) * 0.5 });
+      this.model(k.kind.model, k.x, k.y, 20, 25, { sx, sy, rot: tilt + Math.sin(this.time * 3) * 0.16, yaw: Math.sin(this.time * 2) * 0.5 });
       return;
     }
     if (k.type === "capsule") {
       halo.add("#ff7ab8", k.x, k.y, -10, 64 + Math.sin(this.time * 6) * 8);
-      this.model("capsule", k.x, k.y, 20, 23, { rot: Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
+      this.model("capsule", k.x, k.y, 20, 23, { sx, sy, rot: tilt + Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
       return;
     }
     if (k.type === "item") {
       halo.add(k.kind.color, k.x, k.y, -10, 58 + Math.sin(this.time * 6) * 8);
       this.batch.ring.add("#ffffff", k.x, k.y, 4, 36 + Math.sin(this.time * 6) * 2);
-      this.model(k.kind.model, k.x, k.y, 20, 22, { rot: Math.sin(this.time * 3) * 0.2, yaw: Math.sin(this.time * 2) * 0.5, blink: 1 });
+      this.model(k.kind.model, k.x, k.y, 20, 22, { sx, sy, rot: tilt + Math.sin(this.time * 3) * 0.2, yaw: Math.sin(this.time * 2) * 0.5, blink: 1 });
       return;
     }
     halo.add(k.kind.color, k.x, k.y, -10, k.r * 2.1);
-    this.model(k.kind.model, k.x, k.y + Math.sin(k.phase) * 2, 14, k.r, { yaw: Math.sin(k.phase * 0.8) * 0.5, rot: Math.sin(k.phase) * 0.18 });
+    this.model(k.kind.model, k.x, k.y + Math.sin(k.phase) * 2, 14, k.r, { yaw: Math.sin(k.phase * 0.8) * 0.5, sx, sy, rot: tilt + Math.sin(k.phase) * 0.18 });
   }
 
   doors({ x, top, bottom }, player) {
@@ -601,15 +612,16 @@ export class Scene3D {
       }
       this.put(GEO.beam, "#cfd3ea", x + w.dx * 0.5, y + w.dy * 0.6, -14, Math.abs(w.dy) * 0.8, 6, 6, { rot: Math.PI / 2 });
       this.batch.halo.add("#4ef7ff", wx, wy, -5, w.r * 2);
-      this.foe("pod", wx, wy, 0, w.r, 0, { mode: w.hitFlash > 0 ? "flash" : "", rot: Math.sin(boss.phase * 2) * 0.2 });
+      this.foe("pod", wx, wy, 0, w.r, (w.squash || 0) * 0.22, { mode: w.hitFlash > 0 ? "flash" : "", rot: Math.sin(boss.phase * 2) * 0.2 + (w.tilt || 0) });
     }
 
     if (boss.phaseBroken) this.batch.halo.add("#ff2a3d", x, y, -80, r * (2.3 + Math.sin(boss.phase * 9) * 0.15));
-    const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.1,
-      { mode, rot: weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05 });
+    const lean = boss.tilt || 0;
+    const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.14,
+      { mode, rot: lean + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) });
     for (const [i, wing] of item.wings.entries()) {
       if (boss.mid) wing.rotation.x = this.time * 14;
-      else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35;
+      else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35 + boss.squash * 0.5 - lean * 2;
     }
     if (boss.dying) return;
 
@@ -641,8 +653,9 @@ export class Scene3D {
     const { spike, halo } = this.batch;
     const mode = b.hitFlash > 0 ? "flash" : "";
     if (b.isParryOrb) {
+      const wob = (b.squash || 0) * 0.25;
       halo.add({ gem: "#ff5fb0", ice: "#6fd8ff" }[b.coin] || "#ffb400", b.x, b.y, 10, b.r * 3.6);
-      this.model(COINS[b.coin || "star"], b.x, b.y, 18, b.r * 1.45, { yaw: Math.sin(this.time * 5) * 0.7 });
+      this.model(COINS[b.coin || "star"], b.x, b.y, 18, b.r * 1.45, { sx: 1 - wob, sy: 1 + wob, rot: b.tilt, yaw: Math.sin(this.time * 5) * 0.7 });
       return;
     }
     if (b.isSeeker) {
@@ -654,7 +667,8 @@ export class Scene3D {
       halo.add("#ffd23f", b.x + r * 0.5, b.y - r * 1.4, 34, 14 + Math.sin(this.time * 40) * 4);
     } else {
       halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.6);
-      spike.add("#ffffff", b.x, b.y, 18, b.r * 1.35, b.r * 1.35, this.time * 5, this.time * 2);
+      const size = b.r * 1.35 * (1 + Math.max(-0.04, Math.min(0.06, (b.squash || 0) * 0.12)));
+      spike.add("#ffffff", b.x, b.y, 18, size, size, this.time * 5, this.time * 2);
     }
   }
 
@@ -725,7 +739,7 @@ export class Scene3D {
 
     const pop = 1 + p.flipAnim * 0.14;
     this.hero(sides, px, p.y, 5, r * 1.25, state.meta?.data.hat, {
-      sx: pop * p.squashX, sy: pop * p.squashY, rot: aim * 0.65 + p.dir * 0.14,
+      sx: pop * (1 - p.squash), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
       mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : ""
     });
@@ -737,7 +751,7 @@ export class Scene3D {
     }
     for (let i = 0; i < (p.perks.buddy || 0); i++) {
       const spot = buddySpot(p, i);
-      const { wings } = this.model("buddy", spot.x, spot.y, 8, 12, { rot: p.dir * 0.2, yaw: 0.3, blink: i }) || { wings: [] };
+      const { wings } = this.model("buddy", spot.x, spot.y, 8, 12, { sx: 1 - p.squash * 0.6, sy: 1 + p.squash * 0.6, rot: p.dir * 0.2, yaw: 0.3, blink: i }) || { wings: [] };
       for (const wing of wings) wing.rotation.z = Math.sin(this.time * 30 + i) * 0.6;
     }
     if (p.magnet > 0 && cramped) {
@@ -754,11 +768,11 @@ export class Scene3D {
   }
 
   hero(sides, x, y, z, scale, hat, options = {}) {
-    this.model(`hero_${sides}`, x, y, z, scale, options);
+    const { rot = 0, sy = 1, mode = "", lag = 0, lagTilt = 0 } = options;
+    this.model(`hero_${sides}`, x, y, z, scale, { ...options, lag: lag * 0.4 });
     if (!hat) return;
-    const { rot = 0, sy = 1, mode = "" } = options;
-    const up = HEAD[sides] * scale * sy;
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, scale, { rot: rot - 0.1, yaw: options.yaw, mode });
+    const up = (HEAD[sides] * sy + Math.max(-0.06, lag)) * scale;
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, scale, { rot: rot - 0.1 + lagTilt, yaw: options.yaw, mode });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }
 
@@ -840,7 +854,12 @@ export class Scene3D {
   }
 
   // Title screen: the hero, trying on every shape, against the whole gang.
-  keyArt(hat) {
+  keyArt(hat, sway) {
+    // The gang wobbles with the scenery when a button is pressed.
+    const gang = (name, x, y, z, scale, options) => {
+      const { squash, tilt } = swayAt(sway, x);
+      return this.foe(name, x, y, z, scale, squash * 0.2, { rot: tilt * 0.4, ...options });
+    };
     const t = this.time;
     const bob = (k, size = 6) => Math.sin(t * 2 + k) * size;
     const shapes = [3, 4, 5, 6, 8];
@@ -851,13 +870,13 @@ export class Scene3D {
     this.put(GEO.cone, "#8ff0ff", 158, y, -20, 20, 70 + Math.sin(t * 24) * 10, 20, { rot: -Math.PI / 2, glow: 1.4 });
     this.hero(shapes[Math.floor(turn) % shapes.length], 262, y, 20, 74 * pop, hat, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
 
-    this.foe("rex_cluck", 728, 322 + bob(1, 4), -160, 92, 0);
-    this.foe("dj_mirror", 868, 222 + bob(2), -260, 48, 0).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
-    this.foe("ptero", 604, 246 + bob(3, 9), 0, 30, 0, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
-    this.foe("clay_dodo", 612, 398 + bob(4), 30, 32, 0, { blink: 2 });
-    this.foe("santa_chicken", 846, 418 + bob(5), 30, 34, 0);
-    this.foe("disco_bot", 908, 340 + bob(6), 0, 27, 0);
-    this.foe("bandit", 452, 386 + bob(7, 8), 0, 27, 0, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
+    gang("rex_cluck", 728, 322 + bob(1, 4), -160, 92);
+    gang("dj_mirror", 868, 222 + bob(2), -260, 48).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
+    gang("ptero", 604, 246 + bob(3, 9), 0, 30, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
+    gang("clay_dodo", 612, 398 + bob(4), 30, 32, { blink: 2 });
+    gang("santa_chicken", 846, 418 + bob(5), 30, 34);
+    gang("disco_bot", 908, 340 + bob(6), 0, 27);
+    gang("bandit", 452, 386 + bob(7, 8), 0, 27, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.45 + i / 3) % 1;
       this.enemyBullet({ x: 570 - k * 190, y: 270 + i * 46, vx: -1, vy: 0, r: 8 * Math.sin(k * Math.PI), isParryOrb: i === 1 });

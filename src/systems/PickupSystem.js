@@ -188,6 +188,7 @@ export class PickupSystem {
   eat(fruit) {
     const { state: s, fx, sfx, game } = this.ctx;
     s.run.fruit += (fruit.kind.worth || 1) + this.ctx.combat.perk("fruity");
+    s.player.squashV = -8; // gulp
     const chain = ++s.combat.fruitChain;
     const points = 40 * Math.min(25, chain) * (fruit.kind.worth || 1);
     const won = game.addScore(points);
@@ -251,6 +252,7 @@ export class PickupSystem {
   celebrate({ name, color }) {
     const { state: s, fx, sfx } = this.ctx;
     sfx.power();
+    s.player.squashV = -13;
     fx.triggerEdgeFlash(color, 0.3);
     fx.spawnRing(s.player.x, s.player.y, 14, 150, color, 0.4);
     fx.spawnPopup(s.player.x + 120, s.player.y, name, color, 32);
