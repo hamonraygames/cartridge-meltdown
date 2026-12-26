@@ -21,6 +21,7 @@
  *  - swoopWarnings / lasers / sweepingGates are hard-capped.
  * ---------------------------------------------------------------------------
  */
+import { startDeath, updateDeath } from "./BossDeaths.js";
 import {
   GAME_W,
   GAME_H,
@@ -123,8 +124,6 @@ export class EncounterSystem {
         phase: 0,
         phaseBroken: false,
         dying: false,
-        deathTimer: 0,
-        deathExplosionsDone: 0,
         hitFlash: 0,
         squash: 0,
         loop: cmd.loop,
@@ -136,10 +135,7 @@ export class EncounterSystem {
         attackStepTimer: 0,
         attackTick: 0,
         wallGapY: GAME_H * 0.5,
-        zipperPhase: 0,
-        // Pre-rendered death jitter (updated in updateBoss, read by Renderer)
-        jitterX: 0,
-        jitterY: 0
+        zipperPhase: 0
       };
 
       fx.triggerEdgeFlash(s.era.accent, 0.34);
@@ -987,36 +983,7 @@ export class EncounterSystem {
     if (s.combat.freeze > 0) dt = 0;
 
     if (boss.dying) {
-      boss.deathTimer -= rawStep;
-      boss.hitFlash = Math.sin(boss.deathTimer * 35) > 0 ? 0.08 : 0;
-      // Death jitter is decided here — the renderer replays it read-only.
-      boss.jitterX = (Math.random() - 0.5) * 14;
-      boss.jitterY = (Math.random() - 0.5) * 14;
-
-      const expectedPops = Math.min(8, Math.floor(((2.2 - boss.deathTimer) / 2.0) * 8));
-      while (boss.deathExplosionsDone < expectedPops) {
-        boss.deathExplosionsDone++;
-        const ox = (Math.random() - 0.5) * boss.r * 1.4;
-        const oy = (Math.random() - 0.5) * boss.r * 1.4;
-        sfx.bigBoom(boss.deathExplosionsDone * 0.5);
-        fx.triggerShake(0.18, 7 + boss.deathExplosionsDone * 0.8);
-        fx.spawnRing(boss.x + ox, boss.y + oy, 10, 120 + boss.deathExplosionsDone * 14, "#ffe600", 0.35);
-        fx.spawnParticles(
-          boss.x + ox,
-          boss.y + oy,
-          boss.deathExplosionsDone % 2 === 0 ? "#ffe600" : "#ff2a85",
-          16,
-          280
-        );
-      }
-
-      if (boss.deathTimer <= 0) {
-        sfx.bigBoom(5);
-        fx.triggerShake(0.45, 13);
-        fx.spawnRing(boss.x, boss.y, 24, 390, "#ffe600", 0.55);
-        fx.spawnParticles(boss.x, boss.y, "#ffe600", 50, 360);
-        fx.spawnBrokenPolygonShards(boss.x, boss.y, "#ff2a85", 14);
-        this.ctx.pickups.spawnBurst(boss.x, boss.y, 16);
+      if (updateDeath(boss, rawStep, this.ctx)) {
         s.player.rescues = 1;
         s.encounter.boss = null;
         if (boss.mid) {
@@ -1168,10 +1135,7 @@ export class EncounterSystem {
 
     if (boss.hp <= 0 && !this.ctx.tricks.onLastHit(boss)) {
       boss.hp = 0;
-      boss.dying = true;
       s.feedback.flipped = false;
-      boss.deathTimer = 2.2;
-      boss.deathExplosionsDone = 0;
       if (!boss.mid) s.run.bossesCracked++;
       s.run.kills++;
       // Bump before awarding (same policy as wave clears) and remember the
@@ -1183,9 +1147,7 @@ export class EncounterSystem {
 
       this.ctx.game.clearEnemyThreats();
       this.ctx.combat.awardKillProgress(true);
-      s.feedback.hitstop = 0.14;
-      fx.triggerSlowMo(0.75, 0.35);
-      sfx.bossFanfare();
+      startDeath(boss, this.ctx);
     }
   }
 

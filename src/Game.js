@@ -744,7 +744,7 @@ export class Game {
   musicMood() {
     const { phase, era, player: p, encounter, combat, tutorial } = this.state;
     if (phase !== "PLAYING") return { world: era.id, energy: 0 };
-    if (combat.rescue || this.tricks.trick?.watching) return { world: era.id, energy: -1 };
+    if (combat.rescue || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
     let energy = tutorial || encounter.beatIndex < 2 ? 1 : 2;
     if (encounter.boss || p.overdriveTimer > 0) energy = 3;
     return { world: era.id, energy, giant: p.overdriveTimer > 0 };
