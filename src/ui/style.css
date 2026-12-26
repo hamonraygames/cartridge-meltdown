@@ -44,6 +44,8 @@ html, body {
 [data-phase="TITLE"] .title,
 [data-phase="PLAYING"] .hud,
 [data-phase="GAMEOVER"] .over { opacity: 1; visibility: visible; }
+/* Hidden animations still cost time every frame. */
+[data-phase="PLAYING"] :is(.title, .over) * { animation: none; }
 
 /* Same box as the playfield, so positions are game pixels. */
 .screen.hud, .screen.title {

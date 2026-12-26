@@ -44,6 +44,7 @@ export class Overlay {
     this.kills = 0;
     this.momentum = 0;
     this.coins = 0;
+    this.frame = 0;
   }
 
   render(state) {
@@ -136,7 +137,8 @@ export class Overlay {
     $("boost").classList.toggle("ready", boost);
     style($("boost"), "--fill", (boost ? p.overdriveTimer / (GIANT_TIME + (p.perks.titan || 0)) : p.momentum / 100).toFixed(2));
 
-    text($("score"), Math.floor(run.score).toLocaleString());
+    // It never stops counting, and every new number is a new page layout.
+    if (this.frame++ % 4 === 0) text($("score"), Math.floor(run.score).toLocaleString());
     const mult = run.noHitMult * (p.double > 0 ? 2 : 1);
     text($("mult"), `x${mult}`);
     $("mult").classList.toggle("show", mult > 1);
