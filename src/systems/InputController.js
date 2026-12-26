@@ -19,7 +19,7 @@ const FLIP_KEYS = new Set(["Space", "ArrowUp", "ArrowDown", "KeyW"]);
 
 function isInteractiveTarget(target) {
   if (!target || typeof target.closest !== "function") return false;
-  if (target.closest("button, a, input, select, textarea")) return true;
+  if (target.closest("button, a, input, select, textarea, .sheet")) return true;
   return target.isContentEditable === true;
 }
 

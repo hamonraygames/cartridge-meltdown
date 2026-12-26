@@ -1,0 +1,8 @@
+<resources>
+    <style name="Game" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/studio</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">@color/studio</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/blank</item>
+    </style>
+</resources>

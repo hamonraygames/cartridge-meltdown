@@ -124,6 +124,10 @@ export class ShareCard {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const text = this.buildShareCardText();
+      if (window.AndroidShare) {
+        window.AndroidShare.text(text);
+        return;
+      }
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard

@@ -1,5 +1,5 @@
 // Everything that outlives a run: lifetime fruit, hats, the daily run and settings.
-import { HATS, GOALS, DAILY_TWISTS } from "../config.js";
+import { HATS, GOALS, STICKERS, DAILY_TWISTS } from "../config.js";
 
 const KEY = "lastCorner_meta";
 const DAY = 864e5;
@@ -11,7 +11,7 @@ export function today(d = new Date()) {
 
 export class Meta {
   constructor() {
-    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, muted: false };
+    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, stickers: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
     try {
       Object.assign(this.data, JSON.parse(localStorage.getItem(KEY) || "{}"));
     } catch (_) {
@@ -49,6 +49,24 @@ export class Meta {
 
   saveGoals(goals) {
     for (const { goal, now } of goals) this.data.goals[goal.id] = now;
+  }
+
+  // A sticker for this world, or for its boss. Mostly one you do not have yet.
+  drawSticker(world, fromBoss) {
+    const page = STICKERS[world];
+    const boss = page.length - 1;
+    const ids = page.slice(0, boss).map(([id]) => id);
+    const missing = ids.filter((id) => !this.data.stickers[id]);
+    const from = missing.length && Math.random() < 0.7 ? missing : ids;
+    const id = fromBoss ? page[boss][0] : from[Math.floor(Math.random() * from.length)];
+    const fresh = !this.data.stickers[id];
+    this.data.stickers[id] = (this.data.stickers[id] || 0) + 1;
+    this.save();
+    return { id, name: page.find((s) => s[0] === id)[1], fresh, pageDone: fresh && page.every(([s]) => this.data.stickers[s]) };
+  }
+
+  get stickerCount() {
+    return Object.keys(this.data.stickers).length;
   }
 
   get nextHat() {

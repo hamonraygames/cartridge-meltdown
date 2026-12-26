@@ -858,7 +858,51 @@ for i in range(6):
     a = i / 6 * math.tau
     tube(crown, goldM, [(math.cos(a) * 0.46, math.sin(a) * 0.46, 0.1), (math.cos(a) * 0.54, math.sin(a) * 0.54, 0.62)], [0.17, 0.03], 8)
     ball(crown, mat(["#ff2a55", "#38d9ff", "#4fe88a"][i % 3], 0.2, 0.2), (math.cos(a) * 0.55, math.sin(a) * 0.55, 0.66), (0.09,) * 3, sub=2)
-HATS = ["hat_party", "hat_propeller", "hat_chef", "hat_viking", "hat_top", "hat_wizard", "hat_crown"]
+cowboy = empty("hat_cowboy")
+leather = mat("#a8622c", 0.6)
+tube(cowboy, leather, [(0, 0, 0), (0, 0, 0.35), (0, 0, 0.62), (0, 0, 0.7)], [0.47, 0.42, 0.36, 0.2], 20, caps=False)
+for sx in (-1, 1):
+    ball(cowboy, leather, (sx * 0.2, 0, 0.62), (0.22, 0.34, 0.16), sub=3)
+    tube(cowboy, leather, [(0, 0, 0.02), (sx * 0.6, 0, 0.02), (sx * 0.98, 0, 0.26)], [0.2, 0.17, 0.09], 12)
+ball(cowboy, leather, (0, 0, 0.02), (0.82, 0.62, 0.09))
+tube(cowboy, mat("#e8323c", 0.5), [(0, 0, 0.09), (0, 0, 0.22)], [0.48, 0.46], 20, caps=False)
+plate(cowboy, metal("#ffcf3f", 0.3), [(x * 0.17, z * 0.17) for x, z in five(1)], 0.08, (0, -0.49, 0.18))
+cake = empty("hat_cake")
+tube(cake, mat("#ffb3d1", 0.6), [(0, 0, 0), (0, 0, 0.42)], [0.56, 0.54], 22, caps=False)
+ball(cake, mat("#fffaf0", 0.5), (0, 0, 0.42), (0.6, 0.58, 0.13))
+for i in range(9):
+    a = i / 9 * math.tau
+    ball(cake, mat("#fffaf0", 0.5), (math.cos(a) * 0.53, math.sin(a) * 0.52, 0.33 - (i % 3) * 0.05), (0.13, 0.13, 0.17), sub=2)
+    ball(cake, mat(["#38d9ff", "#ffe14a", "#4fe88a"][i % 3], 0.4), (math.cos(a) * 0.36, math.sin(a) * 0.34, 0.54), (0.06,) * 3, sub=2)
+tube(cake, mat("#38b6ff", 0.5), [(0, 0, 0.45), (0, 0, 0.9)], [0.08, 0.08], 10)
+ball(cake, glow("#ffd23f"), (0, 0, 1.06), (0.11, 0.11, 0.17), sub=2)
+halo = empty("hat_halo")
+ring(halo, glow("#ffe98a"), (0, 0, 0.42), 0.55, 0.1, rot=(math.pi / 2 - 0.35, 0, 0))
+HATS = ["hat_party", "hat_propeller", "hat_chef", "hat_viking", "hat_top", "hat_wizard", "hat_crown", "hat_cowboy", "hat_cake", "hat_halo"]
+
+# ---------------------------------------------------------------- letters and capsules
+STROKES = {
+    "s": [[(0.46, 0.5), (0.3, 0.68), (0.06, 0.76), (-0.2, 0.74), (-0.4, 0.6), (-0.46, 0.4), (-0.36, 0.2), (0, 0.02), (0.34, -0.14), (0.47, -0.36), (0.42, -0.58), (0.2, -0.74), (-0.06, -0.77), (-0.32, -0.7), (-0.5, -0.5)]],
+    "h": [[(-0.44, 0.74), (-0.44, -0.74)], [(0.44, 0.74), (0.44, -0.74)], [(-0.44, 0), (0.44, 0)]],
+    "a": [[(-0.52, -0.74), (0, 0.76), (0.52, -0.74)], [(-0.3, -0.24), (0.3, -0.24)]],
+    "p": [[(-0.4, -0.74), (-0.4, 0.72), (0.08, 0.72), (0.32, 0.64), (0.45, 0.47), (0.45, 0.27), (0.32, 0.1), (0.08, 0.02), (-0.36, 0.02)]],
+    "e": [[(0.42, 0.72), (-0.4, 0.72), (-0.4, -0.72), (0.42, -0.72)], [(-0.4, 0), (0.28, 0)]],
+}
+for (letter, strokes), c in zip(STROKES.items(), ("#ff4f7a", "#ff9a2e", "#ffd23f", "#4fe88a", "#38b6ff")):
+    root = empty(f"letter_{letter}")
+    for points in strokes:
+        tube(root, mat(c, 0.25), [(x, 0, z) for x, z in points], [0.24] * len(points), 14)
+double = empty("item_double")
+for points in ([(-0.98, 0.3), (-0.3, -0.62)], [(-0.3, 0.3), (-0.98, -0.62)],
+               [(0.08, 0.42), (0.36, 0.72), (0.74, 0.6), (0.8, 0.26), (0.12, -0.6), (0.92, -0.62)]):
+    tube(double, mat("#4fe88a", 0.25), [(x, 0, z) for x, z in points], [0.19] * len(points), 12)
+capsule = empty("capsule")
+ball(capsule, mat("#ff4f9a", 0.2), (0, 0, 0), (0.9, 0.9, 0.9), sub=4)
+dome = [i / 8 * math.pi / 2 for i in range(9)]
+tube(capsule, mat("#fff8ec", 0.15), [(0, 0, 0.94 * math.sin(a)) for a in dome], [max(0.02, 0.94 * math.cos(a)) for a in dome], 32, caps=False)
+ring(capsule, metal("#ffc21a", 0.22), (0, 0, 0), 0.94, 0.1, rot=(math.pi / 2, 0, 0))
+plate(capsule, metal("#ffcf3f", 0.25), [(x * 0.42, z * 0.42) for x, z in five(1)], 0.2, (0, -0.94, 0))
+shine(capsule, -0.4, 0.56, 0.16, -0.68)
 
 # ---------------------------------------------------------------- bullets and icons
 spike = empty("spike")
@@ -1164,7 +1208,7 @@ def join_parts():
 join_parts()
 for o in bpy.context.scene.collection.objects:
     root = o.parent.name if o.parent else o.name
-    o.select_set(root not in ICONS or root in ("heart", "shield", "bolt"))
+    o.select_set(root not in ICONS or root in ("heart", "shield", "bolt", "clock"))
 out = os.path.join(here, "models.glb")
 bpy.ops.export_scene.gltf(filepath=out, export_apply=True, export_yup=True, use_selection=True, export_vertex_color="NAME", export_vertex_color_name="shade", export_all_vertex_colors=False,
                           export_texcoords=False, export_meshopt_compression_enable=True)
@@ -1214,6 +1258,18 @@ for name in ICONS + FACES + [f"hero_{n}" for n in HEROES] + ["coin", "gunship", 
         cam.location = (0, -30, 0.42)
     wide = name in FACES or name == "gunship"
     cam.data.ortho_scale = 2.5 if head else 3.6 if name == "gunship" else 3.3 if wide else 2.9 if name.startswith("hero") else 2.0 if name in HATS else 2.5
+    render(os.path.join(here, "icons", f"{name}.png"), 160, 160)
+    o.location = (0, 0, 500)
+
+# The sticker album (STICKERS in config.js) and the letters: framed to fit.
+for name in ["clay_dodo", "ptero", "tiki", "shelly", "egg", "disco_bot", "mirror_ball", "jelly", "speaker", "bloater", "santa_chicken", "ginger_tank",
+             "penguin", "gift", "snowman", "glitch", "storm", "crt", "cartridge", "capsule"] + [f"letter_{c}" for c in STROKES]:
+    o = bpy.data.objects[name]
+    points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" for c in m.bound_box]
+    left, right, low, high = (f(p[i] for p in points) for i in (0, 2) for f in (min, max))
+    o.location = (0, 0, 0)
+    cam.location = ((left + right) / 2, -30, (low + high) / 2)
+    cam.data.ortho_scale = max(right - left, high - low) * 1.12
     render(os.path.join(here, "icons", f"{name}.png"), 160, 160)
     o.location = (0, 0, 500)
 

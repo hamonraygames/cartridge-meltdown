@@ -109,6 +109,8 @@ function createGameState() {
       giants: 0,
       strikes: 0,
       busted: 0,
+      letters: 0, // of S-H-A-P-E
+      words: 0,
       grazes: 0,
       waveClears: 0,
       wingsDestroyed: 0,
@@ -167,7 +169,8 @@ function createGameState() {
       cardTimer: 0,
       cardBoss: false, // the card announces a boss, not a world
       goals: null, // how the goals stood when the run ended
-      toast: null, // { goal, left } a goal reached just now
+      panel: null, // "settings" or "album" while one is open
+      toasts: [], // { icon, text, fruit, left } shown one at a time
       muted: false
     },
 
@@ -231,11 +234,13 @@ export class Game {
     this.meta = new Meta();
     this.state.meta = this.meta;
     this.sfx.muted = this.state.ui.muted = this.meta.data.muted;
+    this.applySound();
     this.shareCard = new ShareCard(opts.copyCardBtn || null, () => this.buildShareStats());
     this.state.run.bestScore = this.shareCard.loadBestScore();
 
     for (const [id, action] of [["learnBtn", () => { setTutorialDone(false); this.startRun(); }],
-      ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["muteBtn", () => this.toggleMute()],
+      ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["settingsBtn", () => this.setPanel("settings")],
+      ["albumBtn", () => this.setPanel("album")], ["closeSettings", () => this.setPanel(null)], ["closeAlbum", () => this.setPanel(null)],
       ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["hatBtn", () => this.meta.cycleHat()],
       ["pauseBtn", () => this.setPaused(true)], ["quitBtn", () => this.showTitle()]]) {
       const button = document.getElementById(id);
@@ -246,11 +251,13 @@ export class Game {
       });
     }
 
+    this.bindSettings();
+
     // --- input ---
     this.input = new InputController(canvas, {
       onTap: () => this.onTap(),
       onToggleMute: () => this.toggleMute(),
-      onPause: () => this.setPaused(!this.state.ui.paused),
+      onPause: () => this.back() || this.setPaused(false),
       onToggleOverlay: () => this.toggleDebugOverlay(),
       debugEnabled: DEBUG
     });
@@ -259,7 +266,10 @@ export class Game {
     this.upright = window.matchMedia?.("(orientation: portrait) and (pointer: coarse) and (max-width: 700px)");
     this.upright?.addEventListener("change", () => this.setPaused(true));
     window.addEventListener("blur", () => this.setPaused(true));
-    document.addEventListener("visibilitychange", () => document.hidden && this.setPaused(true));
+    document.addEventListener("visibilitychange", () => {
+      this.sfx.sleep(document.hidden);
+      if (document.hidden) this.setPaused(true);
+    });
 
     // --- loop bookkeeping ---
     this.accumulator = 0;
@@ -300,6 +310,10 @@ export class Game {
     if (this.upright?.matches) return;
     this.sfx.unlock();
     const s = this.state;
+    if (s.ui.panel) {
+      this.setPanel(null);
+      return;
+    }
     if (s.phase === "TITLE") {
       this.startRun();
       return;
@@ -316,7 +330,7 @@ export class Game {
       this.combat.tapRescue();
       return;
     }
-    if (navigator.vibrate) navigator.vibrate(8);
+    this.buzz(8);
     if (this.tricks.onTap()) return;
     if (s.tutorial) this.tutorial.onTap();
     this.combat.handleTap();
@@ -326,6 +340,62 @@ export class Game {
     this.sfx.muted = !this.sfx.muted;
     this.state.ui.muted = this.meta.data.muted = this.sfx.muted;
     this.meta.save();
+  }
+
+  buzz(ms) {
+    if (this.meta.data.buzz) navigator.vibrate?.(ms);
+  }
+
+  setPanel(panel) {
+    this.state.ui.panel = panel;
+  }
+
+  // Escape, or Android's back button. Returns false when there is nothing to go back from.
+  back() {
+    const { ui, phase } = this.state;
+    if (ui.panel) this.setPanel(null);
+    else if (phase === "PLAYING" && !ui.paused) this.setPaused(true);
+    else return false;
+    return true;
+  }
+
+  applySound() {
+    const { music, sound } = this.meta.data;
+    this.sfx.setLevels(music ** 2, sound ** 2);
+  }
+
+  bindSettings() {
+    const { data } = this.meta;
+    for (const key of ["music", "sound"]) {
+      const slider = document.getElementById(`${key}Range`);
+      slider?.addEventListener("input", () => {
+        if (this.sfx.muted) this.toggleMute();
+        data[key] = slider.value / 10;
+        this.sfx.unlock();
+        this.applySound();
+        if (key === "sound") this.sfx.fruit(6);
+      });
+      slider?.addEventListener("change", () => {
+        slider.blur();
+        this.meta.save();
+      });
+    }
+    for (const key of ["buzz", "shake"]) {
+      document.getElementById(`${key}Toggle`)?.addEventListener("click", (e) => {
+        e.currentTarget.blur();
+        data[key] = !data[key];
+        this.meta.save();
+        this.buzz(40);
+      });
+    }
+    const reset = document.getElementById("resetBtn");
+    reset?.addEventListener("click", () => {
+      if (!reset.classList.toggle("sure")) {
+        // Other games share this site's storage.
+        for (const key of Object.keys(localStorage)) if (key.startsWith("lastCorner_")) localStorage.removeItem(key);
+        location.reload();
+      }
+    });
   }
 
   setPaused(paused) {
@@ -401,6 +471,8 @@ export class Game {
     s.run.giants = 0;
     s.run.strikes = 0;
     s.run.busted = 0;
+    s.run.letters = 0;
+    s.run.words = 0;
     s.run.grazes = 0;
     s.run.waveClears = 0;
     s.run.wingsDestroyed = 0;
@@ -430,7 +502,7 @@ export class Game {
     s.ui.paused = false;
     s.ui.newHat = null;
     s.ui.goals = null;
-    s.ui.toast = null;
+    s.ui.toasts.length = 0;
     s.ui.cardTimer = 0;
     this.toasted = new Set();
     this.sfx.setCalm(false);
@@ -489,7 +561,7 @@ export class Game {
   // ===================================================================
 
   addScore(basePoints) {
-    const points = basePoints * this.state.run.noHitMult * (1 + this.combat.perk("danger") * 0.5);
+    const points = basePoints * this.state.run.noHitMult * (this.state.player.double > 0 ? 2 : 1) * (1 + this.combat.perk("danger") * 0.5);
     this.state.run.score += points;
     return points;
   }
@@ -512,14 +584,18 @@ export class Game {
   }
 
   updateToast(realDt) {
-    const { ui, run, tutorial } = this.state;
-    if (ui.toast && (ui.toast.left -= realDt) <= 0) ui.toast = null;
-    if (ui.toast || tutorial) return;
+    const { ui: { toasts }, run, tutorial } = this.state;
+    if (toasts.length && (toasts[0].left -= realDt) <= 0) toasts.shift();
+    if (tutorial) return;
     const fresh = this.meta.goals(run).find((g) => g.done && !this.toasted.has(g.goal.id));
     if (!fresh) return;
     this.toasted.add(fresh.goal.id);
-    ui.toast = { goal: fresh.goal, left: 2.6 };
+    this.toast(fresh.goal.icon, fresh.goal.text, fresh.goal.fruit);
     this.sfx.power();
+  }
+
+  toast(icon, text, fruit) {
+    this.state.ui.toasts.push({ icon, text, fruit, left: 2.6 });
   }
 
   /** Wipes enemy bullets + lasers + gates (era shifts, boss spawn, phase 2). */
@@ -591,6 +667,11 @@ export class Game {
       fb.slowMoTimer -= realDt;
       dtScale = fb.slowMoScale;
       if (fb.slowMoTimer <= 0) fb.slowMoScale = 1.0;
+    }
+
+    if (s.player.slow > 0 && s.phase === "PLAYING") {
+      s.player.slow -= realDt;
+      dtScale *= 0.6;
     }
 
     // ---- Background (dt-based, per frame as before) ----

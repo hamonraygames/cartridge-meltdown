@@ -1,0 +1,54 @@
+plugins { id "com.android.application" }
+
+def keyFile = rootProject.file("key.properties")
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace "com.hamonraygames.lastcorner"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.hamonraygames.lastcorner"
+        minSdk 26
+        targetSdk 36
+        versionCode 1 // must go up with every upload to Google Play
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile rootProject.file(key.storeFile)
+                storePassword key.password
+                keyAlias key.alias
+                keyPassword key.password
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            signingConfig signingConfigs.release
+        }
+    }
+
+    sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir("game").get().asFile]
+}
+
+// The app is the web game itself, copied in on every build.
+def copyGame = tasks.register("copyGame", Sync) {
+    from(rootProject.file("..")) {
+        include "index.html", "src/**", "lib/**", "assets/fonts/**", "assets/icons/**", "assets/models.glb", "assets/studio.png"
+    }
+    into layout.buildDirectory.dir("game/www")
+}
+tasks.named("preBuild") { dependsOn copyGame }
+
+dependencies {
+    implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.webkit:webkit:1.14.0"
+}

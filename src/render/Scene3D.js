@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
 import { buddySpot } from "../systems/CombatSystem.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
-import { GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
+import { DEBUG, GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
 // Dark toy outline: the back faces, pushed out 2 units along their normals.
@@ -207,6 +207,7 @@ export async function loadModels() {
 export class Scene3D {
   constructor(canvas) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.gl.debug.checkShaderErrors = DEBUG; // slow on phones
     this.gl.toneMapping = THREE.NeutralToneMapping;
     this.gl.autoClear = false;
 
@@ -226,6 +227,8 @@ export class Scene3D {
 
     this.pool = [];
     this.used = 0;
+    this.quality = 1; // share of the full resolution
+    this.speed = { frames: 0, total: 0, last: 0, before: Infinity, done: false };
     this.materials = new Map();
     this.models = new Map(); // model name -> { items, used }
     this.variants = new Map();
@@ -252,8 +255,25 @@ export class Scene3D {
     for (const pool of this.models.values()) for (const { root } of pool.items) root.visible = false;
   }
 
+  // On a slow phone: fewer pixels, as long as that makes it faster.
+  watchSpeed() {
+    const s = this.speed;
+    const now = performance.now();
+    s.total += Math.min(100, now - s.last);
+    s.last = now;
+    if (s.done || ++s.frames < 60) return;
+    const average = s.total / s.frames;
+    s.frames = s.total = 0;
+    if (average < 22) return;
+    s.done = average > s.before * 0.92 || this.quality < 0.5;
+    s.before = average;
+    this.quality *= s.done ? 1 / 0.75 : 0.75;
+    this.resize(...this.size);
+  }
+
   resize(width, height, scale) {
-    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (width * height))));
+    this.size = [width, height, scale];
+    this.gl.setPixelRatio(this.quality * Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (width * height))));
     this.gl.setSize(width, height, false);
     // Keep the 960x540 playfield centred at `scale`; extra window shows more world.
     this.camera.aspect = width / height;
@@ -366,6 +386,7 @@ export class Scene3D {
   }
 
   render(state) {
+    this.watchSpeed();
     this.used = 0;
     for (const pool of this.models.values()) pool.used = 0;
     const fb = state.feedback;
@@ -488,6 +509,16 @@ export class Scene3D {
       const pop = 1 + Math.max(0, k.hitTimer) * 1.6;
       halo.add(color, k.x, k.y, -10, 62 + Math.sin(this.time * 6) * 8);
       this.model(`pow_${id}`, k.x, k.y, 20, 25 * pop, { tint: color, rot: Math.sin(this.time * 3) * 0.12, yaw: Math.sin(this.time * 2) * 0.45 });
+      return;
+    }
+    if (k.type === "letter") {
+      halo.add(k.kind.color, k.x, k.y, -10, 66 + Math.sin(this.time * 6) * 8);
+      this.model(k.kind.model, k.x, k.y, 20, 25, { rot: Math.sin(this.time * 3) * 0.16, yaw: Math.sin(this.time * 2) * 0.5 });
+      return;
+    }
+    if (k.type === "capsule") {
+      halo.add("#ff7ab8", k.x, k.y, -10, 64 + Math.sin(this.time * 6) * 8);
+      this.model("capsule", k.x, k.y, 20, 23, { rot: Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
       return;
     }
     if (k.type === "item") {

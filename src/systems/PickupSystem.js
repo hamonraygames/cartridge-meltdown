@@ -1,5 +1,5 @@
 // Fruit trails, power stars and the weapons they give.
-import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, PERKS, WEAPONS, mirrorY, random } from "../config.js";
+import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 
 const TRAIL_SPEED = 430;
@@ -61,7 +61,23 @@ export class PickupSystem {
   spawnItem() {
     const { tier } = this.ctx.state.player;
     const kind = tier < 2 && random() < 0.6 ? ITEMS[0] : ITEMS[Math.floor(random() * ITEMS.length)];
-    this.list.push({ type: "item", kind, x: GAME_W + 30, y: 270, baseY: 200 + random() * 140, vx: -150, vy: 0, r: 21, phase: random() * 6 });
+    this.floatIn("item", { kind });
+  }
+
+  floatIn(type, extra) {
+    this.list.push({ type, x: GAME_W + 30, y: 270, baseY: 200 + random() * 140, vx: -150, vy: 0, r: 21, phase: random() * 6, ...extra });
+  }
+
+  // The next letter of S-H-A-P-E, or a capsule with a sticker inside.
+  spawnTreasure() {
+    if (this.list.some((k) => k.type === "letter" || k.type === "capsule")) return;
+    if (random() < 0.55) this.floatIn("letter", { kind: LETTERS[this.ctx.state.run.letters] });
+    else this.floatIn("capsule");
+  }
+
+  // Flies to the ship by itself.
+  spawnCapsule(x, y, boss = false) {
+    this.list.push({ type: "capsule", boss, world: this.ctx.state.era.id, x, y, vx: 0, vy: -160, r: 21, phase: 0, homing: 0.5 });
   }
 
   // Two doors fill the whole height: wherever you are when they arrive is your choice.
@@ -104,6 +120,7 @@ export class PickupSystem {
     const p = s.player;
     this.updateDoors(dt);
     if (p.magnet > 0) p.magnet -= dt;
+    if (p.double > 0) p.double -= dt;
     const reach = CATCH_RADIUS + p.giant * 55;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const k = this.list[i];
@@ -113,7 +130,7 @@ export class PickupSystem {
         k.vx += (-128 - k.vx) * Math.min(1, dt * 4);
         k.hitTimer -= dt;
         if (k.hitTimer <= 0) this.shootStar(k);
-      } else if (k.type === "item") {
+      } else if (k.baseY && k.homing === undefined) {
         k.y = k.baseY + Math.sin(k.phase * 0.5) * 90;
       } else if (p.magnet > 0 && k.x < 780) {
         k.homing = Math.min(k.homing ?? 0, 0);
@@ -138,6 +155,8 @@ export class PickupSystem {
         this.list.splice(i, 1);
         if (k.type === "star") this.takeWeapon(k);
         else if (k.type === "item") this.takeItem(k.kind);
+        else if (k.type === "letter") this.takeLetter(k.kind);
+        else if (k.type === "capsule") this.openCapsule(k);
         else this.eat(k);
       } else if (k.x < -40) {
         this.list.splice(i, 1);
@@ -190,10 +209,40 @@ export class PickupSystem {
     const p = s.player;
     if (kind.id === "life") combat.gainTier();
     else if (kind.id === "shield") combat.grantBubble();
-    else if (kind.id === "magnet") p.magnet = kind.time;
+    else if (kind.time) p[kind.id] = kind.time;
     else combat.blastAll();
     game.addScore(1000);
     this.celebrate(kind);
+  }
+
+  takeLetter(letter) {
+    const { state: s, combat, game } = this.ctx;
+    const p = s.player;
+    s.run.letters++;
+    game.addScore(500);
+    this.celebrate({ name: letter.id.toUpperCase(), color: letter.color });
+    if (s.run.letters < LETTERS.length) return;
+    s.run.letters = 0;
+    s.run.words++;
+    game.addScore(10000);
+    this.award("letter_s", "SHAPE UP! JACKPOT", 50);
+    combat.gainTier();
+    combat.gainMomentum(100);
+    this.spawnBurst(p.x + 200, p.y, 24, 6);
+    this.spawnCapsule(p.x + 260, 270);
+  }
+
+  openCapsule({ boss = false, world = this.ctx.state.era.id }) {
+    const { state: s } = this.ctx;
+    const { id, name, fresh, pageDone } = s.meta.drawSticker(world, boss);
+    this.celebrate({ name: fresh ? "NEW STICKER!" : "STICKER!", color: "#ff7ab8" });
+    this.award(id, `${fresh ? "NEW STICKER: " : ""}${name.toUpperCase()}`, fresh ? 0 : DOUBLE_PRIZE);
+    if (pageDone) this.award("trophy", "ALBUM PAGE DONE!", PAGE_PRIZE);
+  }
+
+  award(icon, text, fruit) {
+    this.ctx.state.run.fruit += fruit;
+    this.ctx.game.toast(icon, text, fruit);
   }
 
   celebrate({ name, color }) {

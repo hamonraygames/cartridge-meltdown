@@ -796,6 +796,7 @@ export class EncounterSystem {
         if (e.archetype === "jelly") this.splitJelly(e);
         if (e.archetype === "bandit") {
           this.ctx.pickups.spawnBurst(e.x, e.y, 14, 3);
+          this.ctx.pickups.spawnCapsule(e.x, e.y);
           this.ctx.game.addScore(3000);
           s.run.busted++;
           fx.spawnPopup(e.x, e.y - 50, "BUSTED!", "#ffcf3f", 44);
@@ -1024,6 +1025,7 @@ export class EncounterSystem {
           this.ctx.pickups.spawnDoors(0);
           return;
         }
+        this.ctx.pickups.spawnCapsule(boss.x, boss.y, true);
         const nextCmd = this.ctx.director.onBossMeltdownFinished();
         this.executeCommand(nextCmd);
         this.ctx.pickups.spawnDoors(1.4);

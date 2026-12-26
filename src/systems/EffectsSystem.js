@@ -39,6 +39,9 @@ export class EffectsSystem {
   // -------------------------------------------------------------------
   triggerShake(duration, mag) {
     const fb = this.ctx.state.feedback;
+    const { shake } = this.ctx.state.meta.data;
+    if (mag > 5) this.ctx.game.buzz(mag * 4);
+    if (!shake) return;
     if (CALM) mag *= 0.25;
     fb.shakeTime = Math.max(fb.shakeTime, duration);
     fb.shakeMag = Math.max(fb.shakeMag, mag);

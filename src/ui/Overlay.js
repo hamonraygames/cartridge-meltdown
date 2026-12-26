@@ -1,5 +1,5 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
-import { SHAPE_TIERS, ERAS, PERKS, formatTime } from "../config.js";
+import { SHAPE_TIERS, ERAS, PERKS, LETTERS, STICKERS, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
 import { today } from "../systems/Meta.js";
 import { WAVES } from "../director/EvilGenius.js";
@@ -45,7 +45,14 @@ export class Overlay {
     }
     const best = state.run.bestScore;
     text($("best"), best > 0 ? best.toLocaleString() : "–");
-    $("muteBtn").classList.toggle("muted", state.ui.muted);
+    if ((this.root.dataset.panel || null) !== state.ui.panel) {
+      if (state.ui.panel) this.root.dataset.panel = state.ui.panel;
+      else delete this.root.dataset.panel;
+      $("resetBtn").classList.remove("sure");
+    }
+    if (state.ui.panel === "settings") this.settings(state.meta.data);
+    if (state.ui.panel === "album") this.album(state.meta);
+    text($("albumCount"), `${state.meta.stickerCount}/${STICKERS.flat().length}`);
     this.root.toggleAttribute("data-paused", state.ui.paused);
     this.root.toggleAttribute("data-focus", !!state.combat.rescue);
     if (state.ui.paused || state.phase === "GAMEOVER") this.goals(state.ui.goals || state.meta.goals(state.run));
@@ -58,6 +65,26 @@ export class Overlay {
     html($("goals"), `<strong>GOALS</strong>${goals.map(({ goal, now, done }) => `<div class="${done ? "done" : ""}">${img(goal.icon)}<p>${goal.text}
       <span class="bar"><i style="width:${Math.round((now / goal.need) * 100)}%"></i></span></p><b>${img("fruit_cherry")}${goal.fruit}</b></div>`).join("")}`);
     $("goals").hidden = !goals.length;
+  }
+
+  settings({ music, sound, muted, buzz, shake }) {
+    for (const [key, level] of [["music", music], ["sound", sound]]) {
+      const value = String(muted ? 0 : Math.round(level * 10));
+      if ($(`${key}Range`).value !== value) $(`${key}Range`).value = value;
+      style($(`${key}Range`), "--fill", `${value * 10}%`);
+    }
+    $("buzzToggle").classList.toggle("on", buzz);
+    $("shakeToggle").classList.toggle("on", shake);
+  }
+
+  album({ data: { stickers } }) {
+    html($("pages"), STICKERS.map((page, i) => {
+      const got = page.filter(([id]) => stickers[id]).length;
+      return `<div class="page ${got === page.length ? "full" : ""}"><p>${ERAS[i].name}<b>${got}/${page.length}</b></p>${page.map(([id, name]) => {
+        const n = stickers[id];
+        return `<figure class="${n ? "got" : ""}">${img(id)}<figcaption>${n ? name : "???"}</figcaption>${n > 1 ? `<b>x${n}</b>` : ""}</figure>`;
+      }).join("")}</div>`;
+    }).join(""));
   }
 
   title(meta) {
@@ -95,16 +122,20 @@ export class Overlay {
     style($("boost"), "--fill", (boost ? p.overdriveTimer / (GIANT_TIME + (p.perks.titan || 0)) : p.momentum / 100).toFixed(2));
 
     text($("score"), Math.floor(run.score).toLocaleString());
-    text($("mult"), `x${run.noHitMult}`);
-    $("mult").classList.toggle("show", run.noHitMult > 1);
+    const mult = run.noHitMult * (p.double > 0 ? 2 : 1);
+    text($("mult"), `x${mult}`);
+    $("mult").classList.toggle("show", mult > 1);
+    $("mult").classList.toggle("double", p.double > 0);
+    html($("letters"), run.letters ? LETTERS.map((l, i) => img(l.model, i < run.letters ? "on" : "")).join("") : "");
     style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.6).toFixed(2));
 
     if (String(run.fruit) !== $("fruit").textContent) kick($("fruit").parentElement, "bump");
     text($("fruit"), String(run.fruit));
 
     html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
-    $("toast").classList.toggle("show", !!ui.toast);
-    if (ui.toast) html($("toast"), `${img(ui.toast.goal.icon)}<span>${ui.toast.goal.text}</span><b>+${ui.toast.goal.fruit}</b>${img("fruit_cherry")}`);
+    const [toast] = ui.toasts;
+    $("toast").classList.toggle("show", !!toast);
+    if (toast) html($("toast"), `${img(toast.icon)}<span>${toast.text}</span>${toast.fruit ? `<b>+${toast.fruit}</b>${img("fruit_cherry")}` : ""}`);
 
     // Waves as dots on a road that ends at the boss.
     const boss = state.encounter.boss;

@@ -34,6 +34,18 @@ function showStartupError(message) {
   }
 }
 
+// The studio logo stays up while the game loads. A tap skips the rest of it.
+let skipIntro;
+const intro = new Promise((done) => (skipIntro = done));
+setTimeout(skipIntro, 1900);
+// Keeps taps from reaching the game behind the logo.
+function holdInput(e) {
+  e.stopImmediatePropagation();
+  skipIntro();
+}
+window.addEventListener("pointerdown", holdInput);
+window.addEventListener("keydown", holdInput);
+
 async function boot() {
   const canvas = document.getElementById("game");
   if (!canvas || !(canvas instanceof HTMLCanvasElement)) {
@@ -70,13 +82,21 @@ async function boot() {
   let game;
   try {
     game = new Game(canvas, { copyCardBtn });
+    game.renderer.render(game.state); // the slow first frame happens behind the logo
   } catch (err) {
     showStartupError(String(err && err.message ? err.message : err));
     return;
   }
 
+  await intro;
+  window.removeEventListener("pointerdown", holdInput);
+  window.removeEventListener("keydown", holdInput);
+  window.goBack = () => game.back();
+  if (window.AndroidShare) game.sfx.unlock(); // the app may play music before the first tap
   game.start();
-  document.getElementById("loading")?.remove();
+  const cover = document.getElementById("intro");
+  cover?.classList.add("done");
+  cover?.addEventListener("transitionend", () => cover.remove());
 
   // Debug/test hook — only exposed in debug builds (?debug or the
   // "lastCorner_debug" localStorage flag).

@@ -125,8 +125,23 @@ export const ITEMS = [
   { id: "life", name: "+1 LIFE", model: "heart", color: "#ff4f7a" },
   { id: "shield", name: "SHIELD!", model: "shield", color: "#38d9ff" },
   { id: "magnet", name: "MAGNET!", model: "item_magnet", color: "#ff5a4a", time: 11 },
-  { id: "tnt", name: "KABOOM!", model: "item_tnt", color: "#ffb12e" }
+  { id: "tnt", name: "KABOOM!", model: "item_tnt", color: "#ffb12e" },
+  { id: "slow", name: "SLOW-MO!", model: "clock", color: "#b678ff", time: 4 },
+  { id: "double", name: "DOUBLE SCORE!", model: "item_double", color: "#4fe88a", time: 12 }
 ];
+
+// Caught in this order; the whole word pays out a jackpot.
+export const LETTERS = ["#ff4f7a", "#ff9a2e", "#ffd23f", "#4fe88a", "#38b6ff"].map((color, i) => ({ id: "shape"[i], model: `letter_${"shape"[i]}`, color }));
+
+// One album page per world, found in capsules. The last one of each page only comes from its boss.
+export const STICKERS = [
+  [["clay_dodo", "Dodo"], ["ptero", "Ptero"], ["tiki", "Tiki"], ["shelly", "Shelly"], ["egg", "Bad Egg"], ["rex_cluck", "Rex-Cluck"]],
+  [["disco_bot", "Boogie Bot"], ["mirror_ball", "Mirror Ball"], ["jelly", "Jelly"], ["speaker", "Subwoofer"], ["bloater", "Sour Lime"], ["dj_mirror", "DJ Doom"]],
+  [["santa_chicken", "Santa Hen"], ["ginger_tank", "Ginger"], ["penguin", "Pengu-Jet"], ["gift", "Bad Gift"], ["snowman", "Frosty"], ["mecha_rooster", "Mecha-Santa"]],
+  [["glitch", "Glitch"], ["bandit", "Bandit"], ["storm", "Grump Cloud"], ["crt", "Old Telly"], ["cartridge", "Cartridge"], ["perfect_circle", "The Circle"]]
+];
+export const PAGE_PRIZE = 150; // fruit for a finished page
+export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
 
 // Behind the doors: an upgrade for the rest of the run, up to `max` times.
 // What each one does is in CombatSystem (look for perk("...")).
@@ -183,7 +198,10 @@ export const HATS = [
   { id: "hat_viking", fruit: 800 },
   { id: "hat_top", fruit: 1300 },
   { id: "hat_wizard", fruit: 2000 },
-  { id: "hat_crown", fruit: 3000 }
+  { id: "hat_crown", fruit: 3000 },
+  { id: "hat_cowboy", fruit: 4200 },
+  { id: "hat_cake", fruit: 5600 },
+  { id: "hat_halo", fruit: 7500 }
 ];
 
 export const DAILY_TWISTS = [

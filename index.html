@@ -14,23 +14,21 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="./assets/icons/hero_4.png" />
   <link rel="apple-touch-icon" href="./assets/icons/hero_4.png" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" />
+  <link rel="preload" href="./assets/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./src/ui/style.css" />
 </head>
 <body>
   <canvas id="world"></canvas>
   <canvas id="game" width="960" height="540"></canvas>
 
-  <p id="loading">Loading…</p>
+  <div id="intro"><img src="./assets/studio.png" alt="Ham on Ray" /></div>
 
   <div id="ui" data-phase="TITLE">
     <div class="corner">
       <button class="round" id="homeBtn" type="button" title="Title screen" aria-label="Title screen"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
       <button class="round" id="learnBtn" type="button" title="Practice" aria-label="Practice"><img src="./assets/icons/hand.png" alt="" /></button>
-      <button class="round" id="muteBtn" type="button" title="Sound" aria-label="Sound">
-        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M16 8c2 2 2 6 0 8M18.500 5.500c3.500 3.500 3.500 9.500 0 13"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
-      </button>
+      <button class="round" id="albumBtn" type="button" title="Sticker album" aria-label="Sticker album"><img src="./assets/icons/capsule.png" alt="" /><small id="albumCount"></small></button>
+      <button class="round" id="settingsBtn" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><g><rect id="cog" x="10" y="1.500" width="4" height="21" rx="1.500"/><rect x="10" y="1.500" width="4" height="21" rx="1.500" transform="rotate(60 12 12)"/><rect x="10" y="1.500" width="4" height="21" rx="1.500" transform="rotate(120 12 12)"/></g><circle cx="12" cy="12" r="5.500" fill="none" stroke-width="4.500"/><circle cx="12" cy="12" r="2.800" fill="#6a3fe0" stroke="none"/></svg></button>
     </div>
 
     <section class="screen title">
@@ -47,6 +45,7 @@
       <div class="life">
         <div id="hearts"></div>
         <div class="power"><div class="bar"><i id="shapeFill"></i></div><img id="nextShape" alt="Next shape" /></div>
+        <div id="letters"></div>
         <div id="perks"></div>
       </div>
       <button class="round" id="pauseBtn" type="button" title="Pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="5"/></svg></button>
@@ -74,6 +73,27 @@
 
     <aside id="goals"></aside>
 
+    <section class="panel settings">
+      <div class="sheet">
+        <h2>SETTINGS</h2>
+        <button class="round close" id="closeSettings" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="4"/></svg></button>
+        <label>Music<input id="musicRange" type="range" min="0" max="10" /></label>
+        <label>Sound<input id="soundRange" type="range" min="0" max="10" /></label>
+        <label>Vibration<button class="switch" id="buzzToggle" type="button" aria-label="Vibration"></button></label>
+        <label>Screen shake<button class="switch" id="shakeToggle" type="button" aria-label="Screen shake"></button></label>
+        <button id="resetBtn" type="button"><span>Reset progress</span><span>Erase everything? Tap again</span></button>
+        <small>Made by Hamonray Games</small>
+      </div>
+    </section>
+
+    <section class="panel album">
+      <div class="sheet">
+        <h2>STICKER ALBUM</h2>
+        <button class="round close" id="closeAlbum" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="4"/></svg></button>
+        <div id="pages"></div>
+      </div>
+    </section>
+
     <section class="rotate"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/></svg><strong>TURN YOUR PHONE</strong></section>
 
     <section class="screen over">
@@ -93,8 +113,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        "three": "./lib/three/three.module.min.js",
+        "three/addons/": "./lib/three/addons/"
       }
     }
   </script>

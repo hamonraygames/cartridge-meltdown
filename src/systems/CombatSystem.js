@@ -79,6 +79,8 @@ export function createPlayer() {
     weapon: null,
     weaponTimer: 0,
     magnet: 0, // seconds left of fruit flying to you
+    double: 0, // seconds left of double score
+    slow: 0, // seconds left of slow motion
     perks: {}, // perk id -> how many times it was picked
     regrow: 0,
     boomRest: 0,

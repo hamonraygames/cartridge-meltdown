@@ -36,6 +36,7 @@ export class SoundFX {
   constructor() {
     this.ctx = null;
     this.isMuted = false;
+    this.levels = { music: 1, sound: 1 };
     this.lastGraze = 0;
     this.step = 0;
     this.nextTime = 0;
@@ -49,6 +50,18 @@ export class SoundFX {
   set muted(value) {
     this.isMuted = value;
     if (this.ctx) this.master.gain.setTargetAtTime(value ? 0 : 0.85, this.ctx.currentTime, 0.02);
+  }
+
+  sleep(hidden) {
+    if (hidden) this.ctx?.suspend();
+    else this.ctx?.resume().catch(() => {});
+  }
+
+  setLevels(music, sound) {
+    this.levels = { music, sound };
+    if (!this.ctx) return;
+    this.music.gain.setTargetAtTime(0.62 * music, this.ctx.currentTime, 0.02);
+    this.fx.gain.setTargetAtTime(2.6 * sound, this.ctx.currentTime, 0.02);
   }
 
   unlock() {
@@ -75,13 +88,13 @@ export class SoundFX {
     squash.release.value = 0.16;
     squash.connect(ctx.destination);
     this.master = gain(this.isMuted ? 0 : 0.85, squash);
-    this.fx = gain(2.6, this.master);
+    this.fx = gain(2.6 * this.levels.sound, this.master);
     this.duckNode = gain(1, this.master);
     this.lowpass = ctx.createBiquadFilter();
     this.lowpass.type = "lowpass";
     this.lowpass.frequency.value = 18000;
     this.lowpass.connect(this.duckNode);
-    this.music = gain(0.62, this.lowpass);
+    this.music = gain(0.62 * this.levels.music, this.lowpass);
 
     this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noiseBuffer.getChannelData(0);

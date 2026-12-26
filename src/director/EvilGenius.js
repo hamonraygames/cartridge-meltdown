@@ -127,7 +127,8 @@ export class EvilGenius {
   rewardWave(pickups) {
     pickups.spawnTrail(Math.round((6 + this.eraIndex + Math.min(4, this.loopCount * 2)) * (this.twist.fruit || 1)));
     if (this.wave?.star || this.twist.stars) pickups.spawnStar();
-    else if (random() < 0.4) pickups.spawnItem();
+    else if (random() < 0.35) pickups.spawnItem();
+    else pickups.spawnTreasure();
   }
 
   onGunshipDown() {
