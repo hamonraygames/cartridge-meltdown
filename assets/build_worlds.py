@@ -20,15 +20,6 @@ def wings(root, x, y, z, outline, color, thick=0.18):
         wing(f"{root.name}__wing{side}", root, (x, sy, z), outline, color, thick)
 
 
-def cylinder(parent, material, loc, r, h, r2=None, sides=20, lump=0.0):
-    x, y, z = loc
-    return tube(parent, material, [(x, y, z), (x, y, z + h)], [r, r if r2 is None else r2], sides, lump, caps=False)
-
-
-def flat_ring(parent, material, loc, r, thick):
-    return ring(parent, material, loc, r, thick, rot=(math.pi / 2, 0, 0))
-
-
 FEATHERS = [(0.28, 0.14), (-0.2, 0.34), (-0.8, 0.24), (-0.6, 0.02), (-0.86, -0.18), (-0.36, -0.32), (0.16, -0.2)]
 cream, ink, white = mat("#ffe9c2"), mat("#2b1650", 0.4), mat("#fffdf6", 0.3)
 brass, chrome = metal("#ffc93a", 0.25), metal("#cfd9ea", 0.2)
