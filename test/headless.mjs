@@ -9,7 +9,7 @@ registerHooks({
 });
 const store = new Map([["lastCorner_tutorialDone", "1"]]);
 globalThis.window = globalThis;
-globalThis.location = { search: "" };
+globalThis.location = { search: process.env.SEARCH || "" }; // SEARCH="?holiday=0" turns the season off
 globalThis.addEventListener = () => {};
 globalThis.document = { getElementById: () => null, addEventListener() {} };
 Object.defineProperty(globalThis, "localStorage", { value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) } });

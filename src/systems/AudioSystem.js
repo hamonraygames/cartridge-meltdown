@@ -1,6 +1,8 @@
 // All sound is synthesised: a mouth band (beatbox and vowels) for music, tuned effects on top.
 // The AudioContext starts on the first tap, as browsers require.
 
+import { HOLIDAY } from "../config.js";
+
 const LOOKAHEAD = 0.14; // seconds of music scheduled ahead
 const PENTATONIC = [0, 3, 5, 7, 10];
 const VOWELS = { ah: [730, 1090, 2440], oh: [570, 840, 2410], oo: [300, 870, 2240], ee: [270, 2290, 3010], eh: [530, 1840, 2480] };
@@ -51,6 +53,17 @@ const SONGS = [
     riffs: [[2, -1, 3, 4, -1, 4, -1, 6, 5, -1, 4, -1, 3, -1, -1, -1], [4, 4, -1, 3, -1, 2, 3, -1, 1, -1, 2, -1, 0, -1, -1, 1]]
   }
 ];
+
+// Jingle Bells (James Lord Pierpont, 1857; in the public domain), played whole instead of in snatches.
+if (HOLIDAY) Object.assign(SONGS[2], {
+  bpm: 112, scale: [0, 2, 4, 5, 7], chords: [0, 0, 5, 7, 0, 0, 5, 0], swing: 0, whole: true,
+  riffs: [
+    [2, -1, 2, -1, 2, -1, -1, -1, 2, -1, 2, -1, 2, -1, -1, -1], [2, -1, 4, -1, 0, -1, -1, 1, 2, -1, -1, -1, -1, -1, -1, -1],
+    [3, -1, 3, -1, 3, -1, -1, 3, 3, -1, 2, -1, 2, -1, 2, 2], [2, -1, 1, -1, 1, -1, 2, -1, 1, -1, -1, -1, 4, -1, -1, -1],
+    [2, -1, 2, -1, 2, -1, -1, -1, 2, -1, 2, -1, 2, -1, -1, -1], [2, -1, 4, -1, 0, -1, -1, 1, 2, -1, -1, -1, -1, -1, -1, -1],
+    [3, -1, 3, -1, 3, -1, -1, 3, 3, -1, 2, -1, 2, -1, 2, 2], [4, -1, 4, -1, 3, -1, 1, -1, 0, -1, -1, -1, -1, -1, -1, -1]
+  ]
+});
 
 export class SoundFX {
   constructor() {
@@ -720,7 +733,7 @@ export class SoundFX {
   playStep(song, step, t, dur, energy, giant) {
     const s = step % 16;
     const bar = Math.floor(step / 16);
-    const root = song.root + song.chords[bar % 4];
+    const root = song.root + song.chords[bar % song.chords.length];
     const fill = bar % 8 === 7 && s >= 12;
 
     if (energy > 0 || s % 8 === 0) {
@@ -736,8 +749,8 @@ export class SoundFX {
     if (s === 0) for (const n of [0, 7, 12]) this.sing(hz(root + n + 12), dur * 14, song.vowel, 0.03, t, this.music);
 
     // The tune comes in with the full band, and rests every other phrase until the boss.
-    const riff = song.riffs[bar % 2];
-    if (riff[s] >= 0 && (energy === 3 || (energy === 2 && bar % 8 < 6) || (energy === 0 && bar % 4 >= 2))) {
+    const riff = song.riffs[bar % song.riffs.length];
+    if (riff[s] >= 0 && (song.whole || energy === 3 || (energy === 2 && bar % 8 < 6) || (energy === 0 && bar % 4 >= 2))) {
       this.lead(song.lead, hz(song.root + penta(riff[s], song.scale) + 24), t, dur);
     }
     if (energy >= 2 && s === 8 && bar % 4 === 3) this.sing(hz(root + 24), dur * 2.5, "eh", 0.13, t, this.music, hz(root + 19));

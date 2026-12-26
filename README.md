@@ -20,6 +20,8 @@ The world is being rounded off. You are the last thing with corners. A one-butto
 - Daily run: the same doors and waves for everyone, with a new twist each day.
 - P or Esc pauses, S mutes. Settings: music, sound, vibration, screen shake, reset progress.
 
+- Holiday season: from 1 December to 6 January everyone wears a hat, runs start in the snow, a sleigh drops treats, and there is a present a day. `?holiday=1` and `?holiday=0` turn it on and off.
+
 Run locally: `python3 -m http.server`, then open http://localhost:8000.
 
 Check the difficulty with bots: `node test/bot.mjs`, or `node test/bot.mjs 12 all 4,1` for one route. Check that every wave ends: `node test/waves.mjs`, and that the doors offer two worlds: `node test/doors.mjs` (Node 24 or newer)
