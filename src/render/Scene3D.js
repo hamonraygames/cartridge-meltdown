@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
 import { buddySpot } from "../systems/CombatSystem.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
+import { GANG } from "../systems/Funny.js";
 import { DEBUG, GAME_W, GAME_H, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
@@ -113,6 +114,13 @@ const GEO = {
 
 // Where a hat sits, in model units above the centre, for each hero shape.
 const HEAD = { 1: 0.4, 3: 0.72, 4: 1.0, 5: 1.0, 6: 0.94, 8: 1.12 };
+
+// Whole-body colours: paint, glow and how strong it glows.
+const DYES = {
+  ice: ["#9fe4ff", "#2f8fd0", 0.55],
+  sick: ["#8fd84a", "#3f8f1a", 0.3],
+  gold: ["#ffc21f", "#ffa000", 0.8]
+};
 
 // Toy shading: each vertex brings its own roughness and metalness, and the sky lights the edges.
 const RIM = { value: new THREE.Color("#ffffff") };
@@ -298,10 +306,11 @@ export class Scene3D {
         m.emissive.set("#ffffff");
         m.emissiveIntensity = 0.06;
       }
-      if (mode === "ice" && m.emissive) {
-        m.color.lerp(new THREE.Color("#9fe4ff"), 0.6);
-        m.emissive.set("#2f8fd0");
-        m.emissiveIntensity = 0.55;
+      if (DYES[mode] && m.emissive) {
+        const [paint, glow, strength] = DYES[mode];
+        m.color.lerp(new THREE.Color(paint), 0.6);
+        m.emissive.set(glow);
+        m.emissiveIntensity = strength;
       }
       if (mode === "ghost") {
         m.transparent = true;
@@ -391,6 +400,7 @@ export class Scene3D {
     this.watchSpeed();
     this.used = 0;
     for (const pool of this.models.values()) pool.used = 0;
+    this.funny = state.funny;
     const fb = state.feedback;
     const shake = fb.shakeTime > 0;
     this.camera.position.set(shake ? -fb.shakeX : 0, shake ? fb.shakeY : 0, CAM_Z);
@@ -410,6 +420,7 @@ export class Scene3D {
       for (const t of state.entities.tumblers) this.tumbler(t);
       for (const k of state.entities.pickups) this.pickup(k);
       if (state.encounter.doors) this.doors(state.encounter.doors, state.player);
+      this.jokes(state);
       if (state.phase === "PLAYING") this.player(state);
       this.effects(state.effects, state.player);
     }
@@ -470,7 +481,19 @@ export class Scene3D {
       this.batch.halo.add("#ffb12e", x + e.r * 2.1, e.y + e.r, 0, e.r * (0.6 + ready * 1.8 + Math.sin(this.time * 40) * 0.15));
       look.rot = ready * 0.16;
     }
+    const scared = this.funny.scared === e;
+    if (scared) look.rot = Math.sin(this.time * 45) * 0.12;
     const item = this.foe(e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
+    if (scared) {
+      if (item.eyes) item.eyes.scale.y = 1.6;
+      for (let i = 0; i < 4; i++) {
+        const k = (this.time * 1.8 + i / 4) % 1;
+        const side = i % 2 ? 1 : -1;
+        const at = [x + side * e.r * (0.7 + k * 1.6), e.y - e.r * (0.8 + k * 2 - k * k * 2)];
+        this.batch.shot.add("#2b1650", ...at, 38, 6.5, 9, side * (k - 0.9));
+        this.batch.shot.add("#5fd4ff", ...at, 42, 4.5, 5, side * (k - 0.9));
+      }
+    }
     if (item?.head) {
       // Tucks its head in while shots bounce off.
       e.tuck = (e.tuck ?? 0) + ((e.closed ? 1 : 0) - (e.tuck ?? 0)) * 0.25;
@@ -563,8 +586,19 @@ export class Scene3D {
     }
 
     if (boss.phaseBroken) this.batch.halo.add("#ff2a3d", x, y, -80, r * (2.3 + Math.sin(boss.phase * 9) * 0.15));
-    const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.1,
-      { mode, rot: weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05 });
+    const { yawn, slip, calm } = this.funny;
+    const sleepy = Math.sin((yawn / 2.2) * Math.PI);
+    const item = this.foe(boss.bossType, x, y, -10, r * 1.1, boss.squash * 0.1 + sleepy * 0.22,
+      { mode, rot: (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) + sleepy * 0.3 });
+    if (yawn) {
+      if (item.eyes) item.eyes.scale.y = 1 - sleepy * 0.9;
+      this.zzz(x - r * 0.4, y - r * 1.2, r * 0.8);
+    }
+    if (slip && !calm) {
+      // Hangs on the right way up, then lets go and swings round.
+      const hold = Math.min(1, slip / 1.2);
+      item.root.rotation.z += this.camera.rotation.z * hold * hold * Math.cos((1 - hold) * 9);
+    }
     for (const [i, wing] of item.wings.entries()) {
       if (boss.mid) wing.rotation.x = this.time * 14;
       else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35;
@@ -586,11 +620,7 @@ export class Scene3D {
       this.put(GEO.ball, "#4ef2ff", x, y, -10, br, br, br, { glow: 0.5, opacity: 0.3 });
       this.batch.ring.add("#dffaff", x, y, 40, br * 1.02);
     } else if (weak) {
-      for (let i = 0; i < 4; i++) {
-        const a = this.time * 5 + (i * Math.PI) / 2;
-        this.put(GEO.star, "#ffffff", x + Math.cos(a) * r * 0.9, y - r * 1.45 + Math.sin(a) * 12, 30, 11, 11, 8,
-          { rot: this.time * 4, glow: 0.8 });
-      }
+      this.stars(x, y - r * 1.45, r * 0.9, 11);
     }
   }
 
@@ -711,12 +741,90 @@ export class Scene3D {
     }
   }
 
+  // Leans, breathes and changes colour with whatever is wrong with the hero.
+  mood(options) {
+    const { dizzy, sick, sneeze, asleep, calm } = this.funny;
+    const { rot = 0, sx = 1, sy = 1, mode } = options;
+    const woozy = calm ? 0 : Math.min(1, Math.max(dizzy, sick));
+    const sniff = sneeze < 1.2 ? 1 - sneeze / 1.2 : 0;
+    const snore = asleep ? Math.sin(this.time * 2) * 0.06 : 0;
+    return {
+      ...options,
+      rot: rot + Math.sin(this.time * 7) * 0.4 * woozy - sniff * 0.5 + (asleep ? 0.25 : 0),
+      sx: sx * (1 - snore + sniff * 0.15),
+      sy: sy * (1 + snore + sniff * 0.35),
+      mode: mode || (sick ? "sick" : "")
+    };
+  }
+
+  // Spirals over both eyes.
+  swirls(eyes, r) {
+    eyes.updateWorldMatrix(true, false);
+    for (const side of [-1, 1]) {
+      const spot = eyes.localToWorld(new THREE.Vector3(side * 0.42, 0, 0.4));
+      const k = (CAM_Z - spot.z) / CAM_Z;
+      const x = spot.x / k + GAME_W / 2, y = GAME_H / 2 - spot.y / k;
+      this.batch.disc.add("#2b1650", x, y, spot.z, r * 1.2);
+      this.batch.disc.add("#ffffff", x, y, spot.z + 2, r);
+      for (let i = 0; i < 12; i++) {
+        const a = i * 0.7 - this.time * 9;
+        const far = (r * 0.8 * i) / 11;
+        this.batch.disc.add("#4a35b8", x + Math.cos(a) * far, y + Math.sin(a) * far, spot.z + 4, r * 0.17);
+      }
+    }
+  }
+
+  // Stars circling a head.
+  stars(x, y, wide, size) {
+    for (let i = 0; i < 4; i++) {
+      const a = this.time * 5 + (i * Math.PI) / 2;
+      this.put(GEO.star, "#ffffff", x + Math.cos(a) * wide, y + Math.sin(a) * size, 30, size, size, 8, { rot: this.time * 4, glow: 0.8 });
+    }
+  }
+
+  zzz(x, y, size) {
+    for (let i = 0; i < 3; i++) {
+      const k = (this.time * 0.35 + i / 3) % 1;
+      const s = size * 0.28 * Math.sin(k * Math.PI);
+      const zx = x + k * size * 1.3, zy = y - k * size * 1.8;
+      for (const [color, z, fat] of [["#2b1650", 50, 0.75], ["#ffffff", 54, 0.35]]) {
+        for (const side of [-1, 1]) this.batch.bolt.add(color, zx, zy + side * s, z, s * 1.1, s * fat);
+        this.batch.bolt.add(color, zx, zy, z, s * 1.35, s * fat, -0.79);
+      }
+    }
+  }
+
+  // Things that only pass through.
+  jokes({ funny: { loose, tortoise } }) {
+    for (const k of loose) this.model(k.model, k.x, k.y, -120, k.size, { rot: k.rot });
+    if (tortoise === null) return;
+    const x = tortoise * 55 - 140;
+    if (x > GAME_W + 140) return;
+    const y = GAME_H - 34 - Math.abs(Math.sin(this.time * 4)) * 3;
+    this.batch.halo.add("#ffd76a", x, y, -30, 70);
+    this.model("shelly", x, y, 0, 27, { yaw: -0.3, rot: Math.sin(this.time * 4) * 0.06, mode: "gold" }).head.scale.setScalar(1);
+    for (let i = 0; i < 3; i++) {
+      const k = (this.time * 0.8 + i / 3) % 1;
+      this.put(GEO.star, "#fff3b0", x - 20 + i * 20, y - 18 - k * 26, 20, 6 * Math.sin(k * Math.PI), undefined, undefined, { rot: this.time * 3, glow: 1 });
+    }
+  }
+
   hero(sides, x, y, z, scale, hat, options = {}) {
-    this.model(`hero_${sides}`, x, y, z, scale, options);
+    const { dizzy, sick, hatHop, sneeze, asleep } = this.funny;
+    options = this.mood(options);
+    const { eyes } = this.model(`hero_${sides}`, x, y, z, scale, options);
+    if (asleep || sneeze < 0.8) eyes.scale.y = 0.1;
+    if (asleep) {
+      this.zzz(x + scale * 0.6, y - scale, scale);
+    } else if (dizzy || sick) {
+      this.swirls(eyes, scale * (sides === 1 ? 0.36 : 0.44));
+      if (dizzy) this.stars(x, y - scale * 1.5, scale * 1.3, Math.max(8, scale * 0.2));
+    }
     if (!hat) return;
     const { rot = 0, sy = 1, mode = "" } = options;
+    const hop = Math.min(1, hatHop);
     const up = HEAD[sides] * scale * sy;
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, scale, { rot: rot - 0.1, yaw: options.yaw, mode });
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, scale, { rot: rot - 0.1 + hop * Math.PI * 2, yaw: options.yaw, mode });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }
 
@@ -797,6 +905,14 @@ export class Scene3D {
     }
   }
 
+  // A poked title character hops. Every third time it has had enough and turns its back.
+  poked(name) {
+    const { left = 0, count } = this.funny.pokes[name] || {};
+    if (!left) return { hop: 0 };
+    if (count % 3 === 0) return { hop: 0, yaw: Math.PI - 0.5 };
+    return { hop: Math.sin((left / 0.6) * Math.PI) * GANG[name][2] * 0.5, rot: Math.sin(left * 30) * 0.22 };
+  }
+
   // Title screen: the hero, trying on every shape, against the whole gang.
   keyArt(hat) {
     const t = this.time;
@@ -804,18 +920,25 @@ export class Scene3D {
     const shapes = [3, 4, 5, 6, 8];
     const turn = t / 1.7;
     const pop = 1 + Math.max(0, 1 - (turn % 1) * 5) * 0.25;
-    const y = 316 + bob(0);
+    const [x, , r] = GANG.hero;
+    const y = GANG.hero[1] + bob(0);
     this.batch.halo.add("#36c8ff", 178, y, -60, 90 + Math.sin(t * 20) * 6);
     this.put(GEO.cone, "#8ff0ff", 158, y, -20, 20, 70 + Math.sin(t * 24) * 10, 20, { rot: -Math.PI / 2, glow: 1.4 });
-    this.hero(shapes[Math.floor(turn) % shapes.length], 262, y, 20, 74 * pop, hat, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
+    const { asleep } = this.funny;
+    this.hero(asleep ? 4 : shapes[Math.floor(turn) % shapes.length], x, y - this.poked("hero").hop, 20, r * pop, hat, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
 
-    this.foe("rex_cluck", 728, 322 + bob(1, 4), -160, 92, 0);
-    this.foe("dj_mirror", 868, 222 + bob(2), -260, 48, 0).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
-    this.foe("ptero", 604, 246 + bob(3, 9), 0, 30, 0, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
-    this.foe("clay_dodo", 612, 398 + bob(4), 30, 32, 0, { blink: 2 });
-    this.foe("santa_chicken", 846, 418 + bob(5), 30, 34, 0);
-    this.foe("disco_bot", 908, 340 + bob(6), 0, 27, 0);
-    this.foe("bandit", 452, 386 + bob(7, 8), 0, 27, 0, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
+    const show = (name, k, z, size = 6, options = {}) => {
+      const [x, y, r] = GANG[name];
+      const { hop, ...look } = this.poked(name);
+      return this.foe(name, x, y + bob(k, size) - hop, z, r, 0, { ...options, ...look });
+    };
+    show("rex_cluck", 1, -160, 4);
+    show("dj_mirror", 2, -260).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
+    show("ptero", 3, 0, 9, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
+    show("clay_dodo", 4, 30, 6, { blink: 2 });
+    show("santa_chicken", 5, 30);
+    show("disco_bot", 6, 0);
+    show("bandit", 7, 0, 8, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.45 + i / 3) % 1;
       this.enemyBullet({ x: 570 - k * 190, y: 270 + i * 46, vx: -1, vy: 0, r: 8 * Math.sin(k * Math.PI), isParryOrb: i === 1 });

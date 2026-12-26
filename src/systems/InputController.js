@@ -46,7 +46,7 @@ export class InputController {
       // Touch/pen events report button 0; only filter non-primary mouse buttons.
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      this.onTap();
+      this.onTap(e);
     });
 
     // Right-click over the game shouldn't pop a menu mid-boss-fight.
