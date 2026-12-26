@@ -1,0 +1,214 @@
+// Fruit trails, power stars and the weapons they give.
+import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, PERKS, WEAPONS, mirrorY, random } from "../config.js";
+import { predictPlayerY } from "../director/EvilGenius.js";
+
+const TRAIL_SPEED = 430;
+const TRAIL_STEP = 0.17; // seconds between two fruits
+const CATCH_RADIUS = 36;
+const MAX_PICKUPS = 60;
+const DOOR_SPEED = 300;
+export const DOOR_SPLIT = (TOP_BOUND + BOTTOM_BOUND) / 2;
+
+export class PickupSystem {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  get list() {
+    return this.ctx.state.entities.pickups;
+  }
+
+  // A zigzag that the ship can follow exactly: every bend is a place to flip.
+  spawnTrail(count) {
+    const { player: p } = this.ctx.state;
+    const speed = this.ctx.director.playerSpeed;
+    const startX = GAME_W + 30;
+    const arrival = (startX - p.x) / TRAIL_SPEED;
+    let y = predictPlayerY(p.y, p.dir, arrival, speed, TOP_BOUND, BOTTOM_BOUND);
+    let dir = y > (TOP_BOUND + BOTTOM_BOUND) / 2 ? -1 : 1;
+    let straight = 3 + Math.floor(random() * 3);
+    const kind = FRUITS[Math.floor(random() * FRUITS.length)];
+    const trail = { left: count, missed: false };
+    for (let i = 0; i < count && this.list.length < MAX_PICKUPS; i++) {
+      this.list.push({ type: "fruit", kind, x: startX + i * TRAIL_SPEED * TRAIL_STEP, y, vx: -TRAIL_SPEED, vy: 0, r: 15, phase: i * 0.5, trail });
+      y += dir * speed * TRAIL_STEP;
+      straight--;
+      if (straight <= 0 || y < TOP_BOUND + 30 || y > BOTTOM_BOUND - 30) {
+        y = Math.max(TOP_BOUND + 20, Math.min(BOTTOM_BOUND - 20, y));
+        dir = -dir;
+        straight = 3 + Math.floor(random() * 3);
+      }
+    }
+  }
+
+  // Loose fruit that bursts out of something and flies to the ship by itself.
+  spawnBurst(x, y, count, gems = 0) {
+    for (let i = 0; i < count && this.list.length < MAX_PICKUPS; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 120 + Math.random() * 220;
+      this.list.push({ type: "fruit", kind: i < gems ? GEM : FRUITS[Math.floor(Math.random() * FRUITS.length)], x, y,
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 13, phase: Math.random() * 6, homing: 0.35 + Math.random() * 0.25 });
+    }
+  }
+
+  spawnStar() {
+    if (this.list.some((k) => k.type === "star")) return;
+    this.list.push({ type: "star", weapon: Math.floor(random() * WEAPONS.length), x: GAME_W + 30, y: 200 + random() * 160,
+      baseY: 270, vx: -128, vy: 0, r: 22, phase: random() * 6, hitTimer: 0 });
+  }
+
+  // Something useful; a life when you are short of them.
+  spawnItem() {
+    const { tier } = this.ctx.state.player;
+    const kind = tier < 2 && random() < 0.6 ? ITEMS[0] : ITEMS[Math.floor(random() * ITEMS.length)];
+    this.list.push({ type: "item", kind, x: GAME_W + 30, y: 270, baseY: 200 + random() * 140, vx: -150, vy: 0, r: 21, phase: random() * 6 });
+  }
+
+  // Two doors fill the whole height: wherever you are when they arrive is your choice.
+  spawnDoors(delay) {
+    const { state: s, director } = this.ctx;
+    director.reseed(20 + director.beatIndex);
+    // Shuffles them all first, so a maxed upgrade does not change what else a daily run offers.
+    const [top, bottom] = PERKS.map((perk) => ({ perk, dice: random() }))
+      .sort((a, b) => a.dice - b.dice)
+      .map(({ perk }) => perk)
+      .filter((k) => (s.player.perks[k.id] || 0) < k.max);
+    if (!bottom) return;
+    const x = GAME_W + 90 + delay * DOOR_SPEED;
+    s.encounter.doors = { x, top, bottom };
+    director.graceTimer = (x - PLAYER_X) / DOOR_SPEED + 0.1;
+  }
+
+  updateDoors(dt) {
+    const { state: s, sfx, fx, director } = this.ctx;
+    const { doors } = s.encounter;
+    const p = s.player;
+    if (!doors) return;
+    doors.x -= DOOR_SPEED * dt;
+    if (doors.x > p.x) return;
+    const perk = p.y < DOOR_SPLIT ? doors.top : doors.bottom;
+    s.encounter.doors = null;
+    s.run.doors++;
+    director.doors++;
+    p.perks[perk.id] = (p.perks[perk.id] || 0) + 1;
+    this.celebrate(perk);
+    sfx.door();
+    fx.triggerShake(0.25, 8);
+    fx.triggerSlowMo(0.4, 0.4);
+    fx.spawnBrokenPolygonShards(p.x + 30, p.y, perk.color, 18);
+    fx.spawnParticles(p.x, p.y, perk.color, 30, 340);
+  }
+
+  update(dt) {
+    const s = this.ctx.state;
+    const p = s.player;
+    this.updateDoors(dt);
+    if (p.magnet > 0) p.magnet -= dt;
+    const reach = CATCH_RADIUS + p.giant * 55;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const k = this.list[i];
+      k.phase += dt * 3;
+      if (k.type === "star") {
+        k.y = k.baseY + Math.sin(k.phase * 0.55) * 120;
+        k.vx += (-128 - k.vx) * Math.min(1, dt * 4);
+        k.hitTimer -= dt;
+        if (k.hitTimer <= 0) this.shootStar(k);
+      } else if (k.type === "item") {
+        k.y = k.baseY + Math.sin(k.phase * 0.5) * 90;
+      } else if (p.magnet > 0 && k.x < 780) {
+        k.homing = Math.min(k.homing ?? 0, 0);
+      }
+      if (k.homing !== undefined) {
+        k.homing -= dt;
+        if (k.homing < 0) {
+          const d = Math.hypot(p.x - k.x, p.y - k.y) || 1;
+          const speed = 500 - k.homing * 900;
+          k.vx = ((p.x - k.x) / d) * speed;
+          k.vy = ((p.y - k.y) / d) * speed;
+        } else {
+          k.vx *= Math.pow(0.05, dt);
+          k.vy *= Math.pow(0.05, dt);
+        }
+        k.y += k.vy * dt;
+      }
+      k.x += k.vx * dt;
+
+      const near = (y) => Math.hypot(k.x - p.x, k.y - y) < reach + k.r * 0.4;
+      if (near(p.y) || (p.weapon?.id === "twin" && near(mirrorY(p.y)))) {
+        this.list.splice(i, 1);
+        if (k.type === "star") this.takeWeapon(k);
+        else if (k.type === "item") this.takeItem(k.kind);
+        else this.eat(k);
+      } else if (k.x < -40) {
+        this.list.splice(i, 1);
+        if (k.trail) {
+          k.trail.missed = true;
+          s.combat.fruitChain = 0;
+        }
+      }
+    }
+  }
+
+  shootStar(star) {
+    const { playerBullets } = this.ctx.state.entities;
+    const j = playerBullets.findIndex((b) => Math.hypot(b.x - star.x, b.y - star.y) < star.r + b.r + 6);
+    if (j < 0) return;
+    if (!playerBullets[j].pierce) playerBullets.splice(j, 1);
+    this.changeStar(star);
+  }
+
+  changeStar(star) {
+    if (star.hitTimer > 0) return;
+    star.weapon = (star.weapon + 1) % WEAPONS.length;
+    star.hitTimer = 0.22;
+    star.vx = 90;
+    this.ctx.sfx.starChange(star.weapon);
+    this.ctx.fx.spawnRing(star.x, star.y, 14, 60, WEAPONS[star.weapon].color, 0.25);
+  }
+
+  eat(fruit) {
+    const { state: s, fx, sfx, game } = this.ctx;
+    s.run.fruit += (fruit.kind.worth || 1) + this.ctx.combat.perk("fruity");
+    const chain = ++s.combat.fruitChain;
+    const points = 40 * Math.min(25, chain) * (fruit.kind.worth || 1);
+    const won = game.addScore(points);
+    sfx.fruit(chain);
+    fx.spawnParticles(fruit.x, fruit.y, fruit.kind.color, 7, 190);
+    fx.spawnPopup(fruit.x + 26, fruit.y - 16, `+${won}`, "#fff4e0", 13 + Math.min(12, chain * 0.6));
+    const trail = fruit.trail;
+    if (trail && --trail.left === 0 && !trail.missed) {
+      game.addScore(1500);
+      this.ctx.combat.gainMomentum(10);
+      sfx.waveClear();
+      fx.spawnRing(s.player.x, s.player.y, 16, 170, fruit.kind.color, 0.4);
+      fx.spawnPopup(s.player.x + 110, s.player.y, "JUICY!", fruit.kind.color, 34);
+    }
+  }
+
+  takeItem(kind) {
+    const { state: s, combat, game } = this.ctx;
+    const p = s.player;
+    if (kind.id === "life") combat.gainTier();
+    else if (kind.id === "shield") combat.grantBubble();
+    else if (kind.id === "magnet") p.magnet = kind.time;
+    else combat.blastAll();
+    game.addScore(1000);
+    this.celebrate(kind);
+  }
+
+  celebrate({ name, color }) {
+    const { state: s, fx, sfx } = this.ctx;
+    sfx.power();
+    fx.triggerEdgeFlash(color, 0.3);
+    fx.spawnRing(s.player.x, s.player.y, 14, 150, color, 0.4);
+    fx.spawnPopup(s.player.x + 120, s.player.y, name, color, 32);
+  }
+
+  takeWeapon(star) {
+    const s = this.ctx.state;
+    const weapon = WEAPONS[star.weapon];
+    s.player.weapon = weapon;
+    s.player.weaponTimer = weapon.time;
+    this.celebrate(weapon);
+  }
+}

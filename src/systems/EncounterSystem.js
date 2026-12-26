@@ -33,7 +33,9 @@ import {
   MAX_SWEEPING_GATES,
   JUICE_COLORS,
   SHAPE_TIERS,
-  isEnemyVulnerable
+  SPECIALS,
+  isEnemyVulnerable,
+  random
 } from "../config.js";
 
 export class EncounterSystem {
@@ -69,20 +71,26 @@ export class EncounterSystem {
       fx.triggerShake(0.36, 9);
       fx.triggerEdgeFlash(cmd.era.accent, 0.36);
       fx.spawnRing(GAME_W * 0.5, GAME_H * 0.5, 20, 620, cmd.era.accent, 0.5);
-      game.showWorldCard();
+      game.showCard();
       sfx.cartridgeSlam();
     } else if (cmd.type === "OVERDRIVE_LOOP") {
       s.era = cmd.era;
+      s.run.loop = cmd.loop;
+      fx.spawnPopup(GAME_W / 2, GAME_H * 0.7, "THE CIRCLE IS BROKEN!", "#ffe047", 61);
       game.clearEnemyThreats();
       fx.triggerShake(0.42, 10);
       fx.triggerEdgeFlash("#ffe600", 0.4);
       fx.spawnRing(GAME_W * 0.5, GAME_H * 0.5, 20, 620, "#ffe600", 0.5);
-      game.showWorldCard();
+      game.showCard();
       sfx.shapeUp();
     } else if (cmd.type === "SPAWN_FORMATION") {
       this.spawnFormation(cmd);
     } else if (cmd.type === "SPAWN_SWOOP_AMBUSH") {
       this.spawnSwoopAmbush(cmd);
+    } else if (cmd.type === "SPAWN_SNAKE") {
+      this.spawnSnake(cmd);
+    } else if (cmd.type === "SPAWN_BANDIT") {
+      this.spawnBandit(cmd);
     } else if (cmd.type === "SPAWN_LASER") {
       if (cmd.antiCamp) s.combat.edgeCampTimer = 0;
       sfx.laserWarn();
@@ -93,17 +101,18 @@ export class EncounterSystem {
       s.encounter.activeFormations.clear();
       game.clearEnemyThreats();
 
-      const r = cmd.bossType === "rex_cluck" ? 64 : 68;
-      const wings = cmd.hasWings
-        ? [
-            { id: "top", dx: -16, dy: -r - 14, r: 23, hp: cmd.wingHp, maxHp: cmd.wingHp, destroyed: false, hitFlash: 0 },
-            { id: "bot", dx: -16, dy: r + 14, r: 23, hp: cmd.wingHp, maxHp: cmd.wingHp, destroyed: false, hitFlash: 0 }
-          ]
+      const r = { rex_cluck: 64, gunship: 74 }[cmd.bossType] || 68;
+      const slots = cmd.bossType === "gunship"
+        ? [[-58, -r - 8], [50, -r - 14], [-58, r + 8], [50, r + 14]]
+        : cmd.hasWings ? [[-16, -r - 14], [-16, r + 14]] : [];
+      const wings = slots.length
+        ? slots.map(([dx, dy]) => ({ dx, dy, r: 23, hp: cmd.wingHp, maxHp: cmd.wingHp, destroyed: false, hitFlash: 0 }))
         : null;
 
       s.encounter.boss = {
         bossType: cmd.bossType,
         name: cmd.bossName,
+        mid: !!cmd.mid,
         x: GAME_W + 115,
         targetX: BOSS_TARGET_X,
         y: GAME_H * 0.5,
@@ -123,6 +132,7 @@ export class EncounterSystem {
         beat: "SHOWTIME",
         beatTimer: 0.9,
         patternIndex: 0,
+        trick: null, // see BossTricks
         attackStepTimer: 0,
         attackTick: 0,
         wallGapY: GAME_H * 0.5,
@@ -135,6 +145,8 @@ export class EncounterSystem {
       fx.triggerEdgeFlash(s.era.accent, 0.34);
       fx.triggerShake(0.4, 9);
       sfx.cartridgeSlam();
+      sfx.roar();
+      if (!cmd.mid) game.showCard(true);
     }
   }
 
@@ -177,11 +189,14 @@ export class EncounterSystem {
         formationId: fid,
         pattern: cmd.pattern,
         archetype: opts.archetype || cmd.archetype,
+        tint: opts.tint,
+        stack: opts.stack,
+        floor: opts.floor,
         x: opts.startX,
         y: opts.startY,
         slotX: opts.slotX,
         slotY: opts.slotY,
-        r: opts.r || 18,
+        r: (opts.r || 18) * cmd.size,
         hp: opts.hp || cmd.hp,
         maxHp: opts.hp || cmd.hp,
         stage: opts.stage || "ENTER",
@@ -218,7 +233,7 @@ export class EncounterSystem {
         });
       }
     } else if (cmd.pattern === "firing_line") {
-      const topToBot = Math.random() < 0.5;
+      const topToBot = random() < 0.5;
       const span = BOTTOM_BOUND - TOP_BOUND - 76;
       for (let i = 0; i < 5; i++) {
         const y = TOP_BOUND + 38 + (i / 4) * span;
@@ -299,7 +314,7 @@ export class EncounterSystem {
           orbitRadius: 92
         });
       }
-    } else {
+    } else if (cmd.pattern === "pincer_split") {
       for (let i = 0; i < 4; i++) {
         const sx = 615 + i * 70;
         makeEnemy({
@@ -350,12 +365,93 @@ export class EncounterSystem {
       });
     }
 
+    this.addCast(cmd, makeEnemy);
+
     if (spawned.length > 0) {
       // Register with the count that ACTUALLY spawned — never cmd count —
       // so the formation can always complete.
       s.encounter.activeFormations.set(fid, { remaining: spawned.length, escaped: false });
       for (const e of spawned) enemies.push(e);
     }
+  }
+
+  // Special enemies: spread out alone, or lined up behind a formation.
+  addCast({ cast, pattern, hp, size }, makeEnemy) {
+    const kinds = Object.entries(cast).flatMap(([kind, n]) => Array(n).fill(kind));
+    kinds.forEach((kind, i) => {
+      const { hp: tough, r, shoots } = SPECIALS[kind];
+      const tint = JUICE_COLORS[i % JUICE_COLORS.length];
+      const stack = kind === "tiki" ? Math.floor(i / 3) : undefined;
+      const x = stack === undefined ? (pattern === "cast" ? 660 + (i % 2) * 95 : 830) : 640 + stack * 130;
+      const y = stack === undefined ? TOP_BOUND + ((i + 0.5) / kinds.length) * (BOTTOM_BOUND - TOP_BOUND) : BOTTOM_BOUND - 40 - (i % 3) * r * size * 1.7;
+      makeEnemy({ archetype: kind, tint, stack, floor: i % 3, startX: GAME_W + 60 + i * 40, startY: y, slotX: x, slotY: y, r, hp: hp * tough, phase: i * 1.3, shootDelay: kind === "penguin" ? 1 + i * 0.95 : shoots ? 1 + i * 0.4 : Infinity, isParryShooter: shoots && i % 2 === 0 });
+    });
+  }
+
+  // Not part of the wave: it only wants to get away with the fruit.
+  spawnBandit({ hp, size }) {
+    const { r, hp: tough } = SPECIALS.bandit;
+    this.ctx.state.entities.enemies.push({ formationId: 0, pattern: "bandit", archetype: "bandit", x: GAME_W + 40, y: GAME_H / 2, slotX: 540, slotY: GAME_H / 2,
+      r: r * size, hp: hp * tough, maxHp: hp * tough, stage: "LOOT", holdTimer: 7, phase: 0, shootTimer: Infinity, fireInterval: Infinity, bulletSpeed: 0,
+      exitVx: 0, hitFlash: 0, knockX: 0, squash: 0 });
+    this.ctx.sfx.sneer();
+  }
+
+  // The one thing that sets each special enemy apart.
+  updateSpecial(e, dt) {
+    const { state: s, fx, sfx, combat } = this.ctx;
+    const p = s.player;
+    if (e.archetype === "shelly") {
+      e.closed = s.combat.freeze <= 0 && Math.sin(e.phase * 0.85) > 0.05;
+      if (e.closed) e.shootTimer = Math.max(e.shootTimer, 0.35);
+    } else if (e.archetype === "tiki") {
+      const below = s.entities.enemies.filter((o) => o.formationId === e.formationId && o.stack === e.stack && o.floor < e.floor).length;
+      e.y += (e.slotY + (e.floor - below) * e.r * 1.7 - e.y) * Math.min(1, dt * 9);
+      e.x = e.slotX + Math.sin(s.run.runTime * 1.4 + e.stack * 2) * 26;
+    } else if (e.archetype === "jelly") {
+      e.y = Math.max(TOP_BOUND + 20, Math.min(BOTTOM_BOUND - 20, e.slotY + Math.sin(e.phase * 0.8) * 60));
+      e.x -= 14 * dt;
+    } else if (e.archetype === "penguin") {
+      if (e.shootTimer < 0.9) e.y += (p.y - e.y) * Math.min(1, dt * 5);
+      if (e.shootTimer < 0.25 && !e.warned) {
+        e.warned = true;
+        sfx.laserWarn();
+      }
+      if (e.shootTimer - dt <= 0) {
+        e.stage = "DASH";
+        e.exitVx = -(560 + this.ctx.director.eraIndex * 25);
+        sfx.zap();
+      }
+    } else if (e.archetype === "glitch") {
+      e.jump = (e.jump ?? 1.2) - dt;
+      if (e.jump <= 0) {
+        e.jump = 1.5;
+        fx.spawnRing(e.x, e.y, 6, 46, "#19e6a0", 0.25);
+        e.y = e.slotY = TOP_BOUND + 30 + random() * (BOTTOM_BOUND - TOP_BOUND - 60);
+        fx.spawnRing(e.x, e.y, 46, 8, "#ff2a85", 0.25);
+        fx.spawnParticles(e.x, e.y, "#19e6a0", 8, 160);
+        e.shootTimer = Math.max(e.shootTimer, 0.4);
+        sfx.starChange(3);
+      }
+    } else if (e.archetype === "gift" && e.shootTimer - dt <= 0) {
+      e.shootTimer = e.fireInterval;
+      combat.addEnemyBullet({ x: e.x - 20, y: e.y - 10, vx: -e.bulletSpeed * 0.8, vy: 0, r: 13, hp: 6, shootable: true, isClusterBomb: true, splitX: 400 + random() * 90 });
+    }
+  }
+
+  // Half a jelly is still a jelly.
+  splitJelly(e) {
+    const { enemies } = this.ctx.state.entities;
+    const formation = this.ctx.state.encounter.activeFormations.get(e.formationId);
+    if (e.small || !formation || enemies.length + 2 > MAX_ENEMIES) return;
+    for (const side of [-1, 1]) {
+      const y = Math.max(TOP_BOUND + 24, Math.min(BOTTOM_BOUND - 24, e.y + side * 52));
+      enemies.push({ ...e, small: true, launch: null, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
+        phase: e.phase + side, hitFlash: 0, knockX: 12, squash: 1, stage: "HOLD", holdTimer: Math.max(4, e.holdTimer) });
+      formation.remaining++;
+    }
+    this.ctx.sfx.juiceSplat(1);
+    this.ctx.fx.spawnJuiceSplatter(e.x, e.y, e.tint);
   }
 
   spawnSwoopAmbush(cmd) {
@@ -366,7 +462,7 @@ export class EncounterSystem {
     let queued = 0;
     for (let i = 0; i < cmd.count; i++) {
       if (warnings.length >= MAX_SWOOP_WARNINGS) break; // refuse, never drop silently
-      const y = TOP_BOUND + 45 + Math.random() * (BOTTOM_BOUND - TOP_BOUND - 90);
+      const y = TOP_BOUND + 45 + random() * (BOTTOM_BOUND - TOP_BOUND - 90);
       warnings.push({
         formationId: fid,
         y,
@@ -375,14 +471,64 @@ export class EncounterSystem {
         archetype: cmd.archetype,
         hp: cmd.hp,
         speed: cmd.speed,
-        waveAmp: 42 + Math.random() * 35,
-        waveFreq: 4.5 + Math.random() * 2
+        size: cmd.size,
+        phase: random() * 6,
+        waveAmp: 42 + random() * 35,
+        waveFreq: 4.5 + random() * 2
       });
       queued++;
     }
 
     if (queued > 0) {
       s.encounter.activeFormations.set(fid, { remaining: queued, escaped: false });
+    }
+  }
+
+  // A conga line that weaves across the whole field, straight over the rail.
+  spawnSnake(cmd) {
+    const { enemies } = this.ctx.state.entities;
+    const count = Math.min(cmd.count, MAX_ENEMIES - enemies.length);
+    const flip = random() < 0.5 ? -1 : 1;
+    for (let i = 0; i < count; i++) {
+      enemies.push({
+        formationId: cmd.formationId, pattern: "snake", archetype: cmd.archetype, x: GAME_W + 30 + i * 46, y: GAME_H / 2,
+        slotX: 0, slotY: GAME_H * 0.52, r: 18 * cmd.size, hp: cmd.hp, maxHp: cmd.hp, stage: "SNAKE", holdTimer: 0,
+        phase: i * 0.4, shootTimer: Infinity, fireInterval: Infinity, bulletSpeed: 0, waveAmp: 168 * flip, waveFreq: 0,
+        exitVx: -cmd.speed, hitFlash: 0, knockX: 0, squash: 0
+      });
+    }
+    if (count > 0) this.ctx.state.encounter.activeFormations.set(cmd.formationId, { remaining: count, escaped: false });
+  }
+
+  // Sends an enemy flying: it dies, tumbles and bowls over whoever it hits.
+  launch(e, vx, vy) {
+    if (e.hp > 0) e.hp = 0;
+    e.launch = { vx, vy };
+  }
+
+  updateTumblers(dt) {
+    const { tumblers, enemies } = this.ctx.state.entities;
+    for (let i = tumblers.length - 1; i >= 0; i--) {
+      const t = tumblers[i];
+      t.age += dt;
+      t.vy += 900 * dt;
+      t.x += t.vx * dt;
+      t.y += t.vy * dt;
+      t.rot += t.spin * dt;
+      for (const e of enemies) {
+        if (t.hits <= 0) break;
+        if (e.hp <= 0 || !isEnemyVulnerable(e) || Math.hypot(e.x - t.x, e.y - t.y) > e.r + t.r) continue;
+        t.hits--;
+        e.hp -= t.power;
+        e.hitFlash = 0.1;
+        e.squash = 1;
+        t.vx *= 0.8;
+        if (e.hp <= 0) {
+          e.launch = { vx: t.vx * 0.9 + 60, vy: (e.y - t.y) * 9 - 60 };
+          e.bowled = t.chain + 1;
+        }
+      }
+      if (t.y > GAME_H + 90 || t.x > GAME_W + 160 || t.age > 3) tumblers.splice(i, 1);
     }
   }
 
@@ -401,7 +547,8 @@ export class EncounterSystem {
         // bonus matches the score actually granted by addScore().
         this.ctx.game.bumpNoHitMultiplier();
         this.ctx.game.addScore(1000);
-        this.ctx.combat.gainMomentum(26);
+        this.ctx.combat.gainMomentum(6);
+        this.ctx.director.rewardWave(this.ctx.pickups);
         this.ctx.sfx.waveClear();
         this.ctx.fx.triggerEdgeFlash("#52ff9c", 0.22);
       }
@@ -430,12 +577,12 @@ export class EncounterSystem {
             y: w.y,
             slotX: 0,
             slotY: w.y,
-            r: 18,
+            r: 18 * w.size,
             hp: w.hp,
             maxHp: w.hp,
             stage: "SWOOP",
             holdTimer: 0,
-            phase: Math.random() * 6,
+            phase: w.phase,
             shootTimer: 99,
             fireInterval: 99,
             bulletSpeed: 0,
@@ -469,6 +616,12 @@ export class EncounterSystem {
     const sfx = this.ctx.sfx;
     const combat = this.ctx.combat;
 
+    this.updateTumblers(dt);
+    if (s.combat.freeze > 0) {
+      s.combat.freeze -= dt;
+      dt = 0;
+    }
+
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       e.phase += dt * 3.1;
@@ -479,6 +632,14 @@ export class EncounterSystem {
       if (e.stage === "SWOOP") {
         e.x += e.exitVx * dt;
         e.y = Math.max(TOP_BOUND + 12, Math.min(BOTTOM_BOUND - 12, e.slotY + Math.sin(e.phase * e.waveFreq * 0.4) * e.waveAmp));
+      } else if (e.stage === "LOOT") {
+        e.holdTimer -= dt;
+        const away = e.holdTimer <= 0;
+        e.x += away ? 380 * dt : (e.slotX - e.x) * Math.min(1, dt * 2.4);
+        e.y = e.slotY + Math.sin(e.phase * 0.75) * 165;
+      } else if (e.stage === "SNAKE") {
+        e.x += e.exitVx * dt;
+        e.y = e.slotY + Math.sin((GAME_W - e.x) * 0.0098) * e.waveAmp;
       } else if (e.stage === "ENTER") {
         let tx = e.slotX;
         let ty = e.slotY;
@@ -487,8 +648,11 @@ export class EncounterSystem {
           tx = e.slotX + Math.cos(e.orbitAngle) * e.orbitRadius;
           ty = e.slotY + Math.sin(e.orbitAngle) * e.orbitRadius;
         }
-        e.x += (tx - e.x) * Math.min(1, dt * 7.2);
-        e.y += (ty - e.y) * Math.min(1, dt * 7.2);
+        // Pulls harder over time, or it would never catch up with a slot that moves.
+        e.age = (e.age || 0) + dt;
+        const pull = Math.min(1, dt * (7.2 + e.age * 8));
+        e.x += (tx - e.x) * pull;
+        e.y += (ty - e.y) * pull;
         if (Math.hypot(tx - e.x, ty - e.y) < 10) {
           e.stage = "HOLD";
           fx.spawnRing(e.x, e.y, 4, e.r + 12, "#ffffff", 0.16);
@@ -502,6 +666,8 @@ export class EncounterSystem {
           e.orbitAngle += dt * 1.6;
           e.x = e.slotX + Math.cos(e.orbitAngle) * e.orbitRadius;
           e.y = e.slotY + Math.sin(e.orbitAngle) * e.orbitRadius;
+        } else if (SPECIALS[e.archetype]) {
+          this.updateSpecial(e, dt);
         } else if (e.pattern === "v_wedge") {
           e.y = e.slotY + Math.sin(e.phase * 0.7) * 48;
         } else if (e.pattern === "firing_line") {
@@ -509,7 +675,7 @@ export class EncounterSystem {
         } else if (e.isWheelCore) {
           e.y = e.slotY + Math.sin(e.phase * 0.8) * 14;
         }
-        if (e.holdTimer <= 0) e.stage = "EXIT";
+        if (e.holdTimer <= 0 && e.stage === "HOLD") e.stage = "EXIT";
       } else {
         e.x += e.exitVx * dt;
       }
@@ -527,14 +693,27 @@ export class EncounterSystem {
           const b = pBullets[j];
           const ex = e.x + e.knockX;
           if (Math.hypot(b.x - ex, b.y - e.y) < e.r + b.r) {
+            if (e.closed) {
+              // Bounces off the shell.
+              e.squash = 0.5;
+              sfx.shieldClink();
+              fx.spawnParticles(b.x, b.y, "#d8ffd0", 3, 200);
+              combat.explode(b);
+              pBullets.splice(j, 1);
+              continue;
+            }
             e.hp -= b.dmg;
             e.hitFlash = 0.08;
             e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
             e.squash = 1.0;
             fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
+            combat.explode(b);
             if (!b.pierce) pBullets.splice(j, 1);
-            else b.pierce = false;
-            if (e.hp <= 0) break;
+            else if (b.kind !== "sonic" && b.kind !== "boomerang") b.pierce = false;
+            if (e.hp <= 0) {
+              e.launch ||= { vx: 330 + b.dmg * 14, vy: (e.y - b.y) * 13 - 130 };
+              break;
+            }
           }
         }
       }
@@ -575,8 +754,23 @@ export class EncounterSystem {
             combat.addPlayerBullet(e.x, e.y, Math.cos(a) * 680, Math.sin(a) * 680, 5.0, 6.5, e.juiceColor, "blast", true, 4.0, 1.4);
           }
         } else {
-          this.ctx.game.addScore(e.isWheelCore ? 450 : 120);
+          const bowled = e.bowled || 0;
+          const points = (e.isWheelCore ? 450 : 120) * (bowled + 1);
+          const won = this.ctx.game.addScore(points);
           sfx.pop(s.combat.comboChain);
+          if (bowled) {
+            sfx.bowl(bowled);
+            fx.spawnPopup(e.x, e.y - 20, `+${won}`, "#ffe047", 17 + Math.min(14, bowled * 3));
+            if (++s.combat.strike === 5) {
+              s.run.strikes++;
+              fx.spawnPopup(e.x - 40, e.y - 60, "STRIKE!", "#ff5fd2", 46);
+              fx.triggerSlowMo(0.3, 0.4);
+              this.ctx.game.addScore(2000);
+              sfx.strike();
+            }
+          } else {
+            s.combat.strike = 0;
+          }
           fx.triggerShake(0.065, e.isWheelCore ? 5.5 : 2.8);
           fx.spawnRing(e.x, e.y, 6, e.isWheelCore ? 95 : 36, e.isWheelCore ? "#ffe047" : "#ff9f1c", 0.24);
           fx.spawnParticles(e.x, e.y, e.isWheelCore ? "#ffe047" : "#ff9f1c", e.isWheelCore ? 20 : 10, 215);
@@ -592,7 +786,24 @@ export class EncounterSystem {
           }
         }
 
+        if (!e.isBloater && s.entities.tumblers.length < 26) {
+          const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
+          s.entities.tumblers.push({ archetype: e.archetype, tint: e.tint, x: e.x, y: e.y, vx, vy: Math.max(-560, Math.min(460, vy)), r: e.r,
+            rot: 0, spin: 6 + Math.random() * 9, hits: 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 });
+        }
+        if (e.isBloater) this.ctx.pickups.spawnBurst(e.x, e.y, 5);
+        if (e.archetype === "gift") this.ctx.pickups.spawnBurst(e.x, e.y, 6);
+        if (e.archetype === "jelly") this.splitJelly(e);
+        if (e.archetype === "bandit") {
+          this.ctx.pickups.spawnBurst(e.x, e.y, 14, 3);
+          this.ctx.game.addScore(3000);
+          s.run.busted++;
+          fx.spawnPopup(e.x, e.y - 50, "BUSTED!", "#ffcf3f", 44);
+          fx.triggerSlowMo(0.3, 0.4);
+          sfx.strike();
+        }
         combat.awardKillProgress(e.isWheelCore || e.isBloater);
+        combat.zapFrom(e);
         fx.spawnReward(e.x, e.y, e.isWheelCore || e.isBloater ? 3 : 1);
         this.registerFormationMemberGone(e.formationId, true);
         enemies.splice(i, 1);
@@ -604,7 +815,7 @@ export class EncounterSystem {
         if (s.phase !== "PLAYING") return;
       }
 
-      if (e.x < -115) {
+      if (e.x < -115 || (e.stage === "LOOT" && e.holdTimer <= 0 && e.x > GAME_W + 60)) {
         this.registerFormationMemberGone(e.formationId, false);
         enemies.splice(i, 1);
       }
@@ -612,7 +823,10 @@ export class EncounterSystem {
   }
 
   fireFormationBullet(e) {
-    const isGold = e.isParryShooter && Math.random() < 0.45;
+    const p = this.ctx.state.player;
+    const isGold = e.isParryShooter && random() < 0.55;
+    // Every so often a spike is aimed at where you are, so hovering on the spot does not work.
+    const aim = !isGold && this.ctx.director.aimedShot() ? ((p.y - e.y) / Math.max(200, e.x - p.x)) * e.bulletSpeed : 0;
     if (e.isWheelCore && e.archetype === "mirror_ball") {
       for (let k = 0; k < 6; k++) {
         const a = e.phase + (k * Math.PI * 2) / 6;
@@ -628,7 +842,7 @@ export class EncounterSystem {
       return;
     }
 
-    if (e.archetype === "santa_chicken") {
+    if (e.archetype === "santa_chicken" && !aim) {
       this.ctx.combat.addEnemyBullet({
         x: e.x - 14,
         y: e.y,
@@ -646,7 +860,7 @@ export class EncounterSystem {
         x: e.x - 14,
         y: e.y,
         vx: -e.bulletSpeed,
-        vy: 0,
+        vy: aim,
         r: isGold ? 10 : 7.2,
         isParryOrb: isGold
       });
@@ -731,8 +945,8 @@ export class EncounterSystem {
       wing.hp = 0;
       s.run.wingsDestroyed++;
       this.ctx.game.addScore(1500);
-      this.ctx.combat.gainMomentum(28);
-      boss.hp = Math.max(1, boss.hp - boss.maxHp * 0.12);
+      this.ctx.combat.gainMomentum(9);
+      boss.hp = Math.max(1, boss.hp - boss.maxHp * (boss.mid ? 0.17 : 0.12));
       boss.hitFlash = 0.15;
       boss.squash = 1.0;
 
@@ -745,6 +959,8 @@ export class EncounterSystem {
       fx.spawnRing(wx, wy, 10, 125, "#ffe600", 0.38);
       fx.spawnParticles(wx, wy, "#ff9f1c", 28, 280);
       fx.spawnBrokenPolygonShards(wx, wy, "#ffe600", 9);
+      s.entities.tumblers.push({ archetype: "pod", x: wx, y: wy, vx: 60 + Math.random() * 120, vy: -330, r: wing.r, rot: 0, spin: 9, hits: 0, power: 0, chain: 0, age: 0 });
+      this.ctx.pickups.spawnBurst(wx, wy, 4);
 
       this.ctx.combat.addEnemyBullet({
         x: wx - 24,
@@ -764,8 +980,10 @@ export class EncounterSystem {
     const pBullets = s.entities.playerBullets;
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
+    const combat = this.ctx.combat;
 
     if (!boss) return;
+    if (s.combat.freeze > 0) dt = 0;
 
     if (boss.dying) {
       boss.deathTimer -= rawStep;
@@ -797,9 +1015,18 @@ export class EncounterSystem {
         fx.spawnRing(boss.x, boss.y, 24, 390, "#ffe600", 0.55);
         fx.spawnParticles(boss.x, boss.y, "#ffe600", 50, 360);
         fx.spawnBrokenPolygonShards(boss.x, boss.y, "#ff2a85", 14);
+        this.ctx.pickups.spawnBurst(boss.x, boss.y, 16);
+        s.player.rescues = 1;
         s.encounter.boss = null;
+        if (boss.mid) {
+          this.ctx.director.onGunshipDown();
+          this.ctx.pickups.spawnStar();
+          this.ctx.pickups.spawnDoors(0);
+          return;
+        }
         const nextCmd = this.ctx.director.onBossMeltdownFinished();
         this.executeCommand(nextCmd);
+        this.ctx.pickups.spawnDoors(1.4);
       }
       return;
     }
@@ -825,22 +1052,24 @@ export class EncounterSystem {
       fx.spawnParticles(boss.x, boss.y, "#ffe600", 30, 290);
       boss.beat = "SHOWTIME";
       boss.beatTimer = 0.8;
+      this.ctx.tricks.onPhaseBreak(boss);
     }
+    const busy = this.ctx.tricks.update(boss, dt);
 
     const paceMult = boss.pace * (boss.phaseBroken ? 1.18 : 1.0) * (1 + boss.loop * 0.12);
 
     if (boss.x > boss.targetX) {
       boss.x -= 170 * dt;
-    } else {
+    } else if (!busy || boss.trick?.kind === "egg") {
       const moveSpeed = boss.beat === "RECOVERY" ? 0.35 : 0.9 * paceMult;
       const amp = boss.wings ? 76 : 90;
       boss.y = GAME_H * 0.5 + Math.sin(boss.phase * moveSpeed) * amp;
     }
 
-    if (boss.x <= boss.targetX + 20) {
+    if (!busy && boss.x <= boss.targetX + 20) {
       if (boss.beat === "SHOWTIME") {
         boss.beatTimer -= dt;
-        if (boss.beatTimer <= 0) {
+        if (boss.beatTimer <= 0 && !this.ctx.tricks.onShowtimeEnd(boss)) {
           boss.beat = "ATTACK";
           boss.beatTimer = 3.5;
           boss.attackStepTimer = 0.2;
@@ -860,6 +1089,7 @@ export class EncounterSystem {
         if (boss.beatTimer <= 0) {
           boss.beat = "RECOVERY";
           boss.beatTimer = boss.phaseBroken ? 1.1 : 1.3;
+          if (boss.stareIn > 0 && --boss.stareIn === 0) boss.stareNext = true;
           fx.spawnRing(boss.x, boss.y, boss.r, boss.r + 65, "#4ef2ff", 0.35);
         }
       } else {
@@ -895,6 +1125,7 @@ export class EncounterSystem {
             else if (boss.beat === "RECOVERY") sfx.critHit();
             this.damageBossWing(w, b.dmg * dmgMult, b.x, b.y, sparkColor);
             this.ctx.game.addScore(18);
+            combat.explode(b);
             if (!b.pierce) {
               pBullets.splice(j, 1);
               hitWing = true;
@@ -915,8 +1146,17 @@ export class EncounterSystem {
         if (boss.beat !== "SHOWTIME") boss.squash = 0.7;
         this.ctx.game.addScore(boss.beat === "RECOVERY" ? 24 : 12);
         fx.spawnParticles(b.x, b.y, sparkColor, 4, 150, 90);
+        combat.explode(b);
         pBullets.splice(j, 1);
       }
+    }
+
+    // The DJ's second half: the whole world turns upside down.
+    if (boss.bossType === "dj_mirror" && boss.phaseBroken && !s.feedback.flipped) {
+      s.feedback.flipped = true;
+      sfx.worldFlip();
+      fx.spawnPopup(GAME_W / 2, GAME_H * 0.4, "FLIP!", "#38f9ff", 90);
+      fx.triggerSlowMo(0.8, 0.45);
     }
 
     if (Math.hypot(boss.x - p.x, boss.y - p.y) < boss.r + p.hurtR) {
@@ -924,18 +1164,19 @@ export class EncounterSystem {
       if (s.phase !== "PLAYING") return;
     }
 
-    if (boss.hp <= 0) {
+    if (boss.hp <= 0 && !this.ctx.tricks.onLastHit(boss)) {
       boss.hp = 0;
       boss.dying = true;
+      s.feedback.flipped = false;
       boss.deathTimer = 2.2;
       boss.deathExplosionsDone = 0;
-      s.run.bossesCracked++;
+      if (!boss.mid) s.run.bossesCracked++;
       s.run.kills++;
       // Bump before awarding (same policy as wave clears) and remember the
       // real bonus — including the loop multiplier — for the banner, which
       // previously displayed a fixed 4500 * streak.
       this.ctx.game.bumpNoHitMultiplier();
-      const baseBonus = 4500 * (boss.loop + 1);
+      const baseBonus = (boss.mid ? 2500 : 4500) * (boss.loop + 1);
       this.ctx.game.addScore(baseBonus);
 
       this.ctx.game.clearEnemyThreats();
@@ -973,7 +1214,7 @@ export class EncounterSystem {
     };
 
     const fireBulletWall = (speed, gapHalf = 64, withSeeker = false, spacing = 46) => {
-      boss.wallGapY += (Math.random() < 0.5 ? -1 : 1) * 76;
+      boss.wallGapY += (random() < 0.5 ? -1 : 1) * 76;
       boss.wallGapY = Math.max(TOP_BOUND + 76, Math.min(BOTTOM_BOUND - 76, boss.wallGapY));
       for (let y = TOP_BOUND + 18; y <= BOTTOM_BOUND - 18; y += spacing) {
         if (Math.abs(y - boss.wallGapY) < gapHalf) continue;
@@ -1028,7 +1269,20 @@ export class EncounterSystem {
       combat.addEnemyBullet({ x: boss.x - 46, y: startY, vx: -speedBase * 0.82, vy: 0, r: 10.5, isParryOrb: true });
     };
 
-    if (t === "rex_cluck") {
+    if (t === "gunship") {
+      // Each gun left aims at you in turn. No guns: it spits everything it has.
+      const gun = liveWings[boss.attackTick % Math.max(1, liveWings.length)];
+      const x = boss.x + (gun ? gun.dx - 34 : -70);
+      const y = boss.y + (gun ? gun.dy : 0);
+      const gold = boss.attackTick % 5 === 3;
+      const speed = speedBase * (gold ? 0.85 : 1);
+      const aim = Math.atan2(p.y - y, p.x - x);
+      boss.attackStepTimer = (gun ? 0.62 : 0.85) / paceMult;
+      for (const spread of gun ? [0] : [-0.24, 0, 0.24]) {
+        const golden = gold && spread === 0;
+        combat.addEnemyBullet({ x, y, vx: Math.cos(aim + spread) * speed, vy: Math.sin(aim + spread) * speed, r: golden ? 10.5 : 8, isParryOrb: golden });
+      }
+    } else if (t === "rex_cluck") {
       if (patternIdx % 2 === 0) {
         // First time you meet this boss: thinner walls, further apart, and no missiles.
         const gentle = boss.loop === 0;

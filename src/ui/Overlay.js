@@ -1,5 +1,7 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
-import { SHAPE_TIERS, ERAS, formatTime } from "../config.js";
+import { SHAPE_TIERS, ERAS, PERKS, formatTime } from "../config.js";
+import { GIANT_TIME } from "../systems/CombatSystem.js";
+import { today } from "../systems/Meta.js";
 import { WAVES } from "../director/EvilGenius.js";
 
 const $ = (id) => document.getElementById(id);
@@ -44,8 +46,29 @@ export class Overlay {
     const best = state.run.bestScore;
     text($("best"), best > 0 ? best.toLocaleString() : "–");
     $("muteBtn").classList.toggle("muted", state.ui.muted);
+    this.root.toggleAttribute("data-paused", state.ui.paused);
+    this.root.toggleAttribute("data-focus", !!state.combat.rescue);
+    if (state.ui.paused || state.phase === "GAMEOVER") this.goals(state.ui.goals || state.meta.goals(state.run));
+    if (state.phase === "TITLE") this.title(state.meta);
     if (state.phase === "PLAYING") this.hud(state);
     if (state.phase === "GAMEOVER") this.gameOver(state);
+  }
+
+  goals(goals) {
+    html($("goals"), `<strong>GOALS</strong>${goals.map(({ goal, now, done }) => `<div class="${done ? "done" : ""}">${img(goal.icon)}<p>${goal.text}
+      <span class="bar"><i style="width:${Math.round((now / goal.need) * 100)}%"></i></span></p><b>${img("fruit_cherry")}${goal.fruit}</b></div>`).join("")}`);
+    $("goals").hidden = !goals.length;
+  }
+
+  title(meta) {
+    const { hat, fruit, daily } = meta.data;
+    const next = meta.nextHat;
+    source($("hatFace"), hat || next?.id || "hat_crown");
+    $("hatFace").classList.toggle("locked", !hat);
+    text($("hatNote"), next ? `${fruit}/${next.fruit}` : "ALL HATS!");
+    const { streak } = meta;
+    const best = daily[today()];
+    html($("dailyNote"), `${best ? best.toLocaleString() : meta.twist.name}${streak ? ` · ${img("flame")}${streak}` : ""}`);
   }
 
   hud(state) {
@@ -69,18 +92,26 @@ export class Overlay {
     style($("shield"), "--fill", (p.hasBubble ? 1 : p.parryBubbleProgress / 3).toFixed(2));
     const boost = p.overdriveTimer > 0;
     $("boost").classList.toggle("ready", boost);
-    style($("boost"), "--fill", (boost ? p.overdriveTimer / 7.5 : p.momentum / 100).toFixed(2));
+    style($("boost"), "--fill", (boost ? p.overdriveTimer / (GIANT_TIME + (p.perks.titan || 0)) : p.momentum / 100).toFixed(2));
 
     text($("score"), Math.floor(run.score).toLocaleString());
     text($("mult"), `x${run.noHitMult}`);
     $("mult").classList.toggle("show", run.noHitMult > 1);
     style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.6).toFixed(2));
 
+    if (String(run.fruit) !== $("fruit").textContent) kick($("fruit").parentElement, "bump");
+    text($("fruit"), String(run.fruit));
+
+    html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
+    $("toast").classList.toggle("show", !!ui.toast);
+    if (ui.toast) html($("toast"), `${img(ui.toast.goal.icon)}<span>${ui.toast.goal.text}</span><b>+${ui.toast.goal.fruit}</b>${img("fruit_cherry")}`);
+
     // Waves as dots on a road that ends at the boss.
     const boss = state.encounter.boss;
+    const atBoss = boss && !boss.mid;
     const wave = state.encounter.beatIndex;
-    html($("track"), WAVES[era.id].map((_, i) => `<i class="${boss || i < wave - 1 ? "done" : i === wave - 1 ? "now" : ""}"></i>`).join("") +
-      img(ERAS[era.id].bossType, boss ? "now" : ""));
+    html($("track"), WAVES[era.id].map((_, i) => `<i class="${atBoss || i < wave - 1 ? "done" : i === wave - 1 ? "now" : ""}"></i>`).join("") +
+      img(ERAS[era.id].bossType, atBoss ? "now" : ""));
 
     $("boss").classList.toggle("show", !!boss && !boss.dying);
     if (boss) {
@@ -92,8 +123,10 @@ export class Overlay {
     }
 
     $("card").classList.toggle("show", ui.cardTimer > 0);
-    text($("cardNumber"), `WORLD ${era.id + 1}`);
-    text($("cardName"), era.name);
+    $("card").classList.toggle("foe", ui.cardBoss);
+    const day = run.daily === null ? "" : `DAILY ${state.meta.twist.name} · `;
+    text($("cardNumber"), ui.cardBoss ? "BOSS" : `${day}${run.loop ? `ROUND ${run.loop + 1} · ` : ""}WORLD ${era.id + 1}`);
+    text($("cardName"), ui.cardBoss ? era.bossName : era.name);
   }
 
   // A hand taps beside the ship whenever the game is waiting for you.
@@ -108,23 +141,35 @@ export class Overlay {
     [...$("steps").children].forEach((dot, i) => dot.classList.toggle("done", i < t.step));
   }
 
-  gameOver({ run, feedback, encounter, era: world }) {
-    this.count += (run.score - this.count) * 0.12;
+  gameOver({ run, feedback, encounter, era: world, meta, ui }) {
+    if (feedback.gameOverLockout < 0.4) this.count += (run.score - this.count) * 0.12;
     if (run.score - this.count < 5) this.count = run.score;
     text($("finalScore"), Math.floor(this.count).toLocaleString());
     source($("overFace"), `hero_${SHAPE_TIERS[run.peakTier].sides}`);
-    text($("record"), run.isNewBest ? "NEW BEST!" : `BEST ${run.bestScore.toLocaleString()}`);
+    const best = run.daily === null ? run.bestScore : meta.data.daily[run.daily];
+    text($("record"), run.isNewBest ? (run.daily === null ? "NEW BEST!" : "BEST TODAY!") : `BEST ${best.toLocaleString()}`);
+
+    // How close the next hat is.
+    const next = meta.nextHat;
+    const prize = ui.newHat || next;
+    $("hatRow").classList.toggle("won", !!ui.newHat);
+    $("hatRow").hidden = !prize;
+    if (prize) {
+      source($("hatPrize"), prize.id);
+      style($("hatFill"), "width", `${ui.newHat ? 100 : Math.round((meta.data.fruit / next.fruit) * 100)}%`);
+      text($("hatText"), ui.newHat ? "NEW HAT!" : `${next.fruit - meta.data.fruit} TO GO`);
+    }
     $("record").classList.toggle("new", run.isNewBest);
     $("again").classList.toggle("wait", feedback.gameOverLockout > 0);
 
     // The road through all four worlds, filled up to where you fell.
     const waves = WAVES[world.id].length;
-    const inWorld = encounter.boss ? waves : Math.max(0, encounter.beatIndex - 1);
+    const inWorld = encounter.boss && !encounter.boss.mid ? waves : Math.max(0, encounter.beatIndex - 1);
     const done = ((world.id + inWorld / (waves + 0.6)) / ERAS.length) * 100;
     html($("journey"), `<div class="road"><i style="width:${done.toFixed(1)}%"></i></div>` +
       ERAS.map((era, i) => img(era.bossType, i < world.id ? "beaten" : i === world.id ? "here" : "")).join(""));
 
-    const stats = [["clock", formatTime(run.runTime).slice(0, 5)], ["flame", `x${run.maxNoHitMult}`], ["coin", run.perfectFlips]];
+    const stats = [["clock", formatTime(run.runTime).slice(0, 5)], ["coin", run.perfectFlips], ["fruit_cherry", run.fruit]];
     html($("stats"), stats.map(([name, value]) => `<div>${img(name)}<dd>${value}</dd></div>`).join(""));
   }
 }

@@ -81,6 +81,119 @@ export const DEBUG = (() => {
   }
 })();
 
+// Gameplay randomness. The director reseeds it per wave, so a daily run is the same for everyone.
+let source = Math.random;
+export const random = () => source();
+export function seedRandom(seed) {
+  let a = seed | 0;
+  source = seed === null ? Math.random : () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const FRUITS = [
+  { model: "fruit_cherry", color: "#ff2f55" },
+  { model: "fruit_orange", color: "#ff9417" },
+  { model: "fruit_melon", color: "#ff4a5f" },
+  { model: "fruit_grape", color: "#a45cff" },
+  { model: "fruit_berry", color: "#ff5c77" },
+  { model: "fruit_banana", color: "#ffd92e" },
+  { model: "fruit_pineapple", color: "#ffae1f" }
+];
+export const GEM = { model: "fruit_gem", color: "#38d9ff", worth: 5 };
+
+// Special enemies. hp: times a normal enemy's. shoots: fires like the rest of the flock.
+// What each one does is in EncounterSystem.updateSpecial.
+export const SPECIALS = {
+  tiki: { hp: 1.5, r: 23, shoots: true }, // three high: hit one and the others drop
+  shelly: { hp: 3, r: 27, shoots: true }, // shots bounce off while it hides
+  jelly: { hp: 2.4, r: 28 }, // splits in two
+  penguin: { hp: 1.3, r: 21 }, // lines up with you, then rockets across
+  gift: { hp: 3, r: 26, shoots: true }, // lobs bombs, full of fruit
+  glitch: { hp: 1.3, r: 22, shoots: true }, // jumps to another row
+  bandit: { hp: 6, r: 25 } // steals fruit and runs: catch it
+};
+
+// Gold coins all flip back; these also do something extra.
+export const COINS = { star: "coin", gem: "coin_gem", ice: "coin_ice" };
+export const FREEZE_TIME = 2.6;
+
+export const ITEMS = [
+  { id: "life", name: "+1 LIFE", model: "heart", color: "#ff4f7a" },
+  { id: "shield", name: "SHIELD!", model: "shield", color: "#38d9ff" },
+  { id: "magnet", name: "MAGNET!", model: "item_magnet", color: "#ff5a4a", time: 11 },
+  { id: "tnt", name: "KABOOM!", model: "item_tnt", color: "#ffb12e" }
+];
+
+// Behind the doors: an upgrade for the rest of the run, up to `max` times.
+// What each one does is in CombatSystem (look for perk("...")).
+export const PERKS = [
+  { id: "buddy", name: "BUDDY", hint: "shoots with you", model: "buddy", color: "#ffcf3f", max: 2 },
+  { id: "zap", name: "ZAP", hint: "chain lightning", model: "bolt", color: "#ffe14a", max: 3 },
+  { id: "boom", name: "WALL BOOM", hint: "bounce to clear spikes", model: "item_tnt", color: "#ff7a3c", max: 2 },
+  { id: "tiny", name: "TINY", hint: "harder to hit", model: "hero_3", color: "#4ef2ff", max: 2, size: 0.62 },
+  { id: "fruity", name: "JUICY", hint: "fruit counts extra", model: "fruit_cherry", color: "#ff5c8a", max: 2 },
+  { id: "titan", name: "BIG TIME", hint: "giant: sooner, longer", model: "hero_8", color: "#c79bff", max: 3, size: 1.15 },
+  { id: "golden", name: "GOLD RUSH", hint: "more gold coins", model: "coin", color: "#ffb81f", max: 3 },
+  { id: "armor", name: "REGROW", hint: "your shield comes back", model: "shield", color: "#38d9ff", max: 3 },
+  { id: "danger", name: "DANGER", hint: "more score, faster spikes", model: "skull", color: "#ff3b5c", max: 3 }
+];
+
+// Three at a time, in this order. stat: a counter in state.run. once: all in a single run.
+export const GOALS = [
+  { id: "ko1", icon: "bandit", text: "Knock out 60", stat: "kills", need: 60, fruit: 20 },
+  { id: "coin1", icon: "coin", text: "Flip 5 gold coins", stat: "perfectFlips", need: 5, fruit: 20 },
+  { id: "door1", icon: "bolt", text: "Fly through a door", stat: "doors", need: 1, fruit: 20 },
+  { id: "boss1", icon: "rex_cluck", text: "Beat Rex-Cluck", stat: "bossesCracked", need: 1, once: true, fruit: 40 },
+  { id: "giant1", icon: "hero_8", text: "Turn giant 3 times", stat: "giants", need: 3, fruit: 30 },
+  { id: "strike1", icon: "trophy", text: "Bowl a strike", stat: "strikes", need: 1, fruit: 30 },
+  { id: "bust1", icon: "bandit", text: "Bust the bandit", stat: "busted", need: 1, fruit: 40 },
+  { id: "fruit1", icon: "fruit_cherry", text: "150 fruit in one run", stat: "fruit", need: 150, once: true, fruit: 40 },
+  { id: "save1", icon: "heart", text: "Survive a last corner", stat: "rescues", need: 1, fruit: 40 },
+  { id: "boss2", icon: "dj_mirror", text: "Beat DJ Mirror-Doom", stat: "bossesCracked", need: 2, once: true, fruit: 60 },
+  { id: "close1", icon: "flame", text: "40 close calls", stat: "grazes", need: 40, fruit: 50 },
+  { id: "coin2", icon: "coin", text: "8 gold coins in one run", stat: "perfectFlips", need: 8, once: true, fruit: 60 },
+  { id: "door2", icon: "bolt", text: "5 doors in one run", stat: "doors", need: 5, once: true, fruit: 60 },
+  { id: "strike2", icon: "trophy", text: "3 strikes in one run", stat: "strikes", need: 3, once: true, fruit: 80 },
+  { id: "boss3", icon: "mecha_rooster", text: "Beat Mecha-Santa", stat: "bossesCracked", need: 3, once: true, fruit: 80 },
+  { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
+  { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
+  { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
+  { id: "boss4", icon: "perfect_circle", text: "Break the Circle", stat: "bossesCracked", need: 4, once: true, fruit: 150 },
+  { id: "loop1", icon: "flame", text: "Reach round 2, world 2", stat: "bossesCracked", need: 5, once: true, fruit: 200 }
+];
+
+// Shoot a power star to step through these.
+export const WEAPONS = [
+  { id: "spread", name: "SPREAD!", color: "#ffcf3f", time: 9 },
+  { id: "thunder", name: "THUNDER!", color: "#38d9ff", time: 8 },
+  { id: "rocket", name: "ROCKETS!", color: "#ff5a3c", time: 9 },
+  { id: "sonic", name: "SONIC!", color: "#ff5fd2", time: 9 },
+  { id: "boomerang", name: "BOOMERANG!", color: "#ffa12e", time: 10 },
+  { id: "twin", name: "TWIN!", color: "#7dff8a", time: 11 }
+];
+
+export const HATS = [
+  { id: "hat_party", fruit: 60 },
+  { id: "hat_propeller", fruit: 200 },
+  { id: "hat_chef", fruit: 450 },
+  { id: "hat_viking", fruit: 800 },
+  { id: "hat_top", fruit: 1300 },
+  { id: "hat_wizard", fruit: 2000 },
+  { id: "hat_crown", fruit: 3000 }
+];
+
+export const DAILY_TWISTS = [
+  { id: "turbo", name: "TURBO", speed: 1.22 },
+  { id: "gold", name: "GOLD RUSH", gold: 3 },
+  { id: "fruit", name: "FRUIT PARTY", fruit: 1.8 },
+  { id: "giants", name: "BIG BIRDS", size: 1.35 },
+  { id: "stars", name: "STAR SHOWER", stars: true }
+];
+
 // ---------------------------------------------------------------------------
 // Parry style ranks
 // ---------------------------------------------------------------------------
@@ -96,11 +209,11 @@ export const STYLE_RANKS = [
 // Shape tiers (each pip = 1 hit of Shape Armor)
 // ---------------------------------------------------------------------------
 export const SHAPE_TIERS = [
-  { name: "LAST CORNER", blast: "WIDE SPARK", sides: 1, killsToNext: 5, color: "#ff5c77" },
-  { name: "TRIANGLE", blast: "4-WAY SHOT", sides: 3, killsToNext: 9, color: "#4ef2ff" },
-  { name: "SQUARE", blast: "TWIN RAIL", sides: 4, killsToNext: 13, color: "#52ff9c" },
-  { name: "PENTAGON", blast: "WIDE WAVE", sides: 5, killsToNext: 17, color: "#ffe047" },
-  { name: "HEXAGON", blast: "PRISM FAN", sides: 6, killsToNext: 22, color: "#b678ff" },
+  { name: "LAST CORNER", blast: "WIDE SPARK", sides: 1, killsToNext: 8, color: "#ff5c77" },
+  { name: "TRIANGLE", blast: "4-WAY SHOT", sides: 3, killsToNext: 16, color: "#4ef2ff" },
+  { name: "SQUARE", blast: "TWIN RAIL", sides: 4, killsToNext: 24, color: "#52ff9c" },
+  { name: "PENTAGON", blast: "WIDE WAVE", sides: 5, killsToNext: 32, color: "#ffe047" },
+  { name: "HEXAGON", blast: "PRISM FAN", sides: 6, killsToNext: 42, color: "#b678ff" },
   { name: "RADIANT STAR", blast: "STAR NOVA", sides: 8, killsToNext: 99, color: "#ffffff" }
 ];
 
@@ -165,6 +278,9 @@ export function isEnemyVulnerable(e) {
   if (e.x > GAME_W - 44) return false;
   return true;
 }
+
+/** The TWIN weapon's copy: always as far from the bottom as the ship is from the top. */
+export const mirrorY = (y) => TOP_BOUND + BOTTOM_BOUND - y;
 
 /** Aims player gunfire slightly toward whichever edge the player hugs. */
 export function getEdgeAimTilt(player) {

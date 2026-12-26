@@ -29,12 +29,14 @@ export class InputController {
    * @param {Object} handlers
    * @param {() => void} handlers.onTap         primary flip/parry action
    * @param {() => void} handlers.onToggleMute  S key
+   * @param {() => void} handlers.onPause       P or Escape
    * @param {() => void} [handlers.onToggleOverlay] G key (debug builds only)
    * @param {boolean}    [handlers.debugEnabled] whether the overlay hotkey is active
    */
   constructor(canvas, handlers) {
     this.onTap = handlers.onTap;
     this.onToggleMute = handlers.onToggleMute;
+    this.onPause = handlers.onPause;
     this.onToggleOverlay = handlers.onToggleOverlay || null;
     this.debugEnabled = !!handlers.debugEnabled;
 
@@ -56,6 +58,8 @@ export class InputController {
       if (FLIP_KEYS.has(e.code)) {
         e.preventDefault();
         if (!e.repeat) this.onTap();
+      } else if (e.code === "KeyP" || e.code === "Escape") {
+        if (!e.repeat) this.onPause();
       } else if (e.code === "KeyG") {
         if (this.debugEnabled && this.onToggleOverlay) this.onToggleOverlay();
       } else if (e.code === "KeyS") {

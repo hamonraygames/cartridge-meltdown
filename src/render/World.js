@@ -1,5 +1,6 @@
 // The 3D scenery of all four worlds, built from Blender props and scrolled each frame.
 import * as THREE from "three";
+import { cloneMaterial } from "./Scene3D.js";
 
 const FLOOR = -262; // world y of the ground
 const SPAN = 3800; // props wrap around after this many units
@@ -21,7 +22,7 @@ function blotches(ctx, colors, count, min, max) {
 // props: [model, z, scale, [x positions], { lift, speed, yaw }]
 export const WORLDS = [
   {
-    sky: ["#2f86cf", "#7ccbdc", "#ffdca6"], fog: "#f3cfa8",
+    sky: ["#2f86cf", "#7ccbdc", "#ffdca6"], fog: "#f3cfa8", rim: "#8a6238",
     disc: ["#fff3cd", 330, 70, 105], light: ["#ffe9c4", 2.6, "#d9f0ff", "#a8685a", 1.1],
     ground(ctx) {
       ctx.fillStyle = "#cf9566";
@@ -39,7 +40,7 @@ export const WORLDS = [
     ]
   },
   {
-    sky: ["#0e0830", "#35186e", "#a03a94"], fog: "#54267f",
+    sky: ["#0e0830", "#35186e", "#a03a94"], fog: "#54267f", rim: "#a03fd0",
     disc: null, light: ["#ffc4f2", 1.7, "#8f8cff", "#6a2a86", 1.5],
     ground(ctx) {
       for (let i = 0; i < 16; i++) {
@@ -56,7 +57,7 @@ export const WORLDS = [
     ]
   },
   {
-    sky: ["#14316e", "#3f7ab8", "#bfe0f2"], fog: "#a9cde6",
+    sky: ["#14316e", "#3f7ab8", "#bfe0f2"], fog: "#a9cde6", rim: "#4f86b8",
     disc: ["#fdf8e6", -340, 210, 52], light: ["#fff1dc", 2.1, "#dcecff", "#7f9ccc", 1.3],
     ground(ctx) {
       ctx.fillStyle = "#e6f0fa";
@@ -70,7 +71,7 @@ export const WORLDS = [
     ]
   },
   {
-    sky: ["#16081f", "#541640", "#e0603a"], fog: "#6e2340",
+    sky: ["#16081f", "#541640", "#e0603a"], fog: "#6e2340", rim: "#c04a20",
     disc: ["#ffb45a", 260, 40, 120], light: ["#ffb98a", 2.0, "#d98cff", "#5a1f3f", 1.3],
     ground(ctx) {
       ctx.fillStyle = "#33203f";
@@ -109,7 +110,7 @@ export class World {
   constructor(library, clay, glow) {
     this.scene = new THREE.Scene();
     // Own copies: these are fogged, the characters' materials are not.
-    const materials = new Map([[clay, clay.clone()], [glow, glow.clone()]]);
+    const materials = new Map([[clay, cloneMaterial(clay)], [glow, glow.clone()]]);
     this.eras = WORLDS.map((def) => this.build(def, library, materials));
   }
 

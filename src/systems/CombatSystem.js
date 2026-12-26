@@ -1,9 +1,9 @@
 /**
  * LAST CORNER: SHAPE UP! — systems/CombatSystem.js
  * ---------------------------------------------------------------------------
- * Owns the player: rail movement, weapons, both projectile pools, the
- * legendary perfect-flip parry, damage/bubble handling and progression
- * (momentum, overdrive, shape tiers).
+ * Owns the player: rail movement, weapons, both projectile pools, the gold
+ * coin parry, damage/bubble handling, the LAST CORNER rescue and progression
+ * (momentum, giant mode, shape tiers).
  *
  * Correctness fixes carried into this module:
  *  - addEnemyBullet() REFUSES new bullets at the cap instead of shift()ing.
@@ -27,8 +27,25 @@ import {
   SHAPE_TIERS,
   STYLE_RANKS,
   isEnemyVulnerable,
-  getEdgeAimTilt
+  getEdgeAimTilt,
+  mirrorY,
+  FREEZE_TIME,
+  random
 } from "../config.js";
+
+export const GIANT_TIME = 4.6;
+const REGROW = [20, 15, 11]; // seconds until a lost shield is back
+const BOOM_REST = 1.6; // seconds between two wall booms
+const GIANT_X = 520; // how far off its rail the giant charges
+// The LAST CORNER ring takes this long to close; a tap saves you once it is inside the window.
+export const RESCUE_TIME = 1.25;
+export const RESCUE_WINDOW = 0.42;
+
+/** A buddy trails a little behind the ship. */
+export function buddySpot(p, i) {
+  const lag = p.trail[Math.max(0, 3 - i * 3)] || p;
+  return { x: p.x - (38 + i * 28) * (1 + p.giant * 2), y: lag.y - lag.dir * 8 };
+}
 
 /** Creates the fresh player object used at the start of every run. */
 export function createPlayer() {
@@ -57,6 +74,15 @@ export function createPlayer() {
     hotTapCounter: 0,
     hasBubble: false,
     parryBubbleProgress: 0,
+    giant: 0, // 0..1, eased while overdriveTimer runs
+    giantHitTimer: 0,
+    weapon: null,
+    weaponTimer: 0,
+    magnet: 0, // seconds left of fruit flying to you
+    perks: {}, // perk id -> how many times it was picked
+    regrow: 0,
+    boomRest: 0,
+    rescues: 1, // LAST CORNER chances left; each boss gives one back
     // Pre-rendered visual randomness (updated in updatePlayer, read by Renderer)
     exhaustJit: 0
   };
@@ -66,6 +92,10 @@ export class CombatSystem {
   /** @param {import("../Game.js").GameContext} ctx shared game context */
   constructor(ctx) {
     this.ctx = ctx;
+  }
+
+  perk(id) {
+    return this.ctx.state.player.perks[id] || 0;
   }
 
   // ===================================================================
@@ -95,11 +125,25 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
+    if (s.encounter.boss?.trick?.kind === "mash") return; // BossTricks steers
+
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
     if (p.trail.length > 7) p.trail.shift();
 
     p.y += p.dir * this.ctx.director.playerSpeed * dt;
+    this.updateGiant(dt);
+    if (p.weaponTimer > 0) {
+      p.weaponTimer -= dt;
+      if (p.weaponTimer <= 0) p.weapon = null;
+    }
 
+    p.hurtR = 9.5 * 0.82 ** this.perk("tiny");
+    p.visualR = 18 * 0.85 ** this.perk("tiny");
+    p.boomRest -= dt;
+    p.regrow = p.hasBubble || !this.perk("armor") ? 0 : p.regrow + dt;
+    if (p.regrow > REGROW[this.perk("armor") - 1]) this.grantBubble();
+
+    if (p.y <= TOP_BOUND || p.y >= BOTTOM_BOUND) this.wallBoom();
     if (p.y <= TOP_BOUND) {
       p.y = TOP_BOUND;
       p.dir = 1;
@@ -134,6 +178,43 @@ export class CombatSystem {
     p.exhaustJit = Math.random() * 7;
   }
 
+  // Bouncing off a wall pops the spikes around you.
+  wallBoom() {
+    const { state: s, fx, sfx, pickups } = this.ctx;
+    const p = s.player;
+    if (!this.perk("boom") || p.boomRest > 0) return;
+    p.boomRest = BOOM_REST;
+    const reach = 90 + 55 * this.perk("boom");
+    const spikes = s.entities.enemyBullets;
+    for (let i = spikes.length - 1; i >= 0; i--) {
+      const b = spikes[i];
+      if (b.isParryOrb || Math.hypot(b.x - p.x, b.y - p.y) > reach) continue;
+      spikes.splice(i, 1);
+      pickups.spawnBurst(b.x, b.y, 1);
+    }
+    sfx.pop(2);
+    fx.spawnRing(p.x, p.y, 16, reach, "#ff7a3c", 0.35);
+    fx.triggerShake(0.12, 5);
+  }
+
+  // A knock-out jumps to the nearest enemies as lightning.
+  zapFrom(from) {
+    const { state: s, fx, sfx } = this.ctx;
+    const near = s.entities.enemies
+      .filter((e) => e.hp > 0 && !e.closed && isEnemyVulnerable(e) && Math.hypot(e.x - from.x, e.y - from.y) < 210)
+      .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))
+      .slice(0, this.perk("zap"));
+    if (!near.length) return;
+    sfx.zap();
+    for (const e of near) {
+      e.hp -= 4 + s.player.tier;
+      if (e.hp <= 0) e.bowled = (from.bowled || 0) + 1; // lightning counts as bowling
+      e.hitFlash = 0.12;
+      fx.spawnGrazeArc(from.x, from.y, e.x, e.y);
+      fx.spawnParticles(e.x, e.y, "#ffe14a", 5, 200);
+    }
+  }
+
   // ===================================================================
   // ONE-BUTTON INPUT: SNAP-SQUASH DODGE JUICE + LEGENDARY PERFECT FLIP
   // ===================================================================
@@ -151,19 +232,6 @@ export class CombatSystem {
     p.squashX = 1.34;
     p.squashY = 0.66;
     fx.spawnDodgeRipple(p.x, p.y, oldDir, false);
-
-    if (!perfectParry) {
-      const eBullets = s.entities.enemyBullets;
-      for (let i = 0; i < eBullets.length; i++) {
-        const b = eBullets[i];
-        const d = Math.hypot(b.x - p.x, b.y - p.y);
-        if (d < PARRY_RADIUS + 26) {
-          fx.spawnGrazeArc(p.x, p.y, b.x, b.y);
-          p.trailFlashTimer = 0.16;
-          break;
-        }
-      }
-    }
 
     if (p.burstCooldown <= 0) {
       p.burstCooldown = 0.21;
@@ -194,87 +262,38 @@ export class CombatSystem {
     }
   }
 
+  // Only gold can be flipped back. Red spikes have to be dodged.
   tryPerfectFlipParry() {
     const s = this.ctx.state;
     const p = s.player;
     const eBullets = s.entities.enemyBullets;
     const fx = this.ctx.fx;
-    const sfx = this.ctx.sfx;
 
-    let caught = 0;
-    let reflected = 0;
-    let parriedGoldOrb = false;
-
+    const coins = [];
     for (let i = eBullets.length - 1; i >= 0; i--) {
       const b = eBullets[i];
-      const distance = Math.hypot(b.x - p.x, b.y - p.y);
-      if (distance > PARRY_RADIUS) continue;
-
-      if (b.isParryOrb) parriedGoldOrb = true;
+      if (!b.isParryOrb || Math.hypot(b.x - p.x, b.y - p.y) > PARRY_RADIUS) continue;
       eBullets.splice(i, 1);
-      caught++;
-
-      if (reflected < 4 && !b.isParryOrb) {
-        const tilt = getEdgeAimTilt(p) + (reflected - 1.5) * 0.08;
-        this.addPlayerBullet(
-          b.x,
-          b.y,
-          Math.cos(tilt) * 980,
-          Math.sin(tilt) * 980,
-          7.4 + p.tier * 1.15,
-          8.5,
-          "#ffe047",
-          "parry",
-          true,
-          4.4
-        );
-        reflected++;
-      }
+      coins.push(b.coin);
     }
-
+    const caught = coins.length;
     if (caught === 0) return false;
+    if (coins.includes("gem")) this.grantBubble();
+    if (coins.includes("ice")) this.freeze();
 
-    s.run.perfectFlips++;
-    s.combat.comboChain++;
-    s.combat.comboChainTimer = 2.1;
-
-    // Climb escalating Parry Style Rank (SHARP! -> STYLISH! -> SURGICAL! -> MATH GOD!)
+    s.run.perfectFlips += caught;
     s.combat.parryStyleRank = Math.min(4, s.combat.parryStyleRank + 1);
     s.combat.peakStyleRank = Math.max(s.combat.peakStyleRank, s.combat.parryStyleRank);
     const style = STYLE_RANKS[s.combat.parryStyleRank];
+    fx.spawnPopup(p.x + 90, p.y - 34, style.name, style.color, 26);
+    this.ctx.sfx.perfectFlip(s.combat.parryStyleRank);
 
-    // Activate anime-style micro-spotlight + speed lines + slow-mo!
-    fx.triggerSlowMo(0.28, 0.35);
-    s.combat.parrySpotlightTimer = 0.28;
-    s.combat.parrySpotX = p.x;
-    s.combat.parrySpotY = p.y;
-
-    if (parriedGoldOrb) {
-      this.ctx.game.addScore(500);
-      this.gainMomentum(42);
-      this.advanceShapeProgress(2);
-      this.fireCounterLaser(p.y);
-      this.grantBubble();
-    } else {
-      this.ctx.game.addScore(190 * caught);
-      s.feedback.hitstop = 0.048;
-      this.gainMomentum(Math.min(34, 18 + caught * 4));
-      this.advanceShapeProgress(1);
-      sfx.perfectFlip(s.combat.parryStyleRank);
-      fx.triggerShake(0.12, 5.4);
-      fx.triggerEdgeFlash(style.color, 0.22);
-      fx.spawnRing(p.x, p.y, 14, 92, "#ffe047", 0.28);
-      fx.spawnRing(p.x, p.y, 8, 62, style.color, 0.22);
-      fx.spawnParticles(p.x, p.y, "#ffe047", 16, 245);
-
-      if (!p.hasBubble) {
-        p.parryBubbleProgress++;
-        if (p.parryBubbleProgress >= 3) {
-          this.grantBubble();
-        }
-      }
-    }
-
+    this.ctx.game.addScore(500 * caught);
+    this.gainMomentum(14);
+    this.advanceShapeProgress(1);
+    this.fireThunder(p.y);
+    p.parryBubbleProgress += caught;
+    if (p.parryBubbleProgress >= 3) this.grantBubble();
     return true;
   }
 
@@ -288,18 +307,24 @@ export class CombatSystem {
     this.ctx.fx.spawnRing(p.x, p.y, 12, 68, "#38f9ff", 0.32);
   }
 
-  /** Gold-orb parry reward: a full-width counter-laser that shreds the row. */
-  fireCounterLaser(y) {
+  // Ice coin: every spike is gone and the flock stands still.
+  freeze() {
+    const { state: s, fx, sfx, game } = this.ctx;
+    s.combat.freeze = FREEZE_TIME;
+    game.clearEnemyThreats();
+    for (const e of s.entities.enemies) fx.spawnRing(e.x, e.y, 6, e.r + 20, "#bff2ff", 0.4);
+    fx.triggerEdgeFlash("#8fe6ff", 0.4);
+    fx.spawnPopup(GAME_W / 2, GAME_H * 0.32, "FREEZE!", "#bff2ff", 64);
+    sfx.freeze();
+  }
+
+  /** Gold coin reward: lightning that shreds the whole row. */
+  fireThunder(y) {
     const s = this.ctx.state;
     const p = s.player;
-    const beams = s.hazards.playerBeams;
     const fx = this.ctx.fx;
 
-    // Visual beam (capped); the damage below always applies.
-    if (beams.length < MAX_PLAYER_BEAMS) {
-      beams.push({ y, life: 0.38, maxLife: 0.38 });
-    }
-    this.ctx.sfx.counterLaser();
+    this.ctx.sfx.thunder();
     s.feedback.hitstop = 0.08;
     fx.triggerSlowMo(0.28, 0.35);
     s.combat.parrySpotlightTimer = 0.3;
@@ -308,38 +333,48 @@ export class CombatSystem {
     fx.triggerShake(0.32, 11);
     fx.triggerEdgeFlash("#ffe600", 0.32);
     fx.spawnRing(p.x, y, 16, 134, "#ffe600", 0.34);
+    this.beam(y, 32 + p.tier * 6, "#ffe600", 32);
+  }
 
-    const beamDmg = 50 + p.tier * 7;
+  /** Hits everything on the ship's row at once. */
+  beam(y, dmg, color, half) {
+    const s = this.ctx.state;
+    const p = s.player;
+    const fx = this.ctx.fx;
+    const beams = s.hazards.playerBeams;
+    // Visual beam (capped); the damage below always applies.
+    const hits = []; // the lightning runs through these
+    if (beams.length < MAX_PLAYER_BEAMS) beams.push({ y, color, hits, life: 0.3, maxLife: 0.3 });
 
-    const enemies = s.entities.enemies;
-    for (let i = 0; i < enemies.length; i++) {
-      const e = enemies[i];
-      if (!isEnemyVulnerable(e)) continue;
-      if (e.x > p.x - 10 && Math.abs(e.y - y) < e.r + 32) {
-        e.hp -= beamDmg;
-        e.hitFlash = 0.14;
-        e.knockX = 18;
-        e.squash = 1.0;
-        fx.spawnParticles(e.x, e.y, "#ffe600", 12, 240, 120);
-      }
+    for (const e of s.entities.enemies) {
+      if (!isEnemyVulnerable(e) || e.x < p.x - 10 || Math.abs(e.y - y) > e.r + half) continue;
+      e.hp -= dmg;
+      e.hitFlash = 0.14;
+      e.knockX = 18;
+      e.squash = 1.0;
+      hits.push({ x: e.x, y: e.y });
+      fx.spawnParticles(e.x, e.y, color, 8, 240, 120);
+    }
+
+    for (const k of s.entities.pickups) {
+      if (k.type === "star" && k.x > p.x && Math.abs(k.y - y) < k.r + half) this.ctx.pickups.changeStar(k);
     }
 
     const boss = s.encounter.boss;
-    if (boss && !boss.dying) {
-      if (boss.wings) {
-        for (const w of boss.wings) {
-          if (!w.destroyed && Math.abs(boss.y + w.dy - y) < w.r + 30) {
-            this.ctx.encounters.damageBossWing(w, beamDmg * 0.85, boss.x + w.dx, boss.y + w.dy, "#ffe600");
-          }
-        }
+    if (!boss || boss.dying) return;
+    const mult = boss.beat === "SHOWTIME" ? 0.35 : 1;
+    for (const w of boss.wings || []) {
+      if (!w.destroyed && Math.abs(boss.y + w.dy - y) < w.r + half) {
+        this.ctx.encounters.damageBossWing(w, dmg * mult, boss.x + w.dx, boss.y + w.dy, color);
       }
-      if (Math.abs(boss.y - y) < boss.r + 34) {
-        boss.hp -= beamDmg;
-        boss.hitFlash = 0.16;
-        boss.squash = 1.0;
-        this.ctx.game.addScore(650);
-        fx.spawnParticles(boss.x - boss.r * 0.5, y, "#ffe600", 20, 280, 120);
-      }
+    }
+    if (Math.abs(boss.y - y) < boss.r + half) {
+      boss.hp -= dmg * mult;
+      hits.push({ x: boss.x - boss.r * 0.5, y, stops: true });
+      boss.hitFlash = 0.16;
+      boss.squash = 1.0;
+      this.ctx.game.addScore(200);
+      fx.spawnParticles(boss.x - boss.r * 0.5, y, color, 14, 280, 120);
     }
   }
 
@@ -352,7 +387,7 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
-    if (p.invuln > 0) return;
+    if (p.invuln > 0 || p.overdriveTimer > 0 || s.combat.rescue) return;
 
     if (s.tutorial) {
       s.tutorial.hit = true;
@@ -376,6 +411,13 @@ export class CombatSystem {
       return;
     }
 
+    if (p.tier === 0 && p.rescues > 0) {
+      p.rescues--;
+      s.combat.rescue = { left: RESCUE_TIME };
+      sfx.lastCorner();
+      return;
+    }
+
     sfx.heavyHurt();
     s.feedback.hitstop = 0.13;
     fx.triggerSlowMo(0.32, 0.4);
@@ -393,7 +435,6 @@ export class CombatSystem {
       p.tier -= 1;
       p.tierKills = 0;
       p.momentum = Math.max(0, p.momentum - 45);
-      p.overdriveTimer = 0;
       p.invuln = 1.5;
       s.combat.pendingBulletClear = true;
 
@@ -411,25 +452,124 @@ export class CombatSystem {
   // ===================================================================
   gainMomentum(amount) {
     const p = this.ctx.state.player;
-    if (p.overdriveTimer > 0) {
-      p.overdriveTimer = Math.min(7.5, p.overdriveTimer + amount * 0.025);
+    if (p.overdriveTimer > 0 || this.ctx.state.tutorial || this.ctx.state.combat.rescue) return;
+    p.momentum = Math.min(100, p.momentum + amount * (1 + this.perk("titan") * 0.25));
+    if (p.momentum < 100) return;
+
+    const fx = this.ctx.fx;
+    p.momentum = 0;
+    p.overdriveTimer = GIANT_TIME + this.perk("titan");
+    this.ctx.state.run.giants++;
+    this.ctx.sfx.giant();
+    this.ctx.state.feedback.hitstop = 0.12;
+    fx.triggerSlowMo(0.35, 0.35);
+    fx.triggerShake(0.5, 11);
+    fx.triggerEdgeFlash("#ffe047", 0.4);
+    fx.spawnRing(p.x, p.y, 12, 260, "#ffe047", 0.5);
+    fx.spawnParticles(p.x, p.y, "#ffe047", 34, 340);
+    fx.spawnPopup(GAME_W / 2, GAME_H * 0.36, "GIANT!", "#ffe047", 84);
+  }
+
+  // GIANT: leaves the rail, bowls over the flock and turns spikes into fruit.
+  updateGiant(dt) {
+    const s = this.ctx.state;
+    const p = s.player;
+    const { fx, sfx, encounters, pickups } = this.ctx;
+    const on = p.overdriveTimer > 0;
+    // Heads home while there is still time to be invincible.
+    const charging = p.overdriveTimer > 0.8;
+    p.giant += ((charging ? 1 : 0) - p.giant) * Math.min(1, dt * (charging ? 5 : 6));
+    p.x += ((charging ? GIANT_X : PLAYER_X) - p.x) * Math.min(1, dt * (charging ? 1.7 : 5));
+    if (!on) {
+      if (p.giant < 0.01) p.giant = 0;
       return;
     }
+    // Never blinks out of giant mode into a spike.
+    if (p.overdriveTimer < 0.1) p.invuln = Math.max(p.invuln, 1);
 
-    p.momentum = Math.min(100, p.momentum + amount);
-
-    if (p.momentum >= 100) {
-      const s = this.ctx.state;
-      const fx = this.ctx.fx;
-      p.momentum = 0;
-      p.overdriveTimer = 5.6;
-
-      this.ctx.sfx.shapeUp();
-      fx.triggerShake(0.22, 6);
-      fx.triggerEdgeFlash("#ffe047", 0.3);
-      fx.spawnRing(p.x, p.y, 12, 120, "#ffe047", 0.4);
-      fx.spawnParticles(p.x, p.y, "#ffe047", 20, 240);
+    const reach = 22 + p.giant * 70;
+    p.giantHitTimer -= dt;
+    for (const e of s.entities.enemies) {
+      if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < reach + e.r) {
+        encounters.launch(e, 620 + Math.random() * 260, (e.y - p.y) * 5);
+        fx.triggerShake(0.16, 9);
+      }
     }
+    const bullets = s.entities.enemyBullets;
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      if (Math.hypot(b.x - p.x, b.y - p.y) > reach + b.r) continue;
+      bullets.splice(i, 1);
+      pickups.spawnBurst(b.x, b.y, 1);
+    }
+    const boss = s.encounter.boss;
+    if (boss && !boss.dying && p.giantHitTimer <= 0 && Math.hypot(boss.x - p.x, boss.y - p.y) < reach + boss.r + 26) {
+      p.giantHitTimer = 0.28;
+      p.x -= 95;
+      boss.hp -= 11 + p.tier * 2;
+      boss.hitFlash = 0.12;
+      boss.squash = 1.4;
+      s.feedback.hitstop = 0.05;
+      sfx.wingBreak();
+      fx.triggerShake(0.25, 12);
+      fx.spawnRing(p.x + reach, p.y, 10, 130, "#ffe047", 0.3);
+      fx.spawnParticles(p.x + reach, p.y, "#ffe047", 16, 300);
+      pickups.spawnBurst(p.x + reach, p.y, 2);
+    }
+  }
+
+  // ===================================================================
+  // LAST CORNER: one well-timed tap survives the final hit
+  // ===================================================================
+  updateRescue(realDt) {
+    const s = this.ctx.state;
+    s.combat.rescue.left -= realDt;
+    if (s.combat.rescue.left <= 0) this.failRescue();
+  }
+
+  tapRescue() {
+    const { state: s, fx, sfx } = this.ctx;
+    // Panic taps right after the hit are forgiven.
+    if (RESCUE_TIME - s.combat.rescue.left < 0.45) return;
+    if (s.combat.rescue.left > RESCUE_WINDOW) return this.failRescue();
+
+    const p = s.player;
+    s.combat.rescue = null;
+    s.run.rescues++;
+    p.tier = 1;
+    p.tierKills = 0;
+    p.invuln = 2.4;
+    this.blastAll();
+    this.ctx.game.addScore(5000);
+    sfx.rescued();
+    fx.spawnPopup(GAME_W / 2, GAME_H * 0.36, "SAVED!", "#52ff9c", 84);
+  }
+
+  // Clears the screen: spikes become fruit and the whole flock goes flying.
+  blastAll() {
+    const { state: s, fx, sfx, encounters, pickups } = this.ctx;
+    const p = s.player;
+    for (const b of s.entities.enemyBullets) pickups.spawnBurst(b.x, b.y, 1);
+    this.ctx.game.clearEnemyThreats();
+    for (const e of s.entities.enemies) encounters.launch(e, 500 + Math.random() * 400, (e.y - p.y) * 3);
+    const boss = s.encounter.boss;
+    if (boss && !boss.dying) {
+      boss.hp = Math.max(1, boss.hp - boss.maxHp * 0.12);
+      boss.hitFlash = 0.2;
+      boss.squash = 1.4;
+    }
+    sfx.bigBoom(5);
+    s.feedback.hitstop = 0.1;
+    fx.triggerSlowMo(0.7, 0.3);
+    fx.triggerShake(0.7, 16);
+    fx.triggerEdgeFlash("#ffffff", 0.5);
+    for (const [r, life] of [[320, 0.4], [640, 0.6], [1000, 0.8]]) fx.spawnRing(p.x, p.y, 20, r, "#ffe047", life);
+    fx.spawnParticles(p.x, p.y, "#ffe047", 60, 520);
+  }
+
+  failRescue() {
+    this.ctx.state.combat.rescue = null;
+    this.damagePlayer();
   }
 
   advanceShapeProgress(points) {
@@ -438,24 +578,26 @@ export class CombatSystem {
     if (p.tier >= SHAPE_TIERS.length - 1) return;
 
     p.tierKills += points;
-    const required = SHAPE_TIERS[p.tier].killsToNext;
+    if (p.tierKills >= SHAPE_TIERS[p.tier].killsToNext) this.gainTier();
+  }
 
-    if (p.tierKills >= required) {
-      const fx = this.ctx.fx;
-      p.tierKills = 0;
-      p.tier++;
-      s.run.peakTier = Math.max(s.run.peakTier, p.tier);
-
-      this.ctx.sfx.shapeUp();
-      fx.triggerShake(0.18, 5);
-      fx.triggerEdgeFlash(SHAPE_TIERS[p.tier].color, 0.25);
-      fx.spawnRing(p.x, p.y, 12, 95, SHAPE_TIERS[p.tier].color, 0.35);
-      fx.spawnParticles(p.x, p.y, SHAPE_TIERS[p.tier].color, 18, 220);
-    }
+  // One more corner: a stronger shot and one more life.
+  gainTier() {
+    const { state: s, fx, sfx } = this.ctx;
+    const p = s.player;
+    if (p.tier >= SHAPE_TIERS.length - 1) return;
+    p.tierKills = 0;
+    p.tier++;
+    s.run.peakTier = Math.max(s.run.peakTier, p.tier);
+    sfx.shapeUp();
+    fx.triggerShake(0.18, 5);
+    fx.triggerEdgeFlash(SHAPE_TIERS[p.tier].color, 0.25);
+    fx.spawnRing(p.x, p.y, 12, 95, SHAPE_TIERS[p.tier].color, 0.35);
+    fx.spawnParticles(p.x, p.y, SHAPE_TIERS[p.tier].color, 18, 220);
   }
 
   awardKillProgress(isHeavy = false) {
-    this.gainMomentum(isHeavy ? 24 : 9);
+    this.gainMomentum(isHeavy ? 8 : 3.4);
     this.advanceShapeProgress(isHeavy ? 2 : 1);
   }
 
@@ -466,22 +608,22 @@ export class CombatSystem {
     const pBullets = this.ctx.state.entities.playerBullets;
     // Safe: player bullets are never added while pBullets is being iterated.
     if (pBullets.length >= MAX_PLAYER_BULLETS) pBullets.shift();
-    const p = this.ctx.state.player;
-    const mult = p && p.overdriveTimer > 0 ? 1.35 : 1;
     pBullets.push({
       x,
       y,
       vx,
       vy,
       speed: Math.hypot(vx, vy),
-      dmg: dmg * mult,
+      dmg,
       r,
       color,
       kind,
       pierce,
       homing,
-      knockMult
+      knockMult,
+      blast: 0
     });
+    return pBullets[pBullets.length - 1];
   }
 
   /**
@@ -496,16 +638,30 @@ export class CombatSystem {
       return false;
     }
     bullet.grazed = false;
+    if (!bullet.shootable && !bullet.isRicochet && Math.random() < this.perk("golden") * 0.07) bullet.isParryOrb = true;
+    const rush = 1 + this.perk("danger") * 0.1;
+    bullet.vx *= rush;
+    bullet.vy *= rush;
+    if (bullet.isParryOrb) {
+      const luck = this.ctx.state.tutorial ? 1 : random();
+      bullet.coin = luck < 0.14 ? "gem" : luck < 0.32 ? "ice" : "star";
+    }
     eBullets.push(bullet);
     return true;
   }
 
-  fireShapeBlast(superheated = false) {
+  fireShapeBlast(superheated = false, y = this.ctx.state.player.y, copy = false) {
     const p = this.ctx.state.player;
     const t = p.tier;
     const bx = p.x + 22;
-    const by = p.y;
-    const tilt = getEdgeAimTilt(p);
+    const by = y;
+    const tilt = getEdgeAimTilt({ y });
+    const twin = p.weapon?.id === "twin";
+    for (let i = 0; !copy && i < this.perk("buddy"); i++) {
+      const spot = buddySpot(p, i);
+      this.addPlayerBullet(spot.x + 16, spot.y, 900, 0, 1.6 + t * 0.4, 6, "#ffcf3f", "spread", false, 3);
+    }
+    if (twin && !copy) this.fireShapeBlast(superheated, mirrorY(y), true);
     const fx = this.ctx.fx;
 
     this.ctx.sfx.flipBlast(t, superheated);
@@ -521,6 +677,11 @@ export class CombatSystem {
       0.24
     );
     fx.spawnParticles(p.x - 12, p.y, superheated ? "#00e5ff" : "#4ef2ff", superheated ? 12 : 7, 195);
+
+    if (p.weapon && !twin) {
+      this.fireWeapon(p.weapon, bx, by, tilt);
+      return;
+    }
 
     if (superheated) {
       const wideAngles = [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6];
@@ -637,6 +798,24 @@ export class CombatSystem {
     return best;
   }
 
+  fireWeapon({ id, color }, x, y, tilt) {
+    const t = this.ctx.state.player.tier;
+    const fire = (angle, speed, dmg, r, ...rest) =>
+      this.addPlayerBullet(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, dmg, r, color, id, ...rest);
+    if (id === "spread") {
+      for (let i = -4; i <= 4; i++) fire(tilt + i * 0.13, 960, 3 + t * 0.4, 7);
+    } else if (id === "thunder") {
+      this.ctx.sfx.zap();
+      this.beam(y, 9 + t * 2, color, 24);
+    } else if (id === "rocket") {
+      for (const a of [-0.55, 0, 0.55]) fire(tilt + a, 620, 7 + t, 9, false, 5.5, 2).blast = 95;
+    } else if (id === "boomerang") {
+      for (const a of [-0.24, 0.24]) fire(tilt + a, 1340, 8 + t, 17, true);
+    } else {
+      fire(tilt, 520, 6 + t, 30, true, 0, 2);
+    }
+  }
+
   // ===================================================================
   // PLAYER PROJECTILES (homing edge shots, shootable-bullet interception)
   // ===================================================================
@@ -662,24 +841,33 @@ export class CombatSystem {
           b.vy = Math.sin(cur) * b.speed;
         }
       }
+      if (b.kind === "boomerang") b.vx -= 1350 * dt; // comes back
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
       let consumed = false;
       for (let k = eBullets.length - 1; k >= 0; k--) {
         const eb = eBullets[k];
-        if (!eb.shootable) continue;
+        if (!eb.shootable && b.kind !== "sonic") continue;
         if (Math.hypot(b.x - eb.x, b.y - eb.y) < eb.r + b.r + 3) {
+          if (!eb.shootable) {
+            if (eb.isParryOrb) continue;
+            fx.spawnParticles(eb.x, eb.y, b.color, 6, 160);
+            this.ctx.game.addScore(40);
+            eBullets.splice(k, 1);
+            continue;
+          }
           eb.hp -= b.dmg;
           eb.hitFlash = 0.08;
           fx.spawnParticles(b.x, b.y, "#ffe047", 3, 120);
           if (!b.pierce) {
+            this.explode(b);
             pBullets.splice(i, 1);
             consumed = true;
           }
           if (eb.hp <= 0) {
             this.ctx.game.addScore(eb.isClusterBomb ? 350 : 180);
-            this.gainMomentum(eb.isClusterBomb ? 18 : 10);
+            this.gainMomentum(eb.isClusterBomb ? 6 : 3);
             this.ctx.sfx.pop(s.combat.comboChain);
             fx.spawnRing(eb.x, eb.y, 6, eb.isClusterBomb ? 58 : 34, "#ffe047", 0.24);
             fx.spawnParticles(eb.x, eb.y, "#ff9f1c", 12, 200);
@@ -690,7 +878,22 @@ export class CombatSystem {
       }
       if (consumed) continue;
 
-      if (b.x > GAME_W + 35 || b.y < -35 || b.y > GAME_H + 35) pBullets.splice(i, 1);
+      if (b.x > GAME_W + 35 || b.x < -35 || b.y < -35 || b.y > GAME_H + 35) pBullets.splice(i, 1);
+    }
+  }
+
+  // Rockets hurt everything around the hit.
+  explode(b) {
+    if (!b.blast) return;
+    const { fx, sfx, state: s } = this.ctx;
+    sfx.bigBoom(4);
+    fx.triggerShake(0.12, 6);
+    fx.spawnRing(b.x, b.y, 10, b.blast, b.color, 0.28);
+    fx.spawnParticles(b.x, b.y, "#ffb12e", 12, 260);
+    for (const e of s.entities.enemies) {
+      if (e.closed || Math.hypot(e.x - b.x, e.y - b.y) > b.blast) continue;
+      e.hp -= b.dmg;
+      e.hitFlash = 0.1;
     }
   }
 
@@ -781,11 +984,12 @@ export class CombatSystem {
       if (!b.grazed && p.invuln <= 0 && dist < hitDist + GRAZE_PAD) {
         b.grazed = true;
         s.run.grazes++;
-        this.ctx.game.addScore(60);
-        this.gainMomentum(6.5);
+        this.ctx.game.addScore(100);
+        this.gainMomentum(3.5);
+        fx.spawnPopup(p.x - 46, p.y - 24, "CLOSE!", "#8ff0ff", 13);
         sfx.graze();
         p.trailFlashTimer = 0.16;
-        fx.spawnGrazeArc(p.x, p.y, b.x, b.y);
+        fx.spawnGrazeArc(p.x, p.y, b.x, b.y, true);
         fx.spawnParticles((p.x + b.x) * 0.5, (p.y + b.y) * 0.5, "#38f9ff", 5, 165);
       }
 
@@ -810,7 +1014,7 @@ export class CombatSystem {
   }
 
   // ===================================================================
-  // COUNTER-LASER BEAMS (cosmetic lifetimes — real time, frame level)
+  // LIGHTNING (cosmetic lifetimes — real time, frame level)
   // ===================================================================
   updatePlayerBeams(realDt) {
     const beams = this.ctx.state.hazards.playerBeams;

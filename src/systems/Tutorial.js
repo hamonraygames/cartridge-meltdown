@@ -100,7 +100,7 @@ export class Tutorial {
       }
     } else if (t.step === 3) {
       const orb = enemyBullets.find((b) => b.isParryOrb);
-      if (!enemies.length && !t.tapped) for (const x of [600, 690, 780]) this.dodo(x, 45, GAME_W + x - 560);
+      if (!enemies.length && !t.tapped) for (const x of [600, 690, 780]) this.dodo(x, 30, GAME_W + x - 560);
       if (!t.spawned) {
         t.spawned = this.ctx.combat.addEnemyBullet({ x: 540, y: p.y, vx: -200, vy: 0, r: 12, isParryOrb: true });
       } else if (orb) {

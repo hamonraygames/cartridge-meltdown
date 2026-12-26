@@ -28,13 +28,17 @@ import {
   MAX_SIM_STEPS,
   MAX_FRAME_DT,
   ERAS,
-  DEBUG
+  DEBUG,
+  seedRandom
 } from "./config.js";
 import { SoundFX } from "./systems/AudioSystem.js";
 import { EffectsSystem } from "./systems/EffectsSystem.js";
 import { InputController } from "./systems/InputController.js";
 import { CombatSystem, createPlayer } from "./systems/CombatSystem.js";
 import { EncounterSystem } from "./systems/EncounterSystem.js";
+import { PickupSystem } from "./systems/PickupSystem.js";
+import { BossTricks } from "./systems/BossTricks.js";
+import { Meta, today } from "./systems/Meta.js";
 import { Renderer } from "./render/Renderer.js";
 import { ShareCard } from "./ui/ShareCard.js";
 import { EvilGenius } from "./director/EvilGenius.js";
@@ -65,7 +69,9 @@ function createGameState() {
     entities: {
       playerBullets: [],
       enemyBullets: [],
-      enemies: []
+      enemies: [],
+      tumblers: [], // knocked-out enemies, still flying
+      pickups: []
     },
 
     hazards: {
@@ -78,6 +84,7 @@ function createGameState() {
     encounter: {
       boss: null,
       activeFormations: new Map(),
+      doors: null, // { x, top, bottom } a choice of two perks flying in
       beatIndex: 0 // mirror of director.beatIndex, read by the HUD
     },
 
@@ -88,13 +95,20 @@ function createGameState() {
       brokenShards: [],
       dodgeRipples: [],
       grazeArcs: [],
-      rewards: []
+      rewards: [],
+      popups: []
     },
 
     run: {
       score: 0,
       kills: 0,
       perfectFlips: 0,
+      fruit: 0,
+      rescues: 0,
+      doors: 0,
+      giants: 0,
+      strikes: 0,
+      busted: 0,
       grazes: 0,
       waveClears: 0,
       wingsDestroyed: 0,
@@ -104,6 +118,8 @@ function createGameState() {
       maxNoHitMult: 1,
       peakTier: 1,
       highestEra: 0,
+      loop: 0,
+      daily: null, // the day number of a daily run
       isNewBest: false,
       bestScore: 0
     },
@@ -111,6 +127,10 @@ function createGameState() {
     combat: {
       comboChain: 0,
       comboChainTimer: 0,
+      strike: 0, // enemies bowled over in a row
+      fruitChain: 0,
+      freeze: 0, // seconds the flock still stands frozen
+      rescue: null, // { left } while the LAST CORNER ring closes
       juiceChainCount: 0,
       juiceChainTimer: 0,
       parryStyleRank: 0, // 0..4 (SHARP -> STYLISH -> SURGICAL -> MATH GOD!)
@@ -136,11 +156,18 @@ function createGameState() {
       slowMoScale: 1.0,
       rgbGlitchTimer: 0,
       multPopTimer: 0,
-      gameOverLockout: 0
+      gameOverLockout: 0,
+      flipped: false, // the world is upside down
+      roll: 0 // eased towards it, in radians
     },
 
     ui: {
+      paused: false,
+      newHat: null,
       cardTimer: 0,
+      cardBoss: false, // the card announces a boss, not a world
+      goals: null, // how the goals stood when the run ended
+      toast: null, // { goal, left } a goal reached just now
       muted: false
     },
 
@@ -191,18 +218,26 @@ export class Game {
     this.fx = new EffectsSystem(gameCtx);
     this.combat = new CombatSystem(gameCtx);
     this.encounters = new EncounterSystem(gameCtx);
+    this.pickups = new PickupSystem(gameCtx);
+    this.tricks = new BossTricks(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
     gameCtx.fx = this.fx;
     gameCtx.combat = this.combat;
     gameCtx.encounters = this.encounters;
+    gameCtx.pickups = this.pickups;
+    gameCtx.tricks = this.tricks;
 
     // --- persistence + share button ---
+    this.meta = new Meta();
+    this.state.meta = this.meta;
+    this.sfx.muted = this.state.ui.muted = this.meta.data.muted;
     this.shareCard = new ShareCard(opts.copyCardBtn || null, () => this.buildShareStats());
     this.state.run.bestScore = this.shareCard.loadBestScore();
 
     for (const [id, action] of [["learnBtn", () => { setTutorialDone(false); this.startRun(); }],
       ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["muteBtn", () => this.toggleMute()],
-      ["homeBtn", () => this.showTitle()]]) {
+      ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["hatBtn", () => this.meta.cycleHat()],
+      ["pauseBtn", () => this.setPaused(true)], ["quitBtn", () => this.showTitle()]]) {
       const button = document.getElementById(id);
       button?.addEventListener("click", () => {
         button.blur(); // a focused button would swallow Space
@@ -215,9 +250,16 @@ export class Game {
     this.input = new InputController(canvas, {
       onTap: () => this.onTap(),
       onToggleMute: () => this.toggleMute(),
+      onPause: () => this.setPaused(!this.state.ui.paused),
       onToggleOverlay: () => this.toggleDebugOverlay(),
       debugEnabled: DEBUG
     });
+
+    // The same rule that shows the "turn your phone" screen in style.css.
+    this.upright = window.matchMedia?.("(orientation: portrait) and (pointer: coarse) and (max-width: 700px)");
+    this.upright?.addEventListener("change", () => this.setPaused(true));
+    window.addEventListener("blur", () => this.setPaused(true));
+    document.addEventListener("visibilitychange", () => document.hidden && this.setPaused(true));
 
     // --- loop bookkeeping ---
     this.accumulator = 0;
@@ -255,6 +297,7 @@ export class Game {
 
   /** Primary action from any input device. */
   onTap() {
+    if (this.upright?.matches) return;
     this.sfx.unlock();
     const s = this.state;
     if (s.phase === "TITLE") {
@@ -262,16 +305,33 @@ export class Game {
       return;
     }
     if (s.phase === "GAMEOVER") {
-      if (s.feedback.gameOverLockout <= 0) this.startRun();
+      if (s.feedback.gameOverLockout <= 0) this.startRun(s.run.daily !== null);
       return;
     }
+    if (s.ui.paused) {
+      this.setPaused(false);
+      return;
+    }
+    if (s.combat.rescue) {
+      this.combat.tapRescue();
+      return;
+    }
+    if (navigator.vibrate) navigator.vibrate(8);
+    if (this.tricks.onTap()) return;
     if (s.tutorial) this.tutorial.onTap();
     this.combat.handleTap();
   }
 
   toggleMute() {
     this.sfx.muted = !this.sfx.muted;
-    this.state.ui.muted = this.sfx.muted;
+    this.state.ui.muted = this.meta.data.muted = this.sfx.muted;
+    this.meta.save();
+  }
+
+  setPaused(paused) {
+    if (this.state.phase !== "PLAYING") return;
+    this.state.ui.paused = paused;
+    this.sfx.setCalm(paused);
   }
 
   toggleDebugOverlay() {
@@ -281,16 +341,24 @@ export class Game {
   }
 
   /** Full reset for a new run. Collection references stay STABLE. */
-  startRun() {
+  startRun(daily = false) {
     const s = this.state;
 
     this.shareCard.showCopyButton(false);
     this.director.reset();
+    s.run.daily = daily ? today() : null;
+    if (daily) {
+      this.director.seed = s.run.daily * 10007;
+      this.director.twist = this.meta.twist;
+    }
+    seedRandom(this.director.seed);
     s.player = createPlayer();
 
     s.entities.playerBullets.length = 0;
     s.entities.enemyBullets.length = 0;
     s.entities.enemies.length = 0;
+    s.entities.tumblers.length = 0;
+    s.entities.pickups.length = 0;
     s.hazards.lasers.length = 0;
     s.hazards.sweepingGates.length = 0;
     s.hazards.swoopWarnings.length = 0;
@@ -302,12 +370,18 @@ export class Game {
     s.effects.dodgeRipples.length = 0;
     s.effects.grazeArcs.length = 0;
     s.effects.rewards.length = 0;
+    s.effects.popups.length = 0;
     s.encounter.activeFormations.clear();
     s.encounter.boss = null;
+    s.encounter.doors = null;
     s.encounter.beatIndex = 0;
 
     s.combat.comboChain = 0;
     s.combat.comboChainTimer = 0;
+    s.combat.strike = 0;
+    s.combat.fruitChain = 0;
+    s.combat.rescue = null;
+    s.combat.freeze = 0;
     s.combat.juiceChainCount = 0;
     s.combat.juiceChainTimer = 0;
     s.combat.parryStyleRank = 0;
@@ -321,6 +395,12 @@ export class Game {
     s.run.score = 0;
     s.run.kills = 0;
     s.run.perfectFlips = 0;
+    s.run.fruit = 0;
+    s.run.rescues = 0;
+    s.run.doors = 0;
+    s.run.giants = 0;
+    s.run.strikes = 0;
+    s.run.busted = 0;
     s.run.grazes = 0;
     s.run.waveClears = 0;
     s.run.wingsDestroyed = 0;
@@ -330,6 +410,7 @@ export class Game {
     s.run.maxNoHitMult = 1;
     s.run.peakTier = 1;
     s.run.highestEra = 0;
+    s.run.loop = 0;
     s.run.isNewBest = false;
 
     s.feedback.shakeTime = 0;
@@ -344,17 +425,31 @@ export class Game {
     s.feedback.rgbGlitchTimer = 0;
     s.feedback.multPopTimer = 0;
     s.feedback.gameOverLockout = 0;
+    s.feedback.flipped = false;
+    s.feedback.roll = 0;
+    s.ui.paused = false;
+    s.ui.newHat = null;
+    s.ui.goals = null;
+    s.ui.toast = null;
+    s.ui.cardTimer = 0;
+    this.toasted = new Set();
+    this.sfx.setCalm(false);
 
     s.era = ERAS[0];
     this.accumulator = 0;
-    s.tutorial = tutorialDone() ? null : createTutorial();
+    s.tutorial = daily || tutorialDone() ? null : createTutorial();
     s.player.hasBubble = !s.tutorial;
-    if (!s.tutorial) this.showWorldCard();
+    if (!s.tutorial) this.showCard();
     s.phase = "PLAYING";
   }
 
   showTitle() {
+    if (this.state.phase === "PLAYING" && !this.state.tutorial) this.settle();
+    this.state.combat.rescue = null;
     this.state.phase = "TITLE";
+    this.state.ui.paused = false;
+    this.state.feedback.roll = 0;
+    this.sfx.setCalm(false);
     this.state.era = ERAS[0];
     this.shareCard.showCopyButton(false);
   }
@@ -362,15 +457,31 @@ export class Game {
   enterGameOver() {
     const s = this.state;
     s.phase = "GAMEOVER";
-    s.feedback.gameOverLockout = 0.55;
-    if (s.run.score > s.run.bestScore) {
+    s.feedback.gameOverLockout = 1.3;
+    s.feedback.flipped = false;
+    s.hazards.playerBeams.length = 0;
+    s.effects.grazeArcs.length = 0;
+    this.sfx.gameOver();
+    this.settle();
+    this.shareCard.showCopyButton(true);
+  }
+
+  // Banks a finished or abandoned run.
+  settle() {
+    const s = this.state;
+    s.ui.goals = this.meta.goals(s.run);
+    this.meta.saveGoals(s.ui.goals);
+    const prize = s.ui.goals.reduce((sum, g) => sum + (g.done ? g.goal.fruit : 0), 0);
+    s.ui.newHat = this.meta.bank(s.run.fruit + prize);
+    if (s.run.daily !== null) {
+      s.run.isNewBest = this.meta.recordDaily(s.run.score, s.run.daily);
+    } else if (s.run.score > s.run.bestScore) {
       s.run.bestScore = Math.floor(s.run.score);
       s.run.isNewBest = true;
       this.shareCard.saveBestScore(s.run.bestScore);
     } else {
       s.run.isNewBest = false;
     }
-    this.shareCard.showCopyButton(true);
   }
 
   // ===================================================================
@@ -378,7 +489,9 @@ export class Game {
   // ===================================================================
 
   addScore(basePoints) {
-    this.state.run.score += basePoints * this.state.run.noHitMult;
+    const points = basePoints * this.state.run.noHitMult * (1 + this.combat.perk("danger") * 0.5);
+    this.state.run.score += points;
+    return points;
   }
 
   bumpNoHitMultiplier() {
@@ -392,9 +505,21 @@ export class Game {
     }
   }
 
-  /** Full-screen card with the new world's name. */
-  showWorldCard() {
-    this.state.ui.cardTimer = 2.2;
+  /** Full-screen card with the name of the new world, or of its boss. */
+  showCard(boss = false) {
+    this.state.ui.cardTimer = boss ? 1.8 : 2.2;
+    this.state.ui.cardBoss = boss;
+  }
+
+  updateToast(realDt) {
+    const { ui, run, tutorial } = this.state;
+    if (ui.toast && (ui.toast.left -= realDt) <= 0) ui.toast = null;
+    if (ui.toast || tutorial) return;
+    const fresh = this.meta.goals(run).find((g) => g.done && !this.toasted.has(g.goal.id));
+    if (!fresh) return;
+    this.toasted.add(fresh.goal.id);
+    ui.toast = { goal: fresh.goal, left: 2.6 };
+    this.sfx.power();
   }
 
   /** Wipes enemy bullets + lasers + gates (era shifts, boss spawn, phase 2). */
@@ -423,7 +548,11 @@ export class Game {
       peakStyleRank: this.state.combat.peakStyleRank,
       grazes: r.grazes,
       wingsDestroyed: r.wingsDestroyed,
-      highestEra: r.highestEra
+      highestEra: r.highestEra,
+      fruit: r.fruit,
+      rescues: r.rescues,
+      twist: r.daily === null ? null : this.meta.twist.name,
+      streak: this.meta.streak
     };
   }
 
@@ -433,11 +562,19 @@ export class Game {
   updateFrame(realDt) {
     const s = this.state;
     const fb = s.feedback;
+    if (s.ui.paused) return;
+    this.sfx.updateMusic(this.musicMood());
 
     // ---- TITLE: only the scenery moves ----
     if (s.phase === "TITLE") {
       s.background.bgScroll += realDt * 85;
       this.updateStars(realDt * 0.7);
+      return;
+    }
+
+    if (s.combat.rescue) {
+      this.combat.updateRescue(realDt);
+      this.fx.update(realDt * 0.15);
       return;
     }
 
@@ -462,10 +599,18 @@ export class Game {
     s.background.discoPulse += frameDt * (Math.PI * 2 * (s.era.bpm / 60));
     this.updateStars(frameDt * (s.phase === "PLAYING" ? 1.55 : 0.55));
 
+    fb.roll += ((fb.flipped ? Math.PI : 0) - fb.roll) * Math.min(1, realDt * 4.5);
+
     // ---- GAME OVER: lockout + FX only ----
     if (s.phase === "GAMEOVER") {
       if (fb.gameOverLockout > 0) fb.gameOverLockout -= realDt;
-      this.fx.update(realDt);
+      this.fx.update(realDt * (fb.gameOverLockout > 0.6 ? 0.4 : 1));
+      if (fb.gameOverLockout <= 0.6) this.clearEnemyThreats();
+      // The flock dances on your grave.
+      for (const e of s.entities.enemies) {
+        e.phase += realDt * 6;
+        e.squash = Math.abs(Math.sin(e.phase));
+      }
       return;
     }
 
@@ -491,6 +636,7 @@ export class Game {
     if (fb.edgeFlashTimer > 0) fb.edgeFlashTimer -= realDt;
     if (fb.rgbGlitchTimer > 0) fb.rgbGlitchTimer -= realDt;
     if (s.ui.cardTimer > 0) s.ui.cardTimer -= realDt;
+    this.updateToast(realDt);
 
     // Screen-shake offsets are rolled ONCE per frame here, so the renderer
     // never needs Math.random().
@@ -511,11 +657,21 @@ export class Game {
       this.accumulator -= FIXED_DT;
       this.stepSimulation(FIXED_DT, dtScale);
       steps++;
-      if (s.phase !== "PLAYING") {
+      if (s.phase !== "PLAYING" || s.combat.rescue) {
         this.accumulator = 0;
         break;
       }
     }
+  }
+
+  // What the band should play: which world, and how wild (0..3).
+  musicMood() {
+    const { phase, era, player: p, encounter, combat, tutorial } = this.state;
+    if (phase !== "PLAYING") return { world: era.id, energy: 0 };
+    if (combat.rescue || this.tricks.trick?.watching) return { world: era.id, energy: -1 };
+    let energy = tutorial || encounter.beatIndex < 2 ? 1 : 2;
+    if (encounter.boss || p.overdriveTimer > 0) energy = 3;
+    return { world: era.id, energy, giant: p.overdriveTimer > 0 };
   }
 
   /** One fixed simulation step. Order preserved from the original update(). */
@@ -531,7 +687,7 @@ export class Game {
     if (p.overdriveTimer > 0) {
       p.overdriveTimer = Math.max(0, p.overdriveTimer - dt);
     } else {
-      p.momentum = Math.max(0, p.momentum - 8 * dt);
+      p.momentum = Math.max(0, p.momentum - 1.6 * dt);
     }
 
     if (s.combat.comboChainTimer > 0) {
@@ -540,7 +696,6 @@ export class Game {
     }
 
     if (s.tutorial) {
-      this.sfx.updateMusic(dt, s.era, true);
       this.tutorial.update(dt);
       if (!s.tutorial || s.tutorial.frozen) return;
       this.combat.updatePlayer(dt, rawStep);
@@ -550,9 +705,7 @@ export class Game {
       return;
     }
 
-    this.addScore(dt * 15 * (1 + p.tier * 0.25) * (p.overdriveTimer > 0 ? 1.5 : 1));
-
-    this.sfx.updateMusic(dt, s.era, !(s.encounter.boss && s.encounter.boss.dying));
+    this.addScore(dt * 15 * (1 + p.tier * 0.25));
 
     this.combat.updateEdgeCamp(dt);
 
@@ -578,6 +731,8 @@ export class Game {
 
     // 3./4. Tap-to-flip rail movement
     this.combat.updatePlayer(dt, rawStep);
+
+    this.pickups.update(dt);
 
     // 5. Player projectiles
     this.combat.updatePlayerProjectiles(dt);

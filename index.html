@@ -2,8 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>LAST CORNER: SHAPE UP!</title>
+  <meta name="description" content="One button. One last corner. Flip, dodge, bowl over chickens and grow enormous in a clay arcade shooter." />
+  <meta name="theme-color" content="#2b1650" />
+  <meta property="og:title" content="LAST CORNER: SHAPE UP!" />
+  <meta property="og:description" content="One button. One last corner. Free in your browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://hamonraygames.github.io/cartridge-meltdown/" />
+  <meta property="og:image" content="https://hamonraygames.github.io/cartridge-meltdown/assets/cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="./assets/icons/hero_4.png" />
+  <link rel="apple-touch-icon" href="./assets/icons/hero_4.png" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" />
   <link rel="stylesheet" href="./src/ui/style.css" />
@@ -26,14 +36,21 @@
     <section class="screen title">
       <h1 class="logo"><span>LAST</span> <span>CORNER</span><em>SHAPE UP!</em></h1>
       <div class="best"><img src="./assets/icons/trophy.png" alt="Best score" /><strong id="best"></strong></div>
-      <div class="play">PLAY</div>
+      <div class="menu">
+        <button class="side" id="hatBtn" type="button" aria-label="Change hat"><span><img id="hatFace" alt="" /></span><small id="hatNote"></small></button>
+        <div class="play">PLAY</div>
+        <button class="side" id="dailyBtn" type="button" aria-label="Daily run"><strong>DAILY</strong><small id="dailyNote"></small></button>
+      </div>
     </section>
 
     <section class="screen hud">
       <div class="life">
         <div id="hearts"></div>
         <div class="power"><div class="bar"><i id="shapeFill"></i></div><img id="nextShape" alt="Next shape" /></div>
+        <div id="perks"></div>
       </div>
+      <button class="round" id="pauseBtn" type="button" title="Pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14" stroke-width="5"/></svg></button>
+      <div class="basket"><img src="./assets/icons/fruit_cherry.png" alt="Fruit" /><b id="fruit"></b></div>
       <div class="track" id="track"></div>
       <div class="points"><strong id="score"></strong><b id="mult"></b></div>
       <div class="abilities">
@@ -45,8 +62,19 @@
       <div id="hand"><b></b><img src="./assets/icons/hand.png" alt="Tap" /></div>
       <div id="keys"><kbd>SPACE</kbd><svg viewBox="0 0 30 40"><rect x="2" y="2" width="26" height="36" rx="13"/><path d="M15 2v14M2 16h26"/><path class="press" d="M15 2A13 13 0 0 0 2 15v1h13z"/></svg></div>
       <button class="round" id="skipBtn" type="button" title="Skip practice" aria-label="Skip practice"><svg viewBox="0 0 24 24"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg></button>
+      <div id="toast"></div>
       <div class="card" id="card"><div><small id="cardNumber"></small><strong id="cardName"></strong></div></div>
     </section>
+
+    <section class="paused">
+      <strong>PAUSED</strong>
+      <div class="play">KEEP GOING</div>
+      <button id="quitBtn" type="button">QUIT RUN</button>
+    </section>
+
+    <aside id="goals"></aside>
+
+    <section class="rotate"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/></svg><strong>TURN YOUR PHONE</strong></section>
 
     <section class="screen over">
       <div class="result">
@@ -55,8 +83,9 @@
         <p id="record"></p>
         <div class="journey" id="journey"></div>
         <dl id="stats"></dl>
+        <div class="hatRow" id="hatRow"><img id="hatPrize" alt="" /><div class="bar"><i id="hatFill"></i></div><b id="hatText"></b></div>
         <div class="play" id="again">PLAY AGAIN</div>
-        <button id="copyCardBtn" type="button">COPY SCORE CARD</button>
+        <button id="copyCardBtn" type="button">SHARE SCORE</button>
       </div>
     </section>
   </div>

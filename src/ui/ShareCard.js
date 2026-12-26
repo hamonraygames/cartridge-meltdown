@@ -2,7 +2,7 @@
  * LAST CORNER: SHAPE UP! — ui/ShareCard.js
  * ---------------------------------------------------------------------------
  * Personal-best persistence, the itch.io/Discord score-card generator and
- * the clipboard interaction for the "COPY SCORE CARD" button.
+ * the clipboard interaction for the "SHARE SCORE" button.
  *
  * Hardening applied:
  *  - The best score lives under a stable release key ("lastCorner_bestScore")
@@ -13,8 +13,6 @@
  */
 import {
   ERAS,
-  SHAPE_TIERS,
-  STYLE_RANKS,
   formatTime,
   STORAGE_KEY_BEST,
   LEGACY_STORAGE_KEYS
@@ -70,13 +68,12 @@ export class ShareCard {
   // -------------------------------------------------------------------
   buildShareCardText() {
     const s = this.getStats();
-    const rankStr = s.peakStyleRank > 0 ? ` (${STYLE_RANKS[s.peakStyleRank].name})` : "";
+    const worlds = ERAS.map((_, i) => (i < s.highestEra || s.bossesCracked > i ? "🟩" : i === s.highestEra ? "🟨" : "⬛")).join("");
     return [
-      `LAST CORNER: SHAPE UP!`,
-      `TIME: ${formatTime(s.runTime)} | SCORE: ${Math.floor(s.score).toLocaleString()} (x${s.maxNoHitMult} Streak)`,
-      `PEAK SHAPE: ${SHAPE_TIERS[s.peakTier].name} | BOSSES CRACKED: ${s.bossesCracked}`,
-      `PERFECT FLIPS: ${s.perfectFlips}${rankStr} | GRAZES: ${s.grazes} | WINGS: ${s.wingsDestroyed}`,
-      `Reached: ${ERAS[s.highestEra].name} — Can you survive the Cartridge Meltdown?`
+      s.twist ? `LAST CORNER · DAILY ${s.twist} · 🔥${s.streak}` : "LAST CORNER: SHAPE UP!",
+      `${worlds} ${Math.floor(s.score).toLocaleString()}`,
+      `⏱️ ${formatTime(s.runTime).slice(0, 5)}  🪙 ${s.perfectFlips}  🍒 ${s.fruit}${s.rescues ? `  💥 ${s.rescues} last-corner save${s.rescues > 1 ? "s" : ""}` : ""}`,
+      "https://hamonraygames.github.io/cartridge-meltdown/"
     ].join("\n");
   }
 
@@ -88,7 +85,7 @@ export class ShareCard {
     if (!btn) return;
     btn.style.display = visible ? "block" : "none";
     if (!visible) {
-      btn.textContent = "COPY SCORE CARD";
+      btn.textContent = "SHARE SCORE";
       btn.classList.remove("copied", "failed");
     }
   }
@@ -96,11 +93,11 @@ export class ShareCard {
   _markCopied() {
     const btn = this.button;
     if (!btn) return;
-    btn.textContent = "COPIED! PASTE ON ITCH.IO!";
+    btn.textContent = "COPIED!";
     btn.classList.add("copied");
     btn.classList.remove("failed");
     setTimeout(() => {
-      btn.textContent = "COPY SCORE CARD";
+      btn.textContent = "SHARE SCORE";
       btn.classList.remove("copied");
     }, 2000);
   }
@@ -112,7 +109,7 @@ export class ShareCard {
     btn.classList.add("failed");
     btn.classList.remove("copied");
     setTimeout(() => {
-      btn.textContent = "COPY SCORE CARD";
+      btn.textContent = "SHARE SCORE";
       btn.classList.remove("failed");
     }, 2600);
   }

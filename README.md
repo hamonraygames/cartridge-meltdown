@@ -1,14 +1,24 @@
 # Last Corner: Shape Up!
 
-A one-button 3D shoot-'em-up. Play: https://hamonraygames.github.io/cartridge-meltdown/
+The world is being rounded off. You are the last thing with corners. A one-button 3D shoot-'em-up. Play: https://hamonraygames.github.io/cartridge-meltdown/
 
 - Tap / click / Space: flip direction and fire. You only shoot when you flip.
-- Dodge red spikes. Flip into gold coins to fire a beam and earn a shield.
-- Kills grow your shape, and every new shape adds a heart.
-- Four worlds, each ending in a boss.
-- S mutes
+- **Dodge red spikes.** Only gold coins can be flipped back: they fire a beam, and three make a shield. A gem coin is a whole shield, an ice coin freezes everyone.
+- **Bowling.** Knocked-out enemies tumble into the others. Five in a row is a strike.
+- **Giant.** Fill the bolt and charge through everything. Spikes turn into fruit.
+- **Last Corner.** The hit that would end your run freezes time. Tap when the ring turns green to survive it. One chance per boss.
+- Clear a whole wave for a fruit trail. Shoot a weapon badge to change it (spread, thunder, rockets, sonic, boomerang, twin), then catch it. Also look out for lives, shields, magnets and TNT.
+- **Know your enemies.** Totems stack, tortoises hide in their shell, jellies split, penguins charge, gifts throw bombs, invaders teleport. Stop the bandit before it runs off with the fruit.
+- **Doors.** After every gunship and boss, two doors fly in. The one you fly through upgrades you for the rest of the run: buddies, lightning, wall booms and more. The flock gets a little tougher with each one.
+- Three goals at a time pay out bonus fruit.
+- Four worlds, each with a gunship to take apart and a boss. Fruit unlocks hats.
+- Every boss gives your one button a new job: bat an egg back, play upside down, don't tap at all, or tap like mad.
+- Daily run: the same waves for everyone, with a new twist each day.
+- P or Esc pauses, S mutes.
 
 Run locally: `python3 -m http.server`, then open http://localhost:8000 (needs internet for Three.js and fonts).
+
+Check the difficulty with bots: `node test/bot.mjs`. Check that every wave ends: `node test/waves.mjs` (Node 24 or newer)
 
 Rebuild the models and icons with Blender: `blender -b -P assets/build_models.py`
 

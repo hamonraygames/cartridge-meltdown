@@ -22,6 +22,8 @@ import {
   MAX_GRAZE_ARCS
 } from "../config.js";
 
+const CALM = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 // The HUD's shape meter, in playfield pixels.
 const REWARD_X = 90;
 const REWARD_Y = 58;
@@ -37,6 +39,7 @@ export class EffectsSystem {
   // -------------------------------------------------------------------
   triggerShake(duration, mag) {
     const fb = this.ctx.state.feedback;
+    if (CALM) mag *= 0.25;
     fb.shakeTime = Math.max(fb.shakeTime, duration);
     fb.shakeMag = Math.max(fb.shakeMag, mag);
   }
@@ -132,6 +135,14 @@ export class EffectsSystem {
     }
   }
 
+  // Floating words and numbers.
+  spawnPopup(x, y, text, color, size) {
+    const popups = this.ctx.state.effects.popups;
+    if (popups.length >= 24) popups.shift();
+    const life = size > 30 ? 1.1 : 0.7;
+    popups.push({ x, y, text, color, size, life, maxLife: life });
+  }
+
   spawnDodgeRipple(x, y, dir, isWall = false) {
     const ripples = this.ctx.state.effects.dodgeRipples;
     if (ripples.length >= MAX_DODGE_RIPPLES) ripples.shift();
@@ -145,11 +156,7 @@ export class EffectsSystem {
     });
   }
 
-  /**
-   * Graze arcs pick their lightning-bolt midpoint ONCE, here in the
-   * simulation — the renderer only replays the stored value.
-   */
-  spawnGrazeArc(x1, y1, x2, y2) {
+  spawnGrazeArc(x1, y1, x2, y2, fromShip = false) {
     const arcs = this.ctx.state.effects.grazeArcs;
     if (arcs.length >= MAX_GRAZE_ARCS) arcs.shift();
     arcs.push({
@@ -157,8 +164,7 @@ export class EffectsSystem {
       y1,
       x2,
       y2,
-      mx: (x1 + x2) * 0.5 + (Math.random() - 0.5) * 14,
-      my: (y1 + y2) * 0.5 + (Math.random() - 0.5) * 14,
+      fromShip,
       life: 0.16,
       maxLife: 0.16
     });
@@ -177,6 +183,12 @@ export class EffectsSystem {
       r.x = r.fromX + (REWARD_X - r.fromX) * k;
       r.y = r.fromY + (REWARD_Y - r.fromY) * k;
       if (k === 1) fx.rewards.splice(i, 1);
+    }
+    for (let i = fx.popups.length - 1; i >= 0; i--) {
+      const p = fx.popups[i];
+      p.life -= dt;
+      p.y -= dt * 34;
+      if (p.life <= 0) fx.popups.splice(i, 1);
     }
     for (let i = fx.particles.length - 1; i >= 0; i--) {
       const p = fx.particles[i];

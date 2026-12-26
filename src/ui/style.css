@@ -23,7 +23,7 @@ html, body {
 }
 
 #world { position: fixed; inset: 0; width: 100%; height: 100%; }
-#game { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#game { position: fixed; left: 50%; top: 50%; translate: -50% -50%; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 400 32px "Lilita One", sans-serif; background: #2b1a5e; z-index: 5; }
 
 /* 1u = one playfield pixel, so the UI scales with the game. */
@@ -117,7 +117,34 @@ html, body {
   box-shadow: 0 calc(5 * var(--u)) 0 var(--ink);
   rotate: -3deg;
 }
-.title .play { position: absolute; left: 50%; bottom: calc(32 * var(--u)); translate: -50% 0; }
+.menu { position: absolute; left: 0; right: 0; bottom: calc(30 * var(--u)); display: flex; justify-content: center; align-items: flex-end; gap: calc(26 * var(--u)); }
+.side {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: calc(150 * var(--u));
+  height: calc(66 * var(--u));
+  font-family: "Lilita One", sans-serif;
+  color: #fff;
+  background: linear-gradient(#8f6bff, #6a3fe0);
+  border: calc(3.5 * var(--u)) solid var(--ink);
+  border-radius: calc(20 * var(--u));
+  box-shadow: inset 0 calc(3 * var(--u)) 0 #ffffff55, 0 calc(6 * var(--u)) 0 var(--ink);
+  cursor: pointer;
+  pointer-events: none;
+  transition: translate 0.1s, filter 0.1s;
+}
+[data-phase="TITLE"] .side { pointer-events: auto; }
+.side:hover { filter: brightness(1.12); }
+.side:active { translate: 0 calc(3 * var(--u)); }
+.side strong { font-size: calc(25 * var(--u)); line-height: 1; font-weight: 400; }
+.side small { display: flex; align-items: center; font-size: calc(14 * var(--u)); color: #ffe9a8; }
+.side small img { width: calc(18 * var(--u)); }
+#dailyBtn { background: linear-gradient(#ff8fb3, #f03c78); }
+#hatBtn { display: flex; justify-content: center; align-items: center; gap: calc(8 * var(--u)); }
+#hatBtn small { font-size: calc(18 * var(--u)); }
+#hatFace { width: calc(50 * var(--u)); }
+#hatFace.locked { filter: brightness(0) opacity(0.45); }
 [data-phase="PLAYING"] .corner, [data-phase="TITLE"] #homeBtn { display: none; }
 .corner { position: absolute; z-index: 1; right: calc(16 * var(--u)); top: calc(14 * var(--u)); display: flex; gap: calc(10 * var(--u)); }
 .best {
@@ -208,6 +235,23 @@ html, body {
 #bossFill { background: linear-gradient(#ff7a9c, #f0143c); }
 .boss.shielded #bossFill { background: linear-gradient(#a9efff, #35b9e6); }
 
+.basket { position: absolute; right: calc(max(40px, 50 * var(--u)) + 26 * var(--u)); bottom: calc(14 * var(--u)); display: flex; align-items: center; font: 400 calc(26 * var(--u)) "Lilita One", sans-serif; color: #fff; -webkit-text-stroke: calc(6 * var(--u)) var(--ink); paint-order: stroke fill; }
+.basket img { width: calc(38 * var(--u)); filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
+.basket.bump { animation: pop 0.25s; }
+#pauseBtn { position: absolute; right: calc(16 * var(--u)); bottom: calc(12 * var(--u)); pointer-events: none; }
+[data-phase="PLAYING"]:not([data-paused]) #pauseBtn { pointer-events: auto; }
+
+.paused, .rotate { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: calc(26 * var(--u)); background: #1a0a35cc; z-index: 3; }
+[data-paused] .paused { display: grid; }
+.paused strong, .rotate strong { font: 400 calc(76 * var(--u)) "Lilita One", sans-serif; color: #fff; -webkit-text-stroke: calc(12 * var(--u)) var(--ink); paint-order: stroke fill; }
+#quitBtn { font: 600 max(14px, calc(17 * var(--u))) "Fredoka", sans-serif; color: #d9ccff; background: none; border: 0; padding: 8px 20px; cursor: pointer; pointer-events: auto; }
+.rotate { background: linear-gradient(#7b50e8, #4b2bb0); }
+.rotate strong { font-size: 7vw; -webkit-text-stroke-width: 1.4vw; }
+.rotate svg { width: 26vw; fill: #ffcf3f; stroke: var(--ink); stroke-width: 1.4; animation: turn 2s ease-in-out infinite; }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 700px) { .rotate { display: grid; pointer-events: auto; } }
+@keyframes turn { 30% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
+[data-focus] .hud { opacity: 0; transition: none; }
+
 /* ---------- practice ---------- */
 #hand, #keys, #steps, #skipBtn { position: absolute; display: none; }
 [data-tutorial] #hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
@@ -221,7 +265,7 @@ html, body {
 #steps i { width: calc(16 * var(--u)); height: calc(16 * var(--u)); border: calc(3 * var(--u)) solid var(--ink); border-radius: 50%; background: #ffffff88; }
 #steps i.done { background: var(--green); }
 [data-tutorial] #skipBtn { display: grid; right: calc(16 * var(--u)); top: calc(14 * var(--u)); }
-[data-tutorial] :is(.life, .track, .points, .abilities) { display: none; }
+[data-tutorial] :is(.life, .track, .points, .abilities, .basket) { display: none; }
 
 /* ---------- world card ---------- */
 .card { position: absolute; left: -100vw; right: -100vw; top: 34%; display: grid; place-items: center; background: var(--ink); clip-path: inset(50% 0); rotate: -3deg; transition: clip-path 0.25s ease-in; }
@@ -230,7 +274,67 @@ html, body {
 .card small { display: block; font-size: calc(18 * var(--u)); color: var(--gold); }
 .card strong { display: block; font-size: calc(52 * var(--u)); line-height: 1; color: #fff; }
 
+.card.foe { top: 68%; rotate: 2deg; background: #a80f35; }
+.card.foe small { color: #ffd0da; }
+
+/* ---------- upgrades and goals ---------- */
+#perks { display: flex; flex-wrap: wrap; gap: calc(3 * var(--u)); margin-top: calc(5 * var(--u)); }
+#perks span { position: relative; animation: pop 0.35s; }
+#perks img { width: calc(28 * var(--u)); height: calc(28 * var(--u)); object-fit: contain; padding: calc(2 * var(--u)); background: #2b1650cc; border-radius: calc(8 * var(--u)); }
+#perks b { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-4 * var(--u)); font: 400 calc(14 * var(--u)) "Lilita One", sans-serif; color: var(--gold); -webkit-text-stroke: calc(4 * var(--u)) var(--ink); paint-order: stroke fill; }
+#toast {
+  position: absolute;
+  left: 50%;
+  top: calc(50 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(3 * var(--u)) calc(16 * var(--u)) calc(3 * var(--u)) calc(8 * var(--u));
+  font: 400 calc(19 * var(--u)) "Lilita One", sans-serif;
+  color: #fff;
+  background: linear-gradient(#46e483, #1fa95a);
+  border: calc(3 * var(--u)) solid var(--ink);
+  border-radius: 99px;
+  translate: -50% 0;
+  scale: 0;
+  transition: scale 0.25s ease-in;
+}
+#toast.show { scale: 1; transition: scale 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+#toast img { width: calc(32 * var(--u)); }
+#toast b { font-weight: 400; color: #fff3b0; }
+#goals {
+  position: absolute;
+  left: calc(50% + 228 * var(--u));
+  top: 50%;
+  display: none;
+  gap: calc(9 * var(--u));
+  width: calc(238 * var(--u));
+  padding: calc(12 * var(--u));
+  translate: 0 -50%;
+  color: #fff;
+  background: linear-gradient(#5a36c4, #3a2190);
+  border: calc(4 * var(--u)) solid var(--ink);
+  border-radius: calc(22 * var(--u));
+  box-shadow: 0 calc(7 * var(--u)) 0 var(--ink);
+  z-index: 4;
+}
+[data-paused] #goals:not([hidden]) { display: grid; }
+[data-phase="GAMEOVER"] #goals:not([hidden]) { display: grid; animation: arrive 0.4s 1.1s both cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes arrive { from { opacity: 0; scale: 0.6; } }
+#goals strong { font: 400 calc(20 * var(--u)) "Lilita One", sans-serif; color: var(--gold); text-align: center; }
+#goals div { display: grid; grid-template-columns: calc(36 * var(--u)) 1fr auto; align-items: center; gap: calc(7 * var(--u)); }
+#goals img { width: 100%; }
+#goals p { font-size: calc(14 * var(--u)); line-height: 1.15; }
+#goals .bar { display: block; height: calc(11 * var(--u)); margin-top: calc(3 * var(--u)); }
+#goals .bar i { background: linear-gradient(#ffe37a, #ffb81f); }
+#goals b { display: flex; align-items: center; font: 400 calc(15 * var(--u)) "Lilita One", sans-serif; color: #ffe9a8; }
+#goals b img { width: calc(20 * var(--u)); }
+#goals .done .bar i { background: linear-gradient(#7dffa5, #21c964); }
+#goals .done p { color: #9dffb9; }
+
 /* ---------- game over ---------- */
+[data-phase="GAMEOVER"] .over { transition-delay: 0.65s; }
+[data-phase="GAMEOVER"] .result { transition-delay: 0.65s; }
 .over { display: grid; place-items: center; background: radial-gradient(circle, #1a0a3566, #1a0a35e6); }
 .result {
   display: grid;
@@ -263,6 +367,14 @@ html, body {
 #stats div { display: flex; align-items: center; gap: calc(5 * var(--u)); }
 #stats img { width: calc(34 * var(--u)); }
 #stats dd { font-size: calc(23 * var(--u)); }
+.hatRow { display: flex; align-items: center; gap: calc(8 * var(--u)); width: 100%; margin-bottom: calc(14 * var(--u)); }
+.hatRow[hidden] { display: none; }
+.hatRow img { width: calc(40 * var(--u)); }
+.hatRow:not(.won) img { filter: brightness(0) opacity(0.5); }
+.hatRow .bar { flex: 1; }
+.hatRow b { font: 400 calc(18 * var(--u)) "Lilita One", sans-serif; color: var(--gold); }
+.hatRow.won { animation: pulse 0.7s ease-in-out infinite; }
+#hatFill { background: linear-gradient(#ffe37a, #ffb81f); }
 #again { font-size: calc(32 * var(--u)); padding-inline: calc(48 * var(--u)); transition: opacity 0.2s; }
 #again.wait { opacity: 0.4; }
 #copyCardBtn { display: none; margin-top: calc(17 * var(--u)); padding: calc(2 * var(--u)) calc(12 * var(--u)); font: 600 max(12px, calc(11.5 * var(--u))) "Fredoka", sans-serif; color: #d9ccff; background: none; border: 0; border-radius: 99px; cursor: pointer; }
