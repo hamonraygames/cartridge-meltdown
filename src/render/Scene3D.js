@@ -101,10 +101,12 @@ class Batch {
   }
 
   flush() {
-    this.mesh.count = this.count;
-    if (this.shell) this.shell.count = this.count;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    for (const mesh of [this.mesh, this.shell]) if (mesh) mesh.count = this.count;
+    if (this.count) for (const data of [this.mesh.instanceMatrix, this.mesh.instanceColor]) {
+      data.clearUpdateRanges();
+      data.addUpdateRange(0, this.count * data.itemSize); // sending all of it is slow
+      data.needsUpdate = true;
+    }
     this.count = 0;
   }
 }
