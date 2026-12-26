@@ -449,6 +449,7 @@ export class Game {
   startRun(daily = false) {
     const s = this.state;
 
+    this.machine.cashTokens();
     this.shareCard.showCopyButton(false);
     this.director.reset();
     s.run.daily = daily ? today() : null;
@@ -577,6 +578,7 @@ export class Game {
     this.state.ui.bonus = null;
     if (this.state.phase === "PLAYING" && !this.state.tutorial) this.settle();
     this.state.combat.rescue = null;
+    this.state.encounter.boss = null;
     this.funny.reset();
     this.state.phase = "TITLE";
     this.state.ui.paused = false;

@@ -757,7 +757,7 @@ export class EncounterSystem {
           for (const half of e.cut ? [1, -1] : [0]) {
             const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
               rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
-            if (e.roped) s.player.roped = t;
+            if (e.roped && s.player.weapon?.id === "cowboy") s.player.roped = t;
             else s.entities.tumblers.push(t);
           }
         }
