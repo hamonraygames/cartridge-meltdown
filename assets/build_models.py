@@ -658,21 +658,21 @@ for sx in (-1, 1):
 ball(lidG, ribbon, (0.84, 0, 0.48), (0.18,) * 3)
 ball(gift, mat("#ff4f7a", 0.4), (0.5, -0.84, 0.06), (0.24, 0.14, 0.34))
 
+# A bug made of a broken picture: torn rows, a bitten-out side and blocks that drift off.
 glitch = empty("glitch")
-PIX = ["..#.....#..", "...#...#...", "..#######..", ".##.###.##.", "###########", "#.#######.#", "#.#.....#.#", "...##.##..."]
-for row, line in enumerate(PIX):
-    x = 0
-    while x < len(line):
-        run = len(line[x:]) - len(line[x:].lstrip("#"))
-        if run:
-            color = "#19e6a0" if row < 3 else "#12b5c9" if row < 6 else "#3a6be0"
-            slab(glitch, mat(color, 0.35), run * 0.215, 0.215, 0.16, ((x + run / 2 - 5.5) * 0.21, 0, (3.5 - row) * 0.21)).scale = (1, 3, 1)
-        x += max(1, run)
-eyes = empty("glitch__eyes", glitch, (0, -0.3, 0.12))
-for dx in (-0.42, 0.42):
-    slab(eyes, glow("#ff2a85"), 0.24, 0.26, 0.1, (dx, 0, 0))
-    slab(eyes, glow("#ffffff"), 0.09, 0.1, 0.08, (dx + 0.06, -0.05, 0.05))
-slab(glitch, mat("#0a2a3a"), 0.62, 0.13, 0.1, (0, -0.26, -0.18))
+teal, blue, pink, sun = "#19e6a0", "#12b5c9", "#ff4fb0", "#ffd23f"
+for x, z, w, h, color in ((0.18, 0.6, 1.0, 0.24, teal), (0.02, 0.36, 1.5, 0.24, teal), (0.2, 0.12, 1.5, 0.24, teal), (-0.12, -0.12, 1.3, 0.24, blue),
+                          (0.14, -0.36, 1.36, 0.24, blue), (0.36, -0.6, 0.76, 0.2, "#3a6be0"),
+                          (0.64, 0.84, 0.16, 0.26, teal), (0.8, 1.02, 0.24, 0.2, sun),  # its only feeler
+                          (0.1, -0.8, 0.18, 0.24, "#3a6be0"), (0.62, -0.86, 0.18, 0.36, "#3a6be0"),
+                          (-0.66, 0.66, 0.24, 0.24, pink), (-1.0, 0.3, 0.18, 0.18, sun), (-0.98, -0.2, 0.26, 0.26, blue), (-0.72, -0.62, 0.2, 0.2, pink), (1.06, -0.2, 0.16, 0.16, pink)):
+    slab(glitch, mat(color, 0.35), w, h, 0.16, (x, 0, z)).scale = (1, 3, 1)
+eyes = empty("glitch__eyes", glitch, (0, -0.3, 0.2))
+for x, z, r in ((0.04, 0.02, 0.44), (0.62, 0.1, 0.26)):
+    slab(eyes, glow("#ffffff"), r, r, 0.1, (x, 0, z))
+    slab(eyes, mat("#2b1650"), r * 0.5, r * 0.5, 0.1, (x + r * 0.14, -0.06, z - r * 0.08))
+for x, z in ((0.1, -0.26), (0.3, -0.34), (0.5, -0.26)):
+    slab(glitch, mat("#0a2a3a"), 0.21, 0.12, 0.1, (x, -0.26, z))
 
 bandit = empty("bandit")
 fuse(bandit, mat("#3d3a5c", 0.55), [((-0.1, 0, -0.14), (0.68, 0.58, 0.58)), ((0.38, 0, 0.4), (0.54, 0.5, 0.48)), ((-0.8, 0, -0.1), (0.4, 0.2, 0.16))])
