@@ -1,5 +1,5 @@
 // Fruit trails, power stars and the weapons they give.
-import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
+import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 
 const TRAIL_SPEED = 430;
@@ -64,6 +64,11 @@ export class PickupSystem {
     this.floatIn("item", { kind });
   }
 
+  spawnCostume() {
+    const others = COSTUMES.filter((c) => c !== this.ctx.state.player.weapon);
+    this.floatIn("item", { kind: others[Math.floor(random() * others.length)] });
+  }
+
   floatIn(type, extra) {
     this.list.push({ type, x: GAME_W + 30, y: 270, baseY: 200 + random() * 140, vx: -150, vy: 0, r: 21, phase: random() * 6, ...extra });
   }
@@ -78,6 +83,11 @@ export class PickupSystem {
   // Flies to the ship by itself.
   spawnCapsule(x, y, boss = false) {
     this.list.push({ type: "capsule", boss, world: this.ctx.state.era.id, x, y, vx: 0, vy: -160, r: 21, phase: 0, homing: 0.5 });
+  }
+
+  // One turn of the capsule machine when the run ends. Passes before the doors do.
+  spawnToken(x, y) {
+    this.list.push({ type: "token", x, y, baseY: y, vx: -210, vy: 0, r: 21, phase: 0 });
   }
 
   // Two doors fill the whole height: wherever you are when they arrive is your choice.
@@ -169,6 +179,7 @@ export class PickupSystem {
         else if (k.type === "item") this.takeItem(k.kind);
         else if (k.type === "letter") this.takeLetter(k.kind);
         else if (k.type === "capsule") this.openCapsule(k);
+        else if (k.type === "token") this.takeToken();
         else this.eat(k);
       } else if (k.x < -40) {
         this.list.splice(i, 1);
@@ -182,7 +193,7 @@ export class PickupSystem {
 
   shootStar(star) {
     const { playerBullets } = this.ctx.state.entities;
-    const j = playerBullets.findIndex((b) => Math.hypot(b.x - star.x, b.y - star.y) < star.r + b.r + 6);
+    const j = playerBullets.findIndex((b) => b.kind !== "tracer" && Math.hypot(b.x - star.x, b.y - star.y) < star.r + b.r + 6);
     if (j < 0) return;
     if (!playerBullets[j].pierce) playerBullets.splice(j, 1);
     this.changeStar(star);
@@ -200,6 +211,7 @@ export class PickupSystem {
   eat(fruit) {
     const { state: s, fx, sfx, game } = this.ctx;
     s.run.fruit += (fruit.kind.worth || 1) + this.ctx.combat.perk("fruity");
+    s.player.squashV = -8; // gulp
     const chain = ++s.combat.fruitChain;
     const points = 40 * Math.min(25, chain) * (fruit.kind.worth || 1);
     const won = game.addScore(points);
@@ -217,9 +229,10 @@ export class PickupSystem {
   }
 
   takeItem(kind) {
-    const { state: s, combat, game } = this.ctx;
+    const { state: s, combat, costumes, game } = this.ctx;
     const p = s.player;
-    if (kind.id === "life") combat.gainTier();
+    if (kind.head) costumes.arm(kind);
+    else if (kind.id === "life") combat.gainTier();
     else if (kind.id === "shield") combat.grantBubble();
     else if (kind.time) p[kind.id] = kind.time;
     else combat.blastAll();
@@ -244,6 +257,12 @@ export class PickupSystem {
     this.spawnCapsule(p.x + 260, 270);
   }
 
+  takeToken() {
+    this.ctx.state.run.tokens++;
+    this.ctx.game.addScore(1000);
+    this.celebrate({ name: "TOKEN!", color: "#5ff0d0" });
+  }
+
   openCapsule({ boss = false, world = this.ctx.state.era.id }) {
     const { state: s } = this.ctx;
     const { id, name, fresh, pageDone } = s.meta.drawSticker(world, boss);
@@ -263,16 +282,15 @@ export class PickupSystem {
   celebrate({ name, color }) {
     const { state: s, fx, sfx } = this.ctx;
     sfx.power();
+    s.player.squashV = -13;
     fx.triggerEdgeFlash(color, 0.3);
     fx.spawnRing(s.player.x, s.player.y, 14, 150, color, 0.4);
     fx.spawnPopup(s.player.x + 120, s.player.y, name, color, 32);
   }
 
   takeWeapon(star) {
-    const s = this.ctx.state;
     const weapon = WEAPONS[star.weapon];
-    s.player.weapon = weapon;
-    s.player.weaponTimer = weapon.time;
+    this.ctx.costumes.arm(weapon);
     this.celebrate(weapon);
   }
 }

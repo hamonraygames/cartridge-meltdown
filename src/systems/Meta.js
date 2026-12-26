@@ -11,7 +11,7 @@ export function today(d = new Date()) {
 
 export class Meta {
   constructor() {
-    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, stickers: {}, worlds: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
+    this.data = { fruit: 0, hat: null, daily: {}, goals: {}, stickers: {}, worlds: {}, headStart: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
     try {
       Object.assign(this.data, JSON.parse(localStorage.getItem(KEY) || "{}"));
     } catch (_) {
@@ -42,8 +42,9 @@ export class Meta {
     const saved = this.data.goals;
     return GOALS.filter((g) => !(saved[g.id] >= g.need)).slice(0, 3).map((goal) => {
       const before = saved[goal.id] || 0;
-      const got = goal.foe ? run.beaten[goal.foe] || 0 : run[goal.stat];
-      const now = Math.min(goal.need, goal.once ? Math.max(before, got) : before + got);
+      const count = (r) => (goal.foe ? r.beaten?.[goal.foe] : r[goal.stat]) || 0;
+      const got = count(run);
+      const now = Math.min(goal.need, goal.once ? Math.max(before, got) : before + got - count(run.settled));
       return { goal, now, done: now >= goal.need };
     });
   }

@@ -21,6 +21,7 @@
  *  - swoopWarnings / lasers / sweepingGates are hard-capped.
  * ---------------------------------------------------------------------------
  */
+import { startDeath, updateDeath } from "./BossDeaths.js";
 import { LAST_WORDS, lob, MOVES, spawnBat, spawnMinion } from "./Specials.js";
 import {
   GAME_W,
@@ -124,8 +125,6 @@ export class EncounterSystem {
         phase: 0,
         phaseBroken: false,
         dying: false,
-        deathTimer: 0,
-        deathExplosionsDone: 0,
         hitFlash: 0,
         squash: 0,
         loop: cmd.loop,
@@ -139,10 +138,7 @@ export class EncounterSystem {
         attackStepTimer: 0,
         attackTick: 0,
         wallGapY: GAME_H * 0.5,
-        zipperPhase: 0,
-        // Pre-rendered death jitter (updated in updateBoss, read by Renderer)
-        jitterX: 0,
-        jitterY: 0
+        zipperPhase: 0
       };
 
       fx.triggerEdgeFlash(s.era.accent, 0.34);
@@ -406,7 +402,7 @@ export class EncounterSystem {
     if (e.small || !formation || enemies.length + 2 > MAX_ENEMIES) return;
     for (const side of [-1, 1]) {
       const y = Math.max(TOP_BOUND + 24, Math.min(BOTTOM_BOUND - 24, e.y + side * 52));
-      enemies.push({ ...e, small: true, launch: null, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
+      enemies.push({ ...e, small: true, launch: null, cut: false, roped: false, bowled: 0, x: Math.max(430, e.x + 14), y, slotY: y, r: e.r * 0.66, hp: e.maxHp * 0.4, maxHp: e.maxHp * 0.4,
         phase: e.phase + side, hitFlash: 0, knockX: 12, squash: 1, stage: "HOLD", holdTimer: Math.max(4, e.holdTimer) });
       formation.remaining++;
     }
@@ -586,7 +582,6 @@ export class EncounterSystem {
       const e = enemies[i];
       e.phase += dt * 3.1;
       if (e.hitFlash > 0) e.hitFlash -= rawStep;
-      if (e.squash > 0) e.squash = Math.max(0, e.squash - rawStep * 8);
       e.knockX *= Math.pow(0.002, rawStep);
 
       if (e.stage === "SWOOP") {
@@ -673,9 +668,9 @@ export class EncounterSystem {
             e.hp -= b.dmg;
             e.hitFlash = 0.08;
             e.knockX = Math.min(24, e.knockX + 8.5 * (b.knockMult || 1));
-            e.squash = 1.0;
+            fx.jiggle(e, b);
             fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
-            combat.explode(b);
+            combat.explode(b, e);
             if (!b.pierce) pBullets.splice(j, 1);
             else if (b.kind !== "sonic" && b.kind !== "boomerang") b.pierce = false;
             if (e.hp <= 0) {
@@ -734,6 +729,7 @@ export class EncounterSystem {
               s.run.strikes++;
               fx.spawnPopup(e.x - 40, e.y - 60, "STRIKE!", "#ff5fd2", 46);
               fx.triggerSlowMo(0.3, 0.4);
+              fx.blast(e.x, e.y, 200);
               this.ctx.game.addScore(2000);
               sfx.strike();
             }
@@ -757,8 +753,13 @@ export class EncounterSystem {
 
         if (!e.isBloater && s.entities.tumblers.length < 26) {
           const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
-          s.entities.tumblers.push({ archetype: e.archetype, tint: e.tint, x: e.x, y: e.y, vx, vy: Math.max(-560, Math.min(460, vy)), r: e.r,
-            rot: 0, spin: 6 + Math.random() * 9, hits: 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 });
+          // The samurai leaves two halves.
+          for (const half of e.cut ? [1, -1] : [0]) {
+            const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
+              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
+            if (e.roped) s.player.roped = t;
+            else s.entities.tumblers.push(t);
+          }
         }
         if (e.isBloater) this.ctx.pickups.spawnBurst(e.x, e.y, 5);
         if (e.archetype === "gift") this.ctx.pickups.spawnBurst(e.x, e.y, 6);
@@ -855,6 +856,7 @@ export class EncounterSystem {
           this.ctx.sfx.laserFire();
           fx.triggerShake(0.16, 5.2);
           fx.triggerEdgeFlash("#ff2a85", 0.14);
+          fx.blast(GAME_W, l.y, 120);
         }
       } else {
         l.duration -= dt;
@@ -909,6 +911,7 @@ export class EncounterSystem {
     if (!boss || !wing || wing.destroyed) return;
     wing.hp -= dmg;
     wing.hitFlash = 0.08;
+    wing.squash = 1;
     fx.spawnParticles(hitX, hitY, sparkColor, 4, 165, 90);
     if (wing.hp <= 0) {
       wing.destroyed = true;
@@ -956,42 +959,14 @@ export class EncounterSystem {
     if (s.combat.freeze > 0) dt = 0;
 
     if (boss.dying) {
-      boss.deathTimer -= rawStep;
-      boss.hitFlash = Math.sin(boss.deathTimer * 35) > 0 ? 0.08 : 0;
-      // Death jitter is decided here — the renderer replays it read-only.
-      boss.jitterX = (Math.random() - 0.5) * 14;
-      boss.jitterY = (Math.random() - 0.5) * 14;
-
-      const expectedPops = Math.min(8, Math.floor(((2.2 - boss.deathTimer) / 2.0) * 8));
-      while (boss.deathExplosionsDone < expectedPops) {
-        boss.deathExplosionsDone++;
-        const ox = (Math.random() - 0.5) * boss.r * 1.4;
-        const oy = (Math.random() - 0.5) * boss.r * 1.4;
-        sfx.bigBoom(boss.deathExplosionsDone * 0.5);
-        fx.triggerShake(0.18, 7 + boss.deathExplosionsDone * 0.8);
-        fx.spawnRing(boss.x + ox, boss.y + oy, 10, 120 + boss.deathExplosionsDone * 14, "#ffe600", 0.35);
-        fx.spawnParticles(
-          boss.x + ox,
-          boss.y + oy,
-          boss.deathExplosionsDone % 2 === 0 ? "#ffe600" : "#ff2a85",
-          16,
-          280
-        );
-      }
-
-      if (boss.deathTimer <= 0) {
-        sfx.bigBoom(5);
-        fx.triggerShake(0.45, 13);
-        fx.spawnRing(boss.x, boss.y, 24, 390, "#ffe600", 0.55);
-        fx.spawnParticles(boss.x, boss.y, "#ffe600", 50, 360);
-        fx.spawnBrokenPolygonShards(boss.x, boss.y, "#ff2a85", 14);
-        this.ctx.pickups.spawnBurst(boss.x, boss.y, 16);
+      if (updateDeath(boss, rawStep, this.ctx)) {
         s.player.rescues = 1;
         s.encounter.boss = null;
         if (boss.mid) {
           this.ctx.director.onGunshipDown();
           this.ctx.pickups.spawnStar();
           this.ctx.pickups.spawnDoors();
+          this.ctx.pickups.spawnToken(boss.x, boss.y);
           return;
         }
         this.ctx.pickups.spawnCapsule(boss.x, boss.y, true);
@@ -1002,7 +977,6 @@ export class EncounterSystem {
 
     boss.phase += dt;
     if (boss.hitFlash > 0) boss.hitFlash -= rawStep;
-    if (boss.squash > 0) boss.squash = Math.max(0, boss.squash - rawStep * 8);
     if (boss.wings) {
       for (const w of boss.wings) {
         if (w.hitFlash > 0) w.hitFlash -= rawStep;
@@ -1094,7 +1068,7 @@ export class EncounterSystem {
             else if (boss.beat === "RECOVERY") sfx.critHit();
             this.damageBossWing(w, b.dmg * dmgMult, b.x, b.y, sparkColor);
             this.ctx.game.addScore(18);
-            combat.explode(b);
+            combat.explode(b, boss);
             if (!b.pierce) {
               pBullets.splice(j, 1);
               hitWing = true;
@@ -1112,10 +1086,11 @@ export class EncounterSystem {
         else if (boss.beat === "RECOVERY") sfx.critHit();
         boss.hp -= b.dmg * dmgMult;
         boss.hitFlash = 0.05;
-        if (boss.beat !== "SHOWTIME") boss.squash = 0.7;
+        boss.squash = boss.beat === "SHOWTIME" ? 0.35 : 0.7;
+        boss.tiltV = ((boss.y - b.y) / boss.r) * 4;
         this.ctx.game.addScore(boss.beat === "RECOVERY" ? 24 : 12);
         fx.spawnParticles(b.x, b.y, sparkColor, 4, 150, 90);
-        combat.explode(b);
+        combat.explode(b, boss);
         pBullets.splice(j, 1);
       }
     }
@@ -1135,10 +1110,7 @@ export class EncounterSystem {
 
     if (boss.hp <= 0 && !this.ctx.tricks.onLastHit(boss)) {
       boss.hp = 0;
-      boss.dying = true;
       s.feedback.flipped = false;
-      boss.deathTimer = 2.2;
-      boss.deathExplosionsDone = 0;
       if (!boss.mid) s.run.bossesCracked++;
       s.run.kills++;
       s.run.beaten[boss.bossType] = (s.run.beaten[boss.bossType] || 0) + 1;
@@ -1151,9 +1123,7 @@ export class EncounterSystem {
 
       this.ctx.game.clearEnemyThreats();
       this.ctx.combat.awardKillProgress(true);
-      s.feedback.hitstop = 0.14;
-      fx.triggerSlowMo(0.75, 0.35);
-      sfx.bossFanfare();
+      startDeath(boss, this.ctx);
     }
   }
 

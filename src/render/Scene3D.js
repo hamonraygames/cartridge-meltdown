@@ -5,8 +5,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
+import { swayAt, createSway } from "../systems/springs.js";
 import { buddySpot } from "../systems/CombatSystem.js";
+import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
+import { GANG } from "../systems/Funny.js";
 import { DEBUG, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
@@ -126,6 +129,13 @@ const GEO = {
 // Where a hat sits, in model units above the centre, for each hero shape.
 const HEAD = { 1: 0.4, 3: 0.72, 4: 1.0, 5: 1.0, 6: 0.94, 8: 1.12 };
 
+// Whole-body colours: paint, glow and how strong it glows.
+const DYES = {
+  ice: ["#9fe4ff", "#2f8fd0", 0.55],
+  sick: ["#8fd84a", "#3f8f1a", 0.3],
+  gold: ["#ffc21f", "#ffa000", 0.8]
+};
+
 // Toy shading: each vertex brings its own roughness and metalness, and the sky lights the edges.
 const RIM = { value: new THREE.Color("#ffffff") };
 function toyShading(shader) {
@@ -146,6 +156,24 @@ export function cloneMaterial(base) {
   const copy = base.clone();
   copy.onBeforeCompile = base.onBeforeCompile;
   return copy;
+}
+
+// Keeps one half of a model (side: 1 or -1), hollow like a chocolate egg.
+function cutInHalf(m, side) {
+  const shade = m.onBeforeCompile;
+  m.side = THREE.DoubleSide;
+  m.customProgramCacheKey = () => `${shade} cut`;
+  m.onBeforeCompile = (shader) => {
+    shade(shader);
+    shader.uniforms.cutSide = { value: side };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCut;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCut = position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCut;\nuniform float cutSide;")
+      .replace("#include <clipping_planes_fragment>", "if (cutSide * (vCut.y + vCut.x * 0.4) < 0.0) discard;")
+      .replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight = vec3(1.0, 0.86, 0.66);\n#include <opaque_fragment>");
+  };
 }
 
 const library = new Map(); // model name -> template
@@ -287,6 +315,7 @@ export class Scene3D {
     for (const [mode, opacity] of [["", 1], ["ghost", 0.5]]) {
       for (const pool of this.models.values()) pool.used = 0;
       for (const name of library.keys()) this.model(name, GAME_W / 2, GAME_H / 2, 0, 1, { mode });
+      this.model("clay_dodo", GAME_W / 2, GAME_H / 2, 0, 1, { mode: "cut" });
       this.put(GEO.box, "#ffffff", 0, 0, 0, 1, 1, 1, { opacity });
       this.gl.render(this.scene, this.camera);
     }
@@ -295,7 +324,7 @@ export class Scene3D {
 
   addWorld(id) {
     this.world.add(id);
-    this.world.update(id, 0, GAME_W);
+    this.world.update(id, { bgScroll: 0, sway: createSway(), pulse: 0 }, GAME_W);
     this.gl.render(this.world.scene, this.camera);
   }
 
@@ -308,7 +337,7 @@ export class Scene3D {
     if (s.done || ++s.frames < 60) return;
     const average = s.total / s.frames;
     s.frames = s.total = 0;
-    s.slow = average < 22 ? 0 : s.slow + 1;
+    s.slow = average < 18.5 ? 0 : s.slow + 1; // under 54 fps
     if (s.slow < 2) return; // one stutter is not a slow phone
     s.slow = 0;
     s.done = average > s.before * 0.92 || this.quality < 0.5;
@@ -361,22 +390,24 @@ export class Scene3D {
         m.emissive.set("#ffffff");
         m.emissiveIntensity = 0.06;
       }
-      if (mode === "ice" && m.emissive) {
-        m.color.lerp(new THREE.Color("#9fe4ff"), 0.6);
-        m.emissive.set("#2f8fd0");
-        m.emissiveIntensity = 0.55;
+      if (DYES[mode] && m.emissive) {
+        const [paint, glow, strength] = DYES[mode];
+        m.color.lerp(new THREE.Color(paint), 0.6);
+        m.emissive.set(glow);
+        m.emissiveIntensity = strength;
       }
       if (mode === "ghost") {
         m.transparent = true;
         m.opacity = 0.45;
       }
+      if (mode.startsWith("cut")) cutInHalf(m, mode === "cut" ? 1 : -1);
       this.variants.set(key, m);
     }
     return this.variants.get(key);
   }
 
   // A pooled copy of a Blender model; x and y are game pixels.
-  model(name, x, y, z, scale, { sx = 1, sy = 1, yaw = 0, pitch = 0, rot = 0, mode = "", tint = null, blink = 0 } = {}) {
+  model(name, x, y, z, scale, { sx = 1, sy = 1, yaw = 0, pitch = 0, rot = 0, mode = "", tint = null, blink = 0, lag = 0 } = {}) {
     if (!library.has(name)) return null;
     if (!this.models.has(name)) this.models.set(name, { items: [], used: 0 });
     const pool = this.models.get(name);
@@ -394,7 +425,8 @@ export class Scene3D {
       }
       root.rotation.order = "ZYX";
       const part = (id) => root.getObjectByName(`${name}__${id}`);
-      pool.items.push({ root, meshes, eyes: part("eyes"), head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean) });
+      const eyes = part("eyes");
+      pool.items.push({ root, meshes, eyes, eyeY: eyes?.position.y, head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean) });
       this.scene.add(root);
     }
     const item = pool.items[pool.used++];
@@ -408,9 +440,12 @@ export class Scene3D {
     item.root.rotation.set(pitch, yaw, -rot);
     for (const mesh of item.meshes) {
       mesh.material = this.variant(mesh.userData.base, mode, tint);
-      for (const child of mesh.children) if (child.material === OUTLINE) child.visible = mode !== "ghost";
+      for (const child of mesh.children) if (child.material === OUTLINE) child.visible = mode !== "ghost" && !mode.startsWith("cut");
     }
-    if (item.eyes) item.eyes.scale.y = (this.time + blink) % 3.4 < 0.12 ? 0.12 : 1;
+    if (item.eyes) {
+      item.eyes.scale.y = (this.time + blink) % 3.4 < 0.12 ? 0.12 : 1;
+      item.eyes.position.y = item.eyeY + lag;
+    }
     return item;
   }
 
@@ -453,6 +488,7 @@ export class Scene3D {
     this.used = 0;
     for (const pool of this.models.values()) pool.used = 0;
     chores.shift()?.(this);
+    this.funny = state.funny;
     const fb = state.feedback;
     const shake = fb.shakeTime > 0;
     this.camera.position.set(shake ? -fb.shakeX : 0, shake ? fb.shakeY : 0, CAM_Z);
@@ -462,7 +498,7 @@ export class Scene3D {
 
     this.background(state);
     if (state.phase === "TITLE") {
-      this.keyArt(state.meta?.data.hat);
+      this.keyArt(state.meta?.data.hat, state.background.sway);
     } else {
       this.hazards(state);
       const { entities, encounter } = state;
@@ -472,9 +508,11 @@ export class Scene3D {
       this.each(entities.enemyBullets, (b) => this.enemyBullet(b));
       this.each(entities.playerBullets, (b) => this.playerBullet(b));
       this.each(entities.tumblers, (t) => this.tumbler(t));
-      this.each(entities.pickups, (k) => this.pickup(k));
+      this.each(entities.pickups, (k) => this.pickup(k, state.player));
       if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
+      this.jokes(state);
       if (state.phase === "PLAYING") this.player(state);
+      for (const k of state.player.kunai) this.model("kunai", k.x - Math.cos(k.rot) * 12, k.y - Math.sin(k.rot) * 12, 34, 15, { rot: k.rot, mode: k.fuse < 0.14 ? "flash" : "" });
       this.effects(state.effects, state.player);
     }
 
@@ -490,7 +528,9 @@ export class Scene3D {
   }
 
   background({ era, background: bg, effects }) {
-    this.world.update(era.id, bg.bgScroll, GAME_W + this.side * 2, this.time);
+    this.world.update(era.id, bg, GAME_W + this.side * 2, this.time);
+    this.pulse = bg.pulse;
+    if (era.id === 2 && bg.shed > 0) this.shedSnow(bg.shed);
     // Stars over the disco, snow in the Christmas world, embers in the meltdown.
     const { flakes: [color, fall, size] = [] } = WORLDS[era.id];
     for (const st of color ? bg.stars : []) {
@@ -506,9 +546,22 @@ export class Scene3D {
     }
   }
 
+  // Lumps of snow slide off the trees.
+  shedSnow(left) {
+    for (const { shown, screenX, depth, z, size } of this.world.pines) {
+      if (!shown) continue;
+      for (let i = 0; i < 4; i++) {
+        const fall = Math.max(0, 0.9 - left - i * 0.07);
+        const x = screenX + (((i * 0.37 + z * 0.01) % 1) - 0.5) * (size / depth) * 1.1;
+        const y = GAME_H / 2 + (262 - size * (1.5 - i * 0.25)) / depth + fall * fall * 320;
+        this.batch.disc.add("#ffffff", x, y, z + size * 0.6, Math.min(1, left * 4) * (3 + (i % 3)));
+      }
+    }
+  }
+
   // Everything faces the player: mirrored, but still turned towards the camera.
   foe(name, x, y, z, scale, squash, options = {}) {
-    return this.model(name, x, y, z, scale, { sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, ...options });
+    return this.model(name, x, y, z, scale, { sx: -(1 - squash), sy: 1 + squash, yaw: 0.3, lag: -squash * 0.35, ...options });
   }
 
   enemy(e, frozen) {
@@ -516,16 +569,16 @@ export class Scene3D {
     const ghost = !isEnemyVulnerable(e);
     const mode = e.hitFlash > 0 ? "flash" : ghost ? "ghost" : frozen ? "ice" : "";
     if (e.isBloater) {
-      const wob = Math.sin(e.phase * 5) * 0.12;
+      const wob = Math.sin(e.phase * 5) * 0.12 - (e.squash || 0) * 0.2;
       this.model("bloater", x, e.y, 0, e.r * 1.05,
-        { sx: 1 + wob, sy: 1 - wob, yaw: -0.15, mode, tint: e.juiceColor, blink: e.phase });
+        { sx: 1 + wob, sy: 1 - wob, yaw: -0.15, rot: e.tilt, mode, tint: e.juiceColor, blink: e.phase });
       return;
     }
 
     // A spike grows at the mouth just before it is fired.
     const charge = e.stage === "HOLD" && e.archetype !== "penguin" ? Math.max(0, 1 - e.shootTimer / 0.6) : 0;
-    const look = { mode, blink: e.phase, tint: e.tint, rot: Math.sin(e.phase * 2) * 0.08 };
-    let squash = e.squash * 0.22 - charge * 0.1;
+    const look = { mode, blink: e.phase, tint: e.tint, rot: Math.sin(e.phase * 2) * 0.08 + (e.tilt || 0) };
+    let squash = e.squash * 0.22 - charge * 0.1 - (frozen ? 0 : this.pulse * 0.03);
     if (e.archetype === "jelly") squash += Math.sin(e.phase * 3) * 0.08;
     if (e.archetype === "tiki") look.rot *= 0.5;
     if (e.archetype === "glitch" && e.jump < 0.25) look.mode = "ghost";
@@ -533,7 +586,7 @@ export class Scene3D {
     if (e.archetype === "penguin") {
       const ready = e.stage === "DASH" ? 1 : Math.max(0, 1 - e.shootTimer / 0.9);
       this.batch.halo.add("#ffb12e", x + e.r * 2.1, e.y + e.r, 0, e.r * (0.6 + ready * 1.8 + Math.sin(this.time * 40) * 0.15));
-      look.rot = ready * 0.16;
+      look.rot = ready * 0.16 + (e.tilt || 0);
     }
     if (e.archetype === "plunger" && e.side) {
       e.turn = (e.turn ?? 0) + ((e.side < 0 ? Math.PI : 0) - (e.turn ?? 0)) * 0.2;
@@ -548,12 +601,24 @@ export class Scene3D {
       look.rot = 0;
       this.foe("cobra_neck", x, e.y, 0, e.r * 1.25, 0);
     }
+    const scared = this.funny.scared === e;
+    if (scared) look.rot = Math.sin(this.time * 45) * 0.12;
     const item = this.foe(e.heap > 0 ? "bone_heap" : e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
     if (e.bubbled) {
       const size = e.r * 1.75 * (1 + Math.sin(e.phase * 3) * 0.04);
       this.put(GEO.ball, "#bff4ff", x, e.y, 0, size, size, size, { glow: 0.3, opacity: 0.2 });
       this.batch.ring.add("#e9fdff", x, e.y, 40, size * 1.04);
       this.batch.shot.add("#ffffff", x - size * 0.5, e.y - size * 0.6, 50, 9, 4, -0.7);
+    }
+    if (scared) {
+      if (item.eyes) item.eyes.scale.y = 1.6;
+      for (let i = 0; i < 4; i++) {
+        const k = (this.time * 1.8 + i / 4) % 1;
+        const side = i % 2 ? 1 : -1;
+        const at = [x + side * e.r * (0.7 + k * 1.6), e.y - e.r * (0.8 + k * 2 - k * k * 2)];
+        this.batch.shot.add("#2b1650", ...at, 38, 6.5, 9, side * (k - 0.9));
+        this.batch.shot.add("#5fd4ff", ...at, 42, 4.5, 5, side * (k - 0.9));
+      }
     }
     if (item?.head) {
       // Tucks its head in while shots bounce off.
@@ -584,37 +649,50 @@ export class Scene3D {
   // Knocked-out enemies spin away and fall towards the camera.
   tumbler(t) {
     const near = Math.min(260, t.age * 260);
-    this.foe(t.archetype, t.x, t.y, near, t.r * 1.25, 0, { rot: t.rot, tint: t.tint, mode: t.age < 0.07 ? "flash" : "" });
+    this.foe(t.archetype, t.x, t.y, near, t.r * 1.25, 0, { rot: t.rot, tint: t.tint, mode: t.half ? (t.half > 0 ? "cut" : "cut2") : t.age < 0.07 ? "flash" : "" });
     if (t.hits > 0 && t.age < 0.5) this.batch.halo.add("#ffd36b", t.x, t.y, -20, t.r * 2.2 * (1 - t.age * 2));
   }
 
-  pickup(k) {
+  pickup(k, p) {
     const { halo } = this.batch;
+    const wob = (k.squash || 0) * 0.25;
+    const tilt = k.tilt || 0;
+    // Swells just before it is swallowed.
+    const swell = 1 + 0.45 * past(-Math.hypot(k.x - p.x, k.y - p.y), -80, -36);
+    const sx = swell * (1 - wob), sy = swell * (1 + wob);
     if (k.type === "star") {
       const { id, color } = WEAPONS[k.weapon];
       const pop = 1 + Math.max(0, k.hitTimer) * 1.6;
       halo.add(color, k.x, k.y, -10, 62 + Math.sin(this.time * 6) * 8);
-      this.model(`pow_${id}`, k.x, k.y, 20, 25 * pop, { tint: color, rot: Math.sin(this.time * 3) * 0.12, yaw: Math.sin(this.time * 2) * 0.45 });
+      this.model(`pow_${id}`, k.x, k.y, 20, 25 * pop, { sx, sy, tint: color, rot: tilt + Math.sin(this.time * 3) * 0.12, yaw: Math.sin(this.time * 2) * 0.45 });
       return;
     }
     if (k.type === "letter") {
       halo.add(k.kind.color, k.x, k.y, -10, 66 + Math.sin(this.time * 6) * 8);
-      this.model(k.kind.model, k.x, k.y, 20, 25, { rot: Math.sin(this.time * 3) * 0.16, yaw: Math.sin(this.time * 2) * 0.5 });
+      this.model(k.kind.model, k.x, k.y, 20, 25, { sx, sy, rot: tilt + Math.sin(this.time * 3) * 0.16, yaw: Math.sin(this.time * 2) * 0.5 });
       return;
     }
     if (k.type === "capsule") {
       halo.add("#ff7ab8", k.x, k.y, -10, 64 + Math.sin(this.time * 6) * 8);
-      this.model("capsule", k.x, k.y, 20, 23, { rot: Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
+      this.model("capsule", k.x, k.y, 20, 23, { sx, sy, rot: tilt + Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
+      return;
+    }
+    if (k.type === "token") {
+      const size = 22 + Math.sin(this.time * 6) * 1.5;
+      halo.add("#5ff0d0", k.x, k.y, -10, 70);
+      this.put(GEO.ball, "#220a3a", k.x, k.y, 10, size + 4, size + 4, 5);
+      this.put(GEO.ball, "#22c9a8", k.x, k.y, 18, size, size, 6);
+      this.put(GEO.star, "#fff4e0", k.x, k.y, 26, size * 0.62, size * 0.62, 5, { rot: Math.PI / 2 + Math.sin(this.time * 3) * 0.3, glow: 0.4 });
       return;
     }
     if (k.type === "item") {
       halo.add(k.kind.color, k.x, k.y, -10, 58 + Math.sin(this.time * 6) * 8);
       this.batch.ring.add("#ffffff", k.x, k.y, 4, 36 + Math.sin(this.time * 6) * 2);
-      this.model(k.kind.model, k.x, k.y, 20, 22, { rot: Math.sin(this.time * 3) * 0.2, yaw: Math.sin(this.time * 2) * 0.5, blink: 1 });
+      this.model(k.kind.model, k.x, k.y, 20, k.kind.head ? 27 : 22, { sx, sy, rot: tilt + Math.sin(this.time * 3) * 0.2, yaw: Math.sin(this.time * 2) * 0.5, blink: 1 });
       return;
     }
     halo.add(k.kind.color, k.x, k.y, -10, k.r * 2.1);
-    this.model(k.kind.model, k.x, k.y + Math.sin(k.phase) * 2, 14, k.r, { yaw: Math.sin(k.phase * 0.8) * 0.5, rot: Math.sin(k.phase) * 0.18 });
+    this.model(k.kind.model, k.x, k.y + Math.sin(k.phase) * 2, 14, k.r, { yaw: Math.sin(k.phase * 0.8) * 0.5, sx, sy, rot: tilt + Math.sin(k.phase) * 0.18 });
   }
 
   doors({ x, top, bottom }, player) {
@@ -635,13 +713,15 @@ export class Scene3D {
   }
 
   boss(boss, frozen) {
-    const x = boss.x + boss.jitterX;
-    const y = boss.y + boss.jitterY;
+    if (boss.gone) return;
+    const { dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, yaw = 0 } = boss.pose || {};
+    const x = boss.x + dx;
+    const y = boss.y + dy;
     const r = boss.r;
     const weak = boss.beat === "RECOVERY" && !boss.dying;
     const mode = boss.hitFlash > 0 ? "flash" : frozen ? "ice" : "";
 
-    for (const w of boss.wings || []) {
+    for (const w of boss.dying ? [] : boss.wings || []) {
       const wx = x + w.dx;
       const wy = y + w.dy;
       if (w.destroyed) {
@@ -650,19 +730,43 @@ export class Scene3D {
       }
       this.put(GEO.beam, "#cfd3ea", x + w.dx * 0.5, y + w.dy * 0.6, -14, Math.abs(w.dy) * 0.8, 6, 6, { rot: Math.PI / 2 });
       this.batch.halo.add("#4ef7ff", wx, wy, -5, w.r * 2);
-      this.foe("pod", wx, wy, 0, w.r, 0, { mode: w.hitFlash > 0 ? "flash" : "", rot: Math.sin(boss.phase * 2) * 0.2 });
+      this.foe("pod", wx, wy, 0, w.r, (w.squash || 0) * 0.22, { mode: w.hitFlash > 0 ? "flash" : "", rot: Math.sin(boss.phase * 2) * 0.2 + (w.tilt || 0) });
     }
 
     if (boss.phaseBroken) this.batch.halo.add("#ff2a3d", x, y, -80, r * (2.3 + Math.sin(boss.phase * 9) * 0.15));
-    const item = this.foe(boss.bossType, x, y, -10, r * 1.1 * (1 + boss.air * 0.55), boss.squash * 0.1,
-      { mode, rot: boss.spin ** 2 * 14 + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) });
+    const lean = boss.tilt || 0;
+    const { yawn, slip, calm } = this.funny;
+    const sleepy = boss.dying ? 0 : Math.sin((yawn / 2.2) * Math.PI);
+    const item = this.foe(boss.bossType, x, y, -10, r * 1.1 * (1 + boss.air * 0.55), boss.squash * 0.14 + sleepy * 0.22,
+      { mode, yaw: 0.3 + yaw, rot: rot + lean + boss.spin ** 2 * 14 + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) + sleepy * 0.3 });
+    item.root.scale.x *= sx;
+    item.root.scale.y *= sy;
+    item.root.scale.z *= sx;
+    if (sleepy) {
+      if (item.eyes) item.eyes.scale.y = 1 - sleepy * 0.9;
+      this.zzz(x - r * 0.4, y - r * 1.2, r * 0.8);
+    }
+    if (slip && !calm && !boss.dying) {
+      // Hangs on the right way up, then lets go and swings round.
+      const hold = Math.min(1, slip / 1.2);
+      item.root.rotation.z += this.camera.rotation.z * hold * hold * Math.cos((1 - hold) * 9);
+    }
     for (const [i, wing] of item.wings.entries()) {
       if (boss.mid) wing.rotation.x = this.time * 14;
-      else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35;
+      else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35 + boss.squash * 0.5 - lean * 2;
     }
     // The knocker swings with every knock.
     if (boss.bossType === "hoo_door") item.head.rotation.x = -boss.squash * 0.9;
-    if (boss.dying) return;
+    if (boss.dying) {
+      const k = 1 - boss.deathTimer / DEATH_TIME;
+      if (boss.bossType === "dj_mirror") this.discoBeams(x, y, k);
+      if (boss.bossType === "mecha_rooster" && k > 0.5) {
+        const long = 50 + (k - 0.5) * 260 + Math.sin(this.time * 60) * 12;
+        this.batch.halo.add("#ff7a1f", x, y + r * 1.7, -30, long * 1.3);
+        this.put(GEO.cone, "#ffe047", x, y + r * 1.5 + long / 2, -30, 26, long, 26, { rot: Math.PI, glow: 1.4 });
+      }
+      return;
+    }
 
     const { trick } = boss;
     if (trick?.kind === "egg") {
@@ -681,11 +785,16 @@ export class Scene3D {
       this.put(GEO.ball, "#4ef2ff", x, y, -10, br, br, br, { glow: 0.5, opacity: 0.3 });
       this.batch.ring.add("#dffaff", x, y, 40, br * 1.02);
     } else if (weak) {
-      for (let i = 0; i < 4; i++) {
-        const a = this.time * 5 + (i * Math.PI) / 2;
-        this.put(GEO.star, "#ffffff", x + Math.cos(a) * r * 0.9, y - r * 1.45 + Math.sin(a) * 12, 30, 11, 11, 8,
-          { rot: this.time * 4, glow: 0.8 });
-      }
+      this.stars(x, y - r * 1.45, r * 0.9, 11);
+    }
+  }
+
+  discoBeams(x, y, k) {
+    const colors = ["#54e8ff", "#ff6fd8", "#ffcf3f", "#4fe88a"];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + k * k * 9;
+      const long = 900 * k;
+      this.batch.shot.add(colors[i % 4], x + Math.cos(a) * long, y + Math.sin(a) * long, -40, long, 3 + k * 6, a);
     }
   }
 
@@ -721,8 +830,9 @@ export class Scene3D {
     const { spike, halo } = this.batch;
     const mode = b.hitFlash > 0 ? "flash" : "";
     if (b.isParryOrb) {
+      const wob = (b.squash || 0) * 0.25;
       halo.add({ gem: "#ff5fb0", ice: "#6fd8ff" }[b.coin] || "#ffb400", b.x, b.y, 10, b.r * 3.6);
-      this.model(COINS[b.coin || "star"], b.x, b.y, 18, b.r * 1.45, { yaw: Math.sin(this.time * 5) * 0.7 });
+      this.model(COINS[b.coin || "star"], b.x, b.y, 18, b.r * 1.45, { sx: 1 - wob, sy: 1 + wob, rot: b.tilt, yaw: Math.sin(this.time * 5) * 0.7 });
       return;
     }
     if (b.isSeeker) {
@@ -734,7 +844,8 @@ export class Scene3D {
       halo.add("#ffd23f", b.x + r * 0.5, b.y - r * 1.4, 34, 14 + Math.sin(this.time * 40) * 4);
     } else {
       halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.6);
-      spike.add("#ffffff", b.x, b.y, 18, b.r * 1.35, b.r * 1.35, this.time * 5, this.time * 2);
+      const size = b.r * 1.35 * (1 + Math.max(-0.04, Math.min(0.06, (b.squash || 0) * 0.12)));
+      spike.add("#ffffff", b.x, b.y, 18, size, size, this.time * 5, this.time * 2);
     }
   }
 
@@ -761,6 +872,21 @@ export class Scene3D {
       }
       return;
     }
+    if (b.kind === "kunai") {
+      halo.add("#a78bff", b.x, b.y, 6, 22);
+      this.model("kunai", b.x, b.y, 14, 15, { rot: ang });
+      return;
+    }
+    if (b.kind === "egg") {
+      halo.add("#ffcf3f", b.x, b.y, 6, 32);
+      this.model("fried_egg", b.x, b.y, 14, 17, { rot: this.time * 14 });
+      return;
+    }
+    if (b.kind === "tracer" || b.kind === "slug") {
+      shot.add("#ff8a1f", b.x, b.y, 10, 26, 6, ang);
+      shot.add("#fff6c8", b.x, b.y, 16, 20, 3, ang);
+      return;
+    }
     const [edge, core] = b.kind === "spread" ? ["#ff9d1a", "#fff3c4"] : ["#1fa8f0", "#e6fbff"];
     const long = b.kind === "lance" || b.kind === "parry" ? 19 : 14;
     halo.add(edge, b.x, b.y, 6, long * 1.5);
@@ -773,7 +899,8 @@ export class Scene3D {
     const { sides, color } = SHAPE_TIERS[p.tier];
     const px = p.x - p.recoilX;
     const aim = getEdgeAimTilt(p);
-    const r = p.visualR * (1 + p.giant * 3.2);
+    // A costume is worth a closer look.
+    const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1);
     const boost = p.overdriveTimer > 0;
 
     for (let i = 0; i < p.trail.length; i++) {
@@ -785,8 +912,9 @@ export class Scene3D {
     // After a hit or with full armour gone, the white ring turns into a warning.
     const danger = p.tier === 0 && !p.hasBubble;
     const cramped = p.giant < 0.05;
-    if (cramped) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
-    if (cramped) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
+    const ringed = cramped && !p.weapon?.head; // a costume has its timer ring
+    if (ringed) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
+    if (ringed || (cramped && danger)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
 
     if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0) return;
 
@@ -804,11 +932,12 @@ export class Scene3D {
     if (p.muzzleFlash > 0) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
 
     const pop = 1 + p.flipAnim * 0.14;
-    this.hero(sides, px, p.y, 5, r * 1.25, state.meta?.data.hat, {
-      sx: pop * p.squashX, sy: pop * p.squashY, rot: aim * 0.65 + p.dir * 0.14,
+    this.hero(sides, px, p.y, 5, r * 1.25, p.weapon?.head || state.meta?.data.hat, {
+      sx: pop * (1 - p.squash), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
-      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : ""
+      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
+    if (p.weapon?.held) this.arms(p, px, r * 1.25);
     if (p.weapon?.id === "twin" && cramped) {
       const y = mirrorY(p.y);
       this.batch.halo.add(p.weapon.color, px, y, -10, r * 2.6);
@@ -817,7 +946,7 @@ export class Scene3D {
     }
     for (let i = 0; i < (p.perks.buddy || 0); i++) {
       const spot = buddySpot(p, i);
-      const { wings } = this.model("buddy", spot.x, spot.y, 8, 12, { rot: p.dir * 0.2, yaw: 0.3, blink: i }) || { wings: [] };
+      const { wings } = this.model("buddy", spot.x, spot.y, 8, 12, { sx: 1 - p.squash * 0.6, sy: 1 + p.squash * 0.6, rot: p.dir * 0.2, yaw: 0.3, blink: i }) || { wings: [] };
       for (const wing of wings) wing.rotation.z = Math.sin(this.time * 30 + i) * 0.6;
     }
     if (p.magnet > 0 && cramped) {
@@ -833,12 +962,135 @@ export class Scene3D {
     }
   }
 
+  // What a costume holds in front of the hero.
+  arms(p, px, size) {
+    const { held } = p.weapon;
+    const x = px + size * 0.35, y = p.y + size * 0.42, z = size * 1.1;
+    if (p.roped || p.ropeEnd) this.rope(x, y, p.roped || p.ropeEnd);
+    if (held === "machine_gun" || held === "revolver") {
+      const c = Math.cos(p.armAim), n = Math.sin(p.armAim);
+      const kick = p.armFlash * size * 0.18;
+      this.model(held, x - c * kick, y - n * kick, z, size * 0.95, { rot: p.armAim, yaw: 0.12 });
+      if (p.armFlash <= 0) return;
+      const long = held === "revolver" ? 1.6 : 2;
+      const mx = x + c * size * long, my = y + n * size * long;
+      this.batch.halo.add("#ffb12e", mx, my, z, size * 1.7 * p.armFlash);
+      this.put(GEO.star, "#fff0a0", mx, my, z, size * 0.6 * p.armFlash, size * 0.6 * p.armFlash, 4, { rot: this.time * 40, glow: 1.4 });
+      return;
+    }
+    if (held === "frying_pan") {
+      this.model(held, x, y, z, size * 0.95, { rot: -1.1 + Math.min(1, p.armFlash) * 1.5, yaw: 0.12 });
+      return;
+    }
+    const swing = p.slash ? 1 - p.slash.left * 4 : 0;
+    this.model(held, x, y, z, size * (held === "kunai" ? 0.7 : 0.95), { rot: p.slash ? -1.7 + swing * 2.6 : held === "kunai" ? -0.6 + p.armFlash : -0.95, yaw: 0.12 });
+    if (!p.slash) return;
+    const { from, left } = p.slash;
+    const fade = Math.min(1, left * 9);
+    const tip = Math.max(from, px);
+    for (const [color, wide] of [["#4fc4ff", 46], ["#ffffff", 20]]) this.batch.halo.add(color, (from + tip) / 2, p.slash.y, 8, (tip - from) * 0.75, wide * fade);
+    this.model("slash", px + 4, p.slash.y, 60, 74, { sx: fade, rot: -0.5 + swing * 0.8 });
+  }
+
+  rope(x, y, end) {
+    const n = 7;
+    const at = (i) => [x + ((end.x - x) * i) / n, y + ((end.y - y) * i) / n + Math.sin((i / n) * Math.PI) * 10];
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = at(i), [bx, by] = at(i + 1);
+      const long = Math.hypot(bx - ax, by - ay) / 2 + 1, rot = Math.atan2(by - ay, bx - ax);
+      this.batch.bolt.add("#5a2f1a", (ax + bx) / 2, (ay + by) / 2, 30, long + 1, 7, rot);
+      this.batch.bolt.add("#f0c878", (ax + bx) / 2, (ay + by) / 2, 38, long, 3.5, rot);
+    }
+    if (end.r) this.foe(end.archetype, end.x, end.y, 20, end.r * 1.25, 0, { rot: end.rot, tint: end.tint });
+    this.batch.ring.add("#f0c878", end.x, end.y, 50, (end.r || 18) * 1.15);
+  }
+
+  // Leans, breathes and changes colour with whatever is wrong with the hero.
+  mood(options) {
+    const { dizzy, sick, sneeze, asleep, calm } = this.funny;
+    const { rot = 0, sx = 1, sy = 1, mode } = options;
+    const woozy = calm ? 0 : Math.min(1, Math.max(dizzy, sick));
+    const sniff = sneeze < 1.2 ? 1 - sneeze / 1.2 : 0;
+    const snore = asleep ? Math.sin(this.time * 2) * 0.06 : 0;
+    return {
+      ...options,
+      rot: rot + Math.sin(this.time * 7) * 0.4 * woozy - sniff * 0.5 + (asleep ? 0.25 : 0),
+      sx: sx * (1 - snore + sniff * 0.15),
+      sy: sy * (1 + snore + sniff * 0.35),
+      mode: mode || (sick ? "sick" : "")
+    };
+  }
+
+  // Spirals over both eyes.
+  swirls(eyes, r) {
+    eyes.updateWorldMatrix(true, false);
+    for (const side of [-1, 1]) {
+      const spot = eyes.localToWorld(new THREE.Vector3(side * 0.42, 0, 0.4));
+      const k = (CAM_Z - spot.z) / CAM_Z;
+      const x = spot.x / k + GAME_W / 2, y = GAME_H / 2 - spot.y / k;
+      this.batch.disc.add("#2b1650", x, y, spot.z, r * 1.2);
+      this.batch.disc.add("#ffffff", x, y, spot.z + 2, r);
+      for (let i = 0; i < 12; i++) {
+        const a = i * 0.7 - this.time * 9;
+        const far = (r * 0.8 * i) / 11;
+        this.batch.disc.add("#4a35b8", x + Math.cos(a) * far, y + Math.sin(a) * far, spot.z + 4, r * 0.17);
+      }
+    }
+  }
+
+  // Stars circling a head.
+  stars(x, y, wide, size) {
+    for (let i = 0; i < 4; i++) {
+      const a = this.time * 5 + (i * Math.PI) / 2;
+      this.put(GEO.star, "#ffffff", x + Math.cos(a) * wide, y + Math.sin(a) * size, 30, size, size, 8, { rot: this.time * 4, glow: 0.8 });
+    }
+  }
+
+  zzz(x, y, size) {
+    for (let i = 0; i < 3; i++) {
+      const k = (this.time * 0.35 + i / 3) % 1;
+      const s = size * 0.28 * Math.sin(k * Math.PI);
+      const zx = x + k * size * 1.3, zy = y - k * size * 1.8;
+      for (const [color, z, fat] of [["#2b1650", 50, 0.75], ["#ffffff", 54, 0.35]]) {
+        for (const side of [-1, 1]) this.batch.bolt.add(color, zx, zy + side * s, z, s * 1.1, s * fat);
+        this.batch.bolt.add(color, zx, zy, z, s * 1.35, s * fat, -0.79);
+      }
+    }
+  }
+
+  // Things that only pass through.
+  jokes({ funny: { loose, tortoise } }) {
+    for (const k of loose) this.model(k.model, k.x, k.y, -120, k.size, { rot: k.rot });
+    if (tortoise === null) return;
+    const x = tortoise * 55 - 140;
+    if (x > GAME_W + 140) return;
+    const y = GAME_H - 34 - Math.abs(Math.sin(this.time * 4)) * 3;
+    this.batch.halo.add("#ffd76a", x, y, -30, 70);
+    this.model("shelly", x, y, 0, 27, { yaw: -0.3, rot: Math.sin(this.time * 4) * 0.06, mode: "gold" }).head.scale.setScalar(1);
+    for (let i = 0; i < 3; i++) {
+      const k = (this.time * 0.8 + i / 3) % 1;
+      this.put(GEO.star, "#fff3b0", x - 20 + i * 20, y - 18 - k * 26, 20, 6 * Math.sin(k * Math.PI), undefined, undefined, { rot: this.time * 3, glow: 1 });
+    }
+  }
+
   hero(sides, x, y, z, scale, hat, options = {}) {
-    this.model(`hero_${sides}`, x, y, z, scale, options);
+    const { dizzy, sick, hatHop, sneeze, asleep } = this.funny;
+    options = this.mood(options);
+    const { rot = 0, sy = 1, mode = "", lag = 0, lagTilt = 0, hatSize = 1 } = options;
+    const { eyes } = this.model(`hero_${sides}`, x, y, z, scale, { ...options, lag: lag * 0.4 });
+    if (asleep || sneeze < 0.8) eyes.scale.y = 0.1;
+    if (asleep) {
+      this.zzz(x + scale * 0.6, y - scale, scale);
+    } else if (dizzy || sick) {
+      this.swirls(eyes, scale * (sides === 1 ? 0.36 : 0.44));
+      if (dizzy) this.stars(x, y - scale * 1.5, scale * 1.3, Math.max(8, scale * 0.2));
+    }
     if (!hat) return;
-    const { rot = 0, sy = 1, mode = "" } = options;
-    const up = HEAD[sides] * scale * sy;
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up, z, scale, { rot: rot - 0.1, yaw: options.yaw, mode });
+    const cloth = hat === "headband" || hat === "hood";
+    const up = cloth ? 0 : ((HEAD[sides] + (hatSize - 1) * 0.5) * sy + Math.max(-0.06, lag)) * scale;
+    const hop = Math.min(1, hatHop);
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, cloth ? scale : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
+    if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }
 
@@ -910,6 +1162,10 @@ export class Scene3D {
     }
     for (const s of fx.brokenShards) {
       const size = s.size * Math.min(1, (s.life / s.maxLife) * 2);
+      if (s.shell) {
+        this.batch.shot.add(s.color, s.x, s.y, 45, size, 5, s.rot);
+        continue;
+      }
       this.batch.shards.add(s.color, s.x, s.y, 25, size, size, s.rot, s.rot * 1.7);
     }
     for (const part of fx.particles) {
@@ -919,25 +1175,42 @@ export class Scene3D {
     }
   }
 
+  // A poked title character hops. Every third time it has had enough and turns its back.
+  poked(name) {
+    const { left = 0, count } = this.funny.pokes[name] || {};
+    if (!left) return { hop: 0 };
+    if (count % 3 === 0) return { hop: 0, yaw: Math.PI - 0.5 };
+    return { hop: Math.sin((left / 0.6) * Math.PI) * GANG[name][2] * 0.5, rot: Math.sin(left * 30) * 0.22 };
+  }
+
   // Title screen: the hero, trying on every shape, against the whole gang.
-  keyArt(hat) {
+  keyArt(hat, sway) {
     const t = this.time;
     const bob = (k, size = 6) => Math.sin(t * 2 + k) * size;
     const shapes = [3, 4, 5, 6, 8];
     const turn = t / 1.7;
     const pop = 1 + Math.max(0, 1 - (turn % 1) * 5) * 0.25;
-    const y = 316 + bob(0);
+    const [x, , r] = GANG.hero;
+    const y = GANG.hero[1] + bob(0);
     this.batch.halo.add("#36c8ff", 178, y, -60, 90 + Math.sin(t * 20) * 6);
     this.put(GEO.cone, "#8ff0ff", 158, y, -20, 20, 70 + Math.sin(t * 24) * 10, 20, { rot: -Math.PI / 2, glow: 1.4 });
-    this.hero(shapes[Math.floor(turn) % shapes.length], 262, y, 20, 74 * pop, hat, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
+    const { asleep } = this.funny;
+    this.hero(asleep ? 4 : shapes[Math.floor(turn) % shapes.length], x, y - this.poked("hero").hop, 20, r * pop, hat, { yaw: 0.35 + Math.sin(t) * 0.15, rot: -0.06 });
 
-    this.foe("rex_cluck", 728, 322 + bob(1, 4), -160, 92, 0);
-    this.foe("dj_mirror", 868, 222 + bob(2), -260, 48, 0).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
-    this.foe("ptero", 604, 246 + bob(3, 9), 0, 30, 0, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
-    this.foe("clay_dodo", 612, 398 + bob(4), 30, 32, 0, { blink: 2 });
-    this.foe("santa_chicken", 846, 418 + bob(5), 30, 34, 0);
-    this.foe("disco_bot", 908, 340 + bob(6), 0, 27, 0);
-    this.foe("bandit", 452, 386 + bob(7, 8), 0, 27, 0, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
+    // The gang wobbles with the scenery when a button is pressed.
+    const show = (name, k, z, size = 6, options = {}) => {
+      const [x, y, r] = GANG[name];
+      const { squash, tilt } = swayAt(sway, x);
+      const { hop, ...look } = this.poked(name);
+      return this.foe(name, x, y + bob(k, size) - hop, z, r, squash * 0.2, { rot: tilt * 0.4, ...options, ...look });
+    };
+    show("rex_cluck", 1, -160, 4);
+    show("dj_mirror", 2, -260).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 5 + i) * 0.3; });
+    show("ptero", 3, 0, 9, { blink: 1 }).wings.forEach((w) => { w.scale.y = 0.2 + Math.sin(t * 9) * 0.9; });
+    show("clay_dodo", 4, 30, 6, { blink: 2 });
+    show("santa_chicken", 5, 30);
+    show("disco_bot", 6, 0);
+    show("bandit", 7, 0, 8, { blink: 3 }).wings.forEach((w, i) => { w.rotation.z = Math.sin(t * 12 + i) * 0.45; });
     for (let i = 0; i < 3; i++) {
       const k = (t * 0.45 + i / 3) % 1;
       this.enemyBullet({ x: 570 - k * 190, y: 270 + i * 46, vx: -1, vy: 0, r: 8 * Math.sin(k * Math.PI), isParryOrb: i === 1 });

@@ -1,12 +1,15 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
-import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, formatTime } from "../config.js";
+import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, TOKEN_FRUIT, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
+import { CALM } from "../systems/springs.js";
 import { today } from "../systems/Meta.js";
 import { WAVES } from "../director/EvilGenius.js";
 
 const $ = (id) => document.getElementById(id);
 const icon = (name) => `./assets/icons/${name}.png`;
 const img = (name, cls = "") => `<img class="${cls}" src="${icon(name)}" alt="" />`;
+
+const TOKEN = `<svg class="token"><use href="#token" /></svg>`;
 
 // Writes to the DOM only when a value changes.
 function text(el, value) {
@@ -20,6 +23,10 @@ function html(el, value) {
 }
 function source(el, name) {
   if (el.shown !== name) el.src = icon((el.shown = name));
+}
+
+function bump(el) {
+  if (!CALM) el.animate({ scale: [1, 1.22, 0.93, 1] }, 260);
 }
 
 // Restarts a CSS animation.
@@ -36,6 +43,10 @@ export class Overlay {
     this.hearts = [...$("hearts").children];
     this.tier = 1;
     this.count = 0;
+    this.kills = 0;
+    this.momentum = 0;
+    this.coins = 0;
+    this.frame = 0;
   }
 
   render(state) {
@@ -53,12 +64,27 @@ export class Overlay {
     if (state.ui.panel === "settings") this.settings(state.meta.data);
     if (state.ui.panel === "album") this.album(state.meta);
     text($("albumCount"), `${state.meta.stickerCount}/${STICKERS.flat().length}`);
+    const { bonus } = state.ui;
+    const stage = bonus ? bonus.stage : "";
+    if (this.root.dataset.bonus !== stage) this.root.dataset.bonus = stage;
     this.root.toggleAttribute("data-paused", state.ui.paused);
     this.root.toggleAttribute("data-focus", !!state.combat.rescue);
     if (state.ui.paused || state.phase === "GAMEOVER") this.goals(state.ui.goals || state.meta.goals(state.run));
     if (state.phase === "TITLE") this.title(state.meta);
     if (state.phase === "PLAYING") this.hud(state);
-    if (state.phase === "GAMEOVER") this.gameOver(state);
+    if (stage && stage !== "done") this.machine(bonus, state.run.tokens);
+    else if (state.phase === "GAMEOVER") this.gameOver(state);
+  }
+
+  machine({ stage, prize }, tokens) {
+    html($("tokensLeft"), TOKEN.repeat(tokens));
+    text($("skipBonusBtn"), tokens ? `SKIP: +${tokens * TOKEN_FRUIT} FRUIT` : "SKIP");
+    if (stage === "ready") text($("bonusPlay"), "TURN!");
+    if (prize) source($("prizeIcon"), prize.icon); // loads while the capsule still rolls
+    if (stage !== "open") return;
+    text($("prizeName"), prize.name);
+    html($("prizeNote"), prize.note + (prize.fruit ? ` <b>+${prize.fruit}</b>${img("fruit_cherry")}` : ""));
+    text($("bonusPlay"), prize.id === "revive" ? "KEEP GOING" : tokens ? "TURN AGAIN" : "OK!");
   }
 
   goals(goals) {
@@ -111,6 +137,13 @@ export class Overlay {
     this.hearts.forEach((heart, i) => heart.classList.toggle("on", i <= p.tier));
     $("hearts").classList.toggle("danger", p.tier === 0 && !p.hasBubble);
 
+    if (p.tierKills > this.kills) bump($("nextShape"));
+    if (p.momentum > this.momentum + 2) bump($("boost").firstElementChild);
+    if (p.parryBubbleProgress > this.coins) bump($("shield").firstElementChild);
+    this.kills = p.tierKills;
+    this.momentum = p.momentum;
+    this.coins = p.parryBubbleProgress;
+
     const last = SHAPE_TIERS.length - 1;
     source($("nextShape"), `hero_${SHAPE_TIERS[Math.min(p.tier + 1, last)].sides}`);
     style($("shapeFill"), "width", `${p.tier === last ? 100 : Math.round((p.tierKills / SHAPE_TIERS[p.tier].killsToNext) * 100)}%`);
@@ -121,7 +154,8 @@ export class Overlay {
     $("boost").classList.toggle("ready", boost);
     style($("boost"), "--fill", (boost ? p.overdriveTimer / (GIANT_TIME + (p.perks.titan || 0)) : p.momentum / 100).toFixed(2));
 
-    text($("score"), Math.floor(run.score).toLocaleString());
+    // It never stops counting, and every new number is a new page layout.
+    if (this.frame++ % 4 === 0) text($("score"), Math.floor(run.score).toLocaleString());
     const mult = run.noHitMult * (p.double > 0 ? 2 : 1);
     text($("mult"), `x${mult}`);
     $("mult").classList.toggle("show", mult > 1);
@@ -129,8 +163,9 @@ export class Overlay {
     html($("letters"), run.letters ? LETTERS.map((l, i) => img(l.model, i < run.letters ? "on" : "")).join("") : "");
     style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.6).toFixed(2));
 
-    if (String(run.fruit) !== $("fruit").textContent) kick($("fruit").parentElement, "bump");
+    if (String(run.fruit) !== $("fruit").textContent) bump($("fruit").parentElement);
     text($("fruit"), String(run.fruit));
+    html($("tokens"), TOKEN.repeat(run.tokens));
 
     html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
     const [toast] = ui.toasts;
@@ -172,7 +207,7 @@ export class Overlay {
     [...$("steps").children].forEach((dot, i) => dot.classList.toggle("done", i < t.step));
   }
 
-  gameOver({ run, feedback, encounter, era: world, meta, ui }) {
+  gameOver({ run, feedback, encounter, era: world, meta, ui, funny }) {
     if (feedback.gameOverLockout < 0.4) this.count += (run.score - this.count) * 0.12;
     if (run.score - this.count < 5) this.count = run.score;
     text($("finalScore"), Math.floor(this.count).toLocaleString());
@@ -191,6 +226,7 @@ export class Overlay {
       text($("hatText"), ui.newHat ? "NEW HAT!" : `${next.fruit - meta.data.fruit} TO GO`);
     }
     $("record").classList.toggle("new", run.isNewBest);
+    text($("again"), funny.quip || "PLAY AGAIN");
     $("again").classList.toggle("wait", feedback.gameOverLockout > 0);
 
     // The road through this run's worlds, filled up to where you fell. The ones after it are a surprise.

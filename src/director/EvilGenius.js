@@ -193,11 +193,13 @@ export class EvilGenius {
     return random() < (this.wave?.aimed || 0);
   }
 
-  // A clean wave drops a fruit trail, and sometimes a power star.
+  // A clean wave drops a fruit trail and one more thing.
   rewardWave(pickups) {
     pickups.spawnTrail(Math.round((6 + this.stage + Math.min(4, this.loopCount * 2)) * (this.twist.fruit || 1)));
+    const dice = random();
     if (this.wave?.star || this.twist.stars) pickups.spawnStar();
-    else if (random() < 0.35) pickups.spawnItem();
+    else if (dice < 0.2) pickups.spawnCostume();
+    else if (dice < 0.5) pickups.spawnItem();
     else pickups.spawnTreasure();
   }
 

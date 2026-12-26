@@ -31,10 +31,11 @@ export function lob({ state: { player: p }, combat }, x, y, reach = 1) {
 export const LAST_WORDS = {
   // Falls apart, then pulls itself together. Only once.
   bones(e, { fx, sfx }) {
-    if (e.heap !== undefined) return false;
+    if (e.heap !== undefined || e.roped) return false;
     e.heap = 1.9;
     e.hp = e.maxHp * 0.6;
     e.launch = null;
+    e.cut = false;
     e.bowled = 0;
     e.squash = 1;
     e.stage = "HOLD";

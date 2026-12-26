@@ -6,7 +6,7 @@
  *
  * The renderer is strictly READ-ONLY: it never mutates game state and it
  * never calls Math.random(). Every random-looking visual value (boss
- * death jitter, exhaust-flame flicker, screen
+ * death poses, exhaust-flame flicker, screen
  * shake offsets) is generated during updates and simply replayed here.
  * ---------------------------------------------------------------------------
  */
@@ -50,6 +50,12 @@ export class Renderer {
     this.canvas.width = Math.round(window.innerWidth * dpr);
     this.canvas.height = Math.round(window.innerHeight * dpr);
     this.scene3d.resize(window.innerWidth, window.innerHeight, scale);
+  }
+
+  // Where a button's middle is, in playfield pixels.
+  toGameX(button) {
+    const { left, width } = button.getBoundingClientRect();
+    return GAME_W / 2 + (left + width / 2 - window.innerWidth / 2) / this.unit;
   }
 
   // ===================================================================
@@ -173,7 +179,7 @@ export class Renderer {
         const w = 16 + t * 44;
         ctx.beginPath();
         ctx.moveTo(dr.x - w, dr.y);
-        ctx.lineTo(dr.x + w, dr.y);
+        ctx.quadraticCurveTo(dr.x, dr.y + dr.dir * 22 * Math.cos(t * 7) * (1 - t), dr.x + w, dr.y);
         ctx.stroke();
       } else {
         ctx.strokeStyle = "#ffe047";
@@ -231,15 +237,16 @@ export class Renderer {
     this.drawDebugOverlay(state);
   }
 
-  // Leans in on the ship while its life hangs on one tap.
-  zoom({ combat, player: p, feedback }) {
-    const target = combat.rescue ? 1.5 : 1;
+  // Leans in on the ship while its life hangs on one tap, and on a boss that is going down.
+  zoom({ combat, player, encounter: { boss }, feedback }) {
+    const focus = combat.rescue ? player : boss?.dying && !boss.gone ? boss : null;
+    const target = combat.rescue ? 1.5 : focus ? 1.25 : 1;
     this.scale = (this.scale || 1) + (target - (this.scale || 1)) * 0.14;
     const scale = this.scale < 1.004 ? "" : this.scale.toFixed(3);
     for (const canvas of [this.canvas, this.scene3d.gl.domElement]) canvas.style.scale = scale;
-    if (!scale || !combat.rescue) return;
+    if (!scale || !focus) return;
     const flip = Math.cos(feedback.roll) < 0 ? -1 : 1;
-    const dx = (p.x - GAME_W / 2) * flip, dy = (p.y - GAME_H / 2) * flip;
+    const dx = (focus.x - GAME_W / 2) * flip, dy = (focus.y - GAME_H / 2) * flip;
     const origin = `${window.innerWidth / 2 + dx * this.unit}px ${window.innerHeight / 2 + dy * this.unit}px`;
     for (const canvas of [this.canvas, this.scene3d.gl.domElement]) canvas.style.transformOrigin = origin;
   }
@@ -529,8 +536,8 @@ export class Renderer {
     if (!boss) return;
     for (const w of boss.wings || []) {
       if (w.destroyed) continue;
-      const y = boss.y + boss.jitterY + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
-      this.healthBar(boss.x + boss.jitterX + w.dx + this.scene3d.outward(boss).dx, y, 46, w.hp / w.maxHp, "#38f9ff");
+      const y = boss.y + w.dy + (w.id === "top" ? -w.r - 18 : w.r + 9);
+      this.healthBar(boss.x + w.dx + this.scene3d.outward(boss).dx, y, 46, w.hp / w.maxHp, "#38f9ff");
     }
   }
 
@@ -546,9 +553,9 @@ export class Renderer {
     if (p.weapon) {
       ctx.lineWidth = 5;
       ctx.lineCap = "round";
-      ctx.strokeStyle = p.weapon.color;
+      ctx.strokeStyle = p.weaponTimer < 2 && p.weaponTimer % 0.3 < 0.15 ? "#ffffff" : p.weapon.color;
       ctx.beginPath();
-      ctx.arc(px, p.y, 41, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p.weaponTimer / p.weapon.time));
+      ctx.arc(px, p.y, p.weapon.head ? 54 : 41, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (p.weaponTimer / p.weapon.time));
       ctx.stroke();
     }
 

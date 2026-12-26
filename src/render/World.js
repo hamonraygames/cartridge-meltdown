@@ -1,11 +1,25 @@
 // The 3D scenery of every world, built from Blender props and scrolled each frame.
 import * as THREE from "three";
 import { CAM_Z, cloneMaterial } from "./Scene3D.js";
+import { swayAt } from "../systems/springs.js";
+import { GAME_W } from "../config.js";
 
 const FLOOR = -262; // world y of the ground
 const SPAN = 3800; // props wrap around after this many units, or more if the window shows more
 const HAZE = -1200; // props further back are lost in the fog: no shadows
 const TILE = 520; // ground texture size in world units
+
+// How far each prop bends sideways and thumps up and down.
+const LOOSE = {
+  palm: [0.3, 0.1], fern: [0.4, 0.25], pine: [0.16, 0.1], snowman: [0.1, 0.12], cane: [0.12, 0.08],
+  speaker: [0.03, 0.2], tower: [0.03, 0.08], arch: [0.04, 0.05], crt: [0.06, 0.15], chip: [0.05, 0.15],
+  pylon: [0.08, 0.04], cartridge: [0.03, 0.06], house: [0.02, 0.05], rock: [0, 0.06], volcano: [0, 0.03],
+  bottle: [0.06, 0.15], brush_mug: [0.08, 0.12], loo_rolls: [0.05, 0.12], bathtub: [0, 0.04], faucet: [0.03, 0.04],
+  dead_tree: [0.14, 0.05], pumpkin: [0.04, 0.2], grave: [0.05, 0.06], fence: [0.1, 0.04], castle: [0.02, 0.03],
+  camel: [0.05, 0.12], obelisk: [0.04, 0.03], brazier: [0.05, 0.12], pillar: [0.02, 0.04], colossus: [0, 0.03],
+  layer_cake: [0.05, 0.12], lollipop: [0.16, 0.06], oven: [0.02, 0.1], mixer: [0.04, 0.1], milk: [0.08, 0.14], candy_jar: [0.05, 0.14]
+};
+const RIGID = [0, 0];
 
 function blotches(ctx, colors, count, min, max) {
   for (let i = 0; i < count; i++) {
@@ -205,7 +219,10 @@ export class World {
   constructor(library, clay, glow) {
     this.scene = new THREE.Scene();
     // Own copies: these are fogged, the characters' materials are not.
-    const materials = new Map([[clay, cloneMaterial(clay)], [glow, glow.clone()]]);
+    this.glow = glow.clone();
+    this.pines = [];
+    this.copy = new THREE.Matrix4();
+    const materials = new Map([[clay, cloneMaterial(clay)], [glow, this.glow]]);
     this.sun = new THREE.DirectionalLight();
     this.sun.position.set(-700, 1100, 500);
     this.sun.target.position.set(0, FLOOR, -700);
@@ -237,13 +254,15 @@ export class World {
     ground.receiveShadow = true;
     group.add(ground);
 
+    const moon = new THREE.Group();
+    group.add(moon);
     if (def.disc) {
       const [color, x, y, r] = def.disc;
       for (const [size, opacity] of [[1.5, 0.2], [1.22, 0.3], [1, 1]]) {
         const mesh = new THREE.Mesh(new THREE.CircleGeometry(r * size * 2.9, 48),
           new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: false, transparent: true, opacity }));
         mesh.position.set(x * 2.9, y * 2.9, -1640 + (1.5 - size));
-        group.add(mesh);
+        moon.add(mesh);
       }
     }
 
@@ -260,7 +279,9 @@ export class World {
         copy.rotation.y = yaw + ((i % 3) - 1) * 0.25;
         copy.updateMatrix();
         const moves = bob || sway || spin ? { object: copy.clone(), y: FLOOR + lift, yaw: copy.rotation.y, bob, sway, spin } : null;
-        props.get(key).copies.push({ matrix: copy.matrix.clone(), x, z, speed, reach: scale * 2, moves });
+        const placed = { matrix: copy.matrix.clone(), x, z, speed, reach: scale * 2, size: copy.scale.y, lift, depth: (CAM_Z - z) / CAM_Z, screenX: 0, shown: false, moves };
+        props.get(key).copies.push(placed);
+        if (name === "pine") this.pines.push(placed);
       }
     }
     for (const prop of props.values()) {
@@ -282,13 +303,13 @@ export class World {
     });
     group.visible = false;
     this.scene.add(group);
-    return { group, props: [...props.values()], map, sky, light: def.light, fog: new THREE.Fog(def.fog, 820, 2250) };
+    return { group, moon, props: [...props.values()], map, sky, light: def.light, fog: new THREE.Fog(def.fog, 820, 2250) };
   }
 
   // `width`: how much of the world the window shows, in game pixels.
-  update(id, scroll, width, time = 0) {
+  update(id, { bgScroll: scroll, sway, pulse }, width, time = 0) {
     this.eras.forEach((era, i) => { era.group.visible = i === id; });
-    const { props, map, sky, fog, light: [sunColor, sunPower, skyColor, floorColor, fill] } = this.eras[id];
+    const { props, moon, map, sky, fog, light: [sunColor, sunPower, skyColor, floorColor, fill] } = this.eras[id];
     this.sun.color.set(sunColor);
     this.sun.intensity = sunPower;
     this.air.color.set(skyColor);
@@ -297,15 +318,27 @@ export class World {
     this.scene.background = sky;
     this.scene.fog = fog;
     map.offset.x = ((scroll * 1.1) / TILE) % 1;
-    for (const { meshes, copies } of props) {
+    const middle = swayAt(sway, GAME_W / 2).squash;
+    moon.position.y = middle * 60;
+    this.glow.color.setScalar(Math.max(0.25, 1 + middle * 1.1)); // screens and lamps flicker
+    for (const { name, meshes, copies } of props) {
+      const [bend, thump] = LOOSE[name] || RIGID;
       let count = 0;
-      for (const { matrix, x, z, speed, reach, moves } of copies) {
+      for (const placed of copies) {
+        const { matrix, x, z, speed, reach, size, lift, depth, moves } = placed;
         if (moves) move(moves, matrix, time + x);
         const edge = (width / 2) * ((CAM_Z - z) / CAM_Z) + reach;
         const span = Math.max(SPAN, edge * 2);
         matrix.elements[12] = THREE.MathUtils.euclideanModulo(x - scroll * 1.1 * speed + span / 2, span) - span / 2;
-        if (Math.abs(matrix.elements[12]) > edge) continue;
-        for (const mesh of meshes) mesh.setMatrixAt(count, matrix);
+        placed.shown = Math.abs(matrix.elements[12]) <= edge;
+        if (!placed.shown) continue;
+        placed.screenX = GAME_W / 2 + matrix.elements[12] / depth;
+        const { squash, tilt } = swayAt(sway, placed.screenX);
+        const { elements } = this.copy.copy(matrix);
+        elements[4] += size * bend * tilt; // leans, but its foot stays put
+        elements[5] += size * thump * (squash - pulse * 0.2);
+        elements[13] += lift * 0.06 * (squash - pulse * 0.1);
+        for (const mesh of meshes) mesh.setMatrixAt(count, this.copy);
         count++;
       }
       for (const mesh of meshes) {

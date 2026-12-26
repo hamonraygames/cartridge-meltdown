@@ -14,6 +14,7 @@
 import {
   GAME_W,
   GAME_H,
+  isEnemyVulnerable,
   MAX_PARTICLES,
   MAX_RINGS,
   MAX_SPLATTERS,
@@ -21,8 +22,9 @@ import {
   MAX_DODGE_RIPPLES,
   MAX_GRAZE_ARCS
 } from "../config.js";
+import { CALM, JELLY, STIFF, SCENERY, shudder } from "./springs.js";
 
-const CALM = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const SHED_TIME = 0.9; // seconds snow falls from the trees
 
 // The HUD's shape meter, in playfield pixels.
 const REWARD_X = 90;
@@ -61,6 +63,46 @@ export class EffectsSystem {
     }
   }
 
+  // -------------------------------------------------------------------
+  // Wobbles
+  // -------------------------------------------------------------------
+  // A shot jiggles what it hits: harder for a bigger shot, tipped by where it lands.
+  jiggle(thing, shot) {
+    thing.squash = 0.7 + Math.min(0.9, shot.dmg * 0.1);
+    thing.squashV = 0;
+    thing.tiltV = ((thing.y - shot.y) / thing.r) * 7;
+    shudder(this.ctx.state.entities.enemies, thing.x, thing.y, 50);
+  }
+
+  /** Everything around feels a blast; a big one also shakes the scenery. */
+  blast(x, y, reach) {
+    const { entities, background: bg, meta } = this.ctx.state;
+    shudder(entities.enemies, x, y, reach);
+    shudder(entities.enemyBullets, x, y, reach);
+    shudder(entities.pickups, x, y, reach);
+    if (reach < 90 || CALM || !meta.data.shake) return;
+    shudder(bg.sway, x, GAME_H / 2, reach * 3);
+    if (bg.shed <= 0) bg.shed = SHED_TIME;
+  }
+
+  updateWobbles(dt) {
+    const { player: p, entities, encounter: { boss }, background: bg } = this.ctx.state;
+    for (const material of [JELLY, STIFF, SCENERY]) material.prepare(dt);
+    JELLY.move(p);
+    JELLY.move(p.hat);
+    for (const e of entities.enemies) (e.closed || !isEnemyVulnerable(e) ? STIFF : JELLY).move(e);
+    for (const b of entities.enemyBullets) JELLY.move(b);
+    for (const k of entities.pickups) JELLY.move(k);
+    for (const column of bg.sway) SCENERY.move(column);
+    if (bg.shed > 0) bg.shed -= dt;
+    if (!boss) return;
+    (boss.beat === "SHOWTIME" ? STIFF : JELLY).move(boss);
+    for (const w of boss.wings || []) {
+      w.tiltV = (w.tiltV || 0) + (boss.squashV || 0) * dt * 6; // the pods hang on the body
+      JELLY.move(w);
+    }
+  }
+
   // Green sparks that fly from a kill into the shape meter.
   spawnReward(x, y, count) {
     const rewards = this.ctx.state.effects.rewards;
@@ -76,6 +118,7 @@ export class EffectsSystem {
   spawnRing(x, y, startR, endR, color, life = 0.35) {
     const rings = this.ctx.state.effects.rings;
     if (rings.length >= MAX_RINGS) rings.shift();
+    this.blast(x, y, endR);
     rings.push({ x, y, r: startR, startR, endR, color, life, maxLife: life });
   }
 
@@ -138,6 +181,13 @@ export class EffectsSystem {
     }
   }
 
+  // An empty case, thrown out of the commando's gun.
+  spawnShell(x, y) {
+    const shards = this.ctx.state.effects.brokenShards;
+    if (shards.length >= MAX_BROKEN_SHARDS) shards.shift();
+    shards.push({ x, y, vx: -60 - Math.random() * 120, vy: -200 - Math.random() * 120, rot: 0, vRot: 18, size: 7, shell: true, color: "#ffc93a", life: 0.7, maxLife: 0.7 });
+  }
+
   // Floating words and numbers.
   spawnPopup(x, y, text, color, size) {
     const popups = this.ctx.state.effects.popups;
@@ -178,6 +228,7 @@ export class EffectsSystem {
   // -------------------------------------------------------------------
   update(dt) {
     const fx = this.ctx.state.effects;
+    this.updateWobbles(dt);
 
     for (let i = fx.rewards.length - 1; i >= 0; i--) {
       const r = fx.rewards[i];

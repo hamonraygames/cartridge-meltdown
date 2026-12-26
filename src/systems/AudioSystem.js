@@ -60,6 +60,7 @@ export class SoundFX {
     this.lastGraze = 0;
     this.step = 0;
     this.nextTime = 0;
+    this.beat = 0.5; // whole numbers are on the kick drum
     this.world = 0;
   }
 
@@ -301,6 +302,13 @@ export class SoundFX {
     });
   }
 
+  // The hit that ends a boss: one blow, then the band holds its breath.
+  finalBlow() {
+    this.bigBoom(4);
+    this.shatter();
+    this.muffle(300, 0.6);
+  }
+
   phaseBreak() {
     this.bigBoom();
     this.voice(hz(-8), 0.7, "ah", 0.26, hz(-20));
@@ -391,6 +399,62 @@ export class SoundFX {
     this.noise(0.35, 0.26, 500, "bandpass", 6000);
     this.voice(this.note(4, 12), 0.5, "ah", 0.2, this.note(7, 12));
     this.tone(90, 0.3, "sine", 0.3, 45);
+  }
+
+  // The crank clicks round, then the capsule rolls out and rattles.
+  crank() {
+    for (let i = 0; i < 6; i++) this.tone(300 + i * 40, 0.04, "square", 0.08, 160, i * 0.07);
+    this.noise(0.3, 0.2, 700, "bandpass", 300, 0.5);
+    [0, 2, 4, 6].forEach((n, i) => this.tone(this.note(n), 0.1, "triangle", 0.14, null, 0.8 + i * 0.18));
+  }
+
+  gunShot() {
+    this.noise(0.07, 0.3, 2400, "lowpass", 300);
+    this.tone(190, 0.06, "square", 0.1, 55);
+  }
+
+  slash(hits) {
+    this.noise(0.16, 0.3, 2200, "bandpass", 9000);
+    if (!hits) return;
+    this.tone(2300, 0.28, "triangle", 0.09, 1900, 0.02);
+    this.noise(0.12, 0.34, 5200, "highpass", 1600, 0.03);
+    this.tone(150, 0.16, "sine", 0.26, 50, 0.03);
+  }
+
+  throwKunai() {
+    for (const t of [0, 0.03, 0.06]) this.noise(0.06, 0.16, 3200, "bandpass", 8000, t);
+  }
+
+  stick() {
+    this.tone(1150, 0.05, "triangle", 0.1, 500);
+  }
+
+  kunaiBurst() {
+    this.noise(0.16, 0.24, 2600, "lowpass", 200);
+    this.tone(240, 0.12, "sine", 0.18, 60);
+  }
+
+  // A good heavy pan rings when it hits something.
+  pan(hits) {
+    this.noise(0.12, 0.18, 700, "bandpass", 2600);
+    if (!hits) return;
+    for (const [f, vol] of [[523, 0.2], [1247, 0.12], [1980, 0.07]]) this.tone(f, 0.45, "triangle", vol, f * 0.97);
+    this.noise(0.05, 0.3, 3000, "bandpass");
+  }
+
+  revolver() {
+    this.noise(0.18, 0.36, 3000, "lowpass", 160);
+    this.tone(210, 0.14, "square", 0.12, 45);
+  }
+
+  lasso() {
+    this.noise(0.2, 0.2, 900, "bandpass", 4200);
+    this.voice(this.note(3, 12), 0.22, "ee", 0.14, this.note(6, 12), 0.04);
+  }
+
+  costumeOff() {
+    this.voice(this.note(4, 12), 0.35, "oh", 0.18, this.note(0, 12));
+    this.noise(0.2, 0.16, 1800, "lowpass", 300);
   }
 
   // A boss is coming.
@@ -487,6 +551,50 @@ export class SoundFX {
   // The bandit is very pleased with itself.
   sneer() {
     [4, 2, 4, 2, 0].forEach((n, i) => this.voice(this.note(n, 12), 0.1, "eh", 0.2, this.note(n - 1, 12), i * 0.12));
+  }
+
+  dizzy() {
+    [0, 2, 4, 2, 0, -2].forEach((n, i) => this.voice(this.note(n + 2, 12), 0.36, i % 2 ? "oh" : "oo", 0.2, this.note(n + (i % 2 ? 0 : 4), 12), i * 0.3));
+  }
+
+  queasy() {
+    this.voice(hz(14), 0.5, "eh", 0.2, hz(6), 0.7);
+    this.voice(hz(4), 0.9, "oo", 0.24, hz(9), 1.3);
+  }
+
+  eep() {
+    this.voice(hz(36), 0.14, "ee", 0.22, hz(43));
+  }
+
+  // The bigger the character, the lower it grumbles.
+  complain(size, count) {
+    const low = 34 - size * 0.22;
+    this.voice(hz(low), 0.16, "eh", 0.24, hz(low + 5));
+    this.voice(hz(low + 3), 0.28, ["oh", "ah", "ee"][count % 3], 0.24, hz(low - 5), 0.17);
+  }
+
+  yawn() {
+    this.voice(hz(4), 0.7, "ah", 0.3, hz(9));
+    this.voice(hz(9), 1.1, "oh", 0.26, hz(-8), 0.6);
+  }
+
+  snore() {
+    this.voice(hz(-10), 1, "oh", 0.1, hz(-6));
+    this.tone(700, 1, "sine", 0.025, 1150, 1.2);
+  }
+
+  sniff() {
+    for (const [i, t] of [0, 0.5].entries()) this.voice(hz(12 + i * 4), 0.34, "ah", 0.18, hz(19 + i * 4), t);
+  }
+
+  sneeze() {
+    this.noise(0.3, 0.4, 4200, "bandpass", 900);
+    this.voice(hz(22), 0.34, "oo", 0.3, hz(5));
+  }
+
+  // Slow and steady.
+  tortoise() {
+    [0, 2, 4, 2, 5].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "triangle", 0.09, null, i * 0.32));
   }
 
   worldFlip() {
@@ -606,6 +714,7 @@ export class SoundFX {
       this.nextTime += dur;
       this.step++;
     }
+    this.beat = (this.step - (this.nextTime - now) / dur) / 4;
   }
 
   playStep(song, step, t, dur, energy, giant) {

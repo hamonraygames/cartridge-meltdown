@@ -1,0 +1,37 @@
+name: Publish to itch.io
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: itch
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install butler
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          echo "$RUNNER_TEMP/butler" >> "$GITHUB_PATH"
+      - name: Collect the web game and the latest APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir web
+          git archive HEAD index.html privacy.html src lib assets/fonts assets/icons assets/models.glb assets/studio.png | tar -x -C web
+          gh release download --pattern '*.apk' --output last-corner.apk
+      - name: Publish
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          butler push web hamonraygames/last-corner:html5
+          butler push last-corner.apk hamonraygames/last-corner:android

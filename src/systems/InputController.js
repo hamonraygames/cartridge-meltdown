@@ -46,7 +46,8 @@ export class InputController {
       // Touch/pen events report button 0; only filter non-primary mouse buttons.
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      this.onTap();
+      window.focus(); // on itch.io the game sits in a frame, which gets no keys until it has focus
+      this.onTap(e);
     });
 
     // Right-click over the game shouldn't pop a menu mid-boss-fight.
