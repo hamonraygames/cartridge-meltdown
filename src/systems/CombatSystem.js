@@ -97,6 +97,8 @@ export function createPlayer() {
   };
 }
 
+const CONFETTI = ["#ff5c9a", "#ffd23f", "#5fe0ff", "#8dff7a", "#c79bff"];
+
 export class CombatSystem {
   /** @param {import("../Game.js").GameContext} ctx shared game context */
   constructor(ctx) {
@@ -679,6 +681,7 @@ export class CombatSystem {
     const by = y;
     const tilt = getEdgeAimTilt({ y });
     const twin = p.weapon?.id === "twin";
+    superheated ||= twin && !!p.weapon.perk;
     for (let i = 0; !copy && i < this.perk("buddy"); i++) {
       const spot = buddySpot(p, i);
       this.addPlayerBullet(spot.x + 16, spot.y, 900, 0, 1.6 + t * 0.4, 6, "#ffcf3f", "spread", false, 3);
@@ -705,7 +708,7 @@ export class CombatSystem {
     fx.spawnParticles(p.x - 12, p.y, superheated ? "#00e5ff" : "#4ef2ff", superheated ? 12 : 7, 195);
 
     if (p.weapon && !p.weapon.head && !twin) {
-      this.fireWeapon(p.weapon, bx, by, tilt);
+      this[p.weapon.perk ? "fireCombo" : "fireWeapon"](p.weapon, bx, by, tilt);
       return;
     }
 
@@ -824,6 +827,28 @@ export class CombatSystem {
     return best;
   }
 
+  // The weapons with their upgrade.
+  fireCombo({ id, color }, x, y, tilt) {
+    const t = this.ctx.state.player.tier;
+    const { fx, sfx } = this.ctx;
+    const fire = (angle, speed, dmg, r, ...rest) =>
+      this.addPlayerBullet(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, dmg, r, color, id, ...rest);
+    if (id === "spread") {
+      for (let i = -7; i <= 7; i++) Object.assign(fire(tilt + i * 0.16, 900, 3 + t * 0.4, 9), { bounces: 2, color: CONFETTI[(i + 7) % CONFETTI.length] });
+    } else if (id === "thunder") {
+      sfx.thunder();
+      this.beam(y, 9 + t * 2, color, 30);
+      for (const hit of this.hitAll((ex) => ex < GAME_W, 3 + t, color)) fx.spawnGrazeArc(hit.x + 30, -20, hit.x, hit.y);
+    } else if (id === "rocket") {
+      fire(tilt, 700, 14 + t * 2, 24, false, 4, 3).blast = 230;
+    } else if (id === "boomerang") {
+      for (const a of [-0.5, -0.17, 0.17, 0.5]) fire(tilt + a, 1340, 8 + t, 20, true).midas = true;
+    } else {
+      fire(tilt, 520, 8 + t, 84, true, 0, 3);
+      fx.triggerShake(0.15, 6);
+    }
+  }
+
   fireWeapon({ id, color }, x, y, tilt) {
     const t = this.ctx.state.player.tier;
     const fire = (angle, speed, dmg, r, ...rest) =>
@@ -870,6 +895,11 @@ export class CombatSystem {
       if (b.kind === "boomerang") b.vx -= 1350 * dt; // comes back
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      if (b.bounces && (b.y - TOP_BOUND) * (b.y - BOTTOM_BOUND) > 0) {
+        b.bounces--;
+        b.vy = -b.vy;
+        b.y += b.vy * dt * 2;
+      }
 
       let consumed = false;
       for (let k = eBullets.length - 1; k >= 0; k--) {
@@ -911,6 +941,7 @@ export class CombatSystem {
   // Rockets hurt everything around the hit; kunai stick to what they hit.
   explode(b, target = null) {
     if (b.kind === "kunai" && target) this.ctx.costumes.stick(b, target);
+    if (b.midas && Math.random() < 0.3) this.ctx.pickups.spawnBurst(b.x, b.y, 1);
     if (!b.blast) return;
     const { fx, sfx, state: s } = this.ctx;
     sfx.bigBoom(4);
