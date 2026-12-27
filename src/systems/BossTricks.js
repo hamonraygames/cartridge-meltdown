@@ -7,6 +7,7 @@
 //   jars   keep your eye on it: which jar has the golden egg?
 //   stack  let go at the right time: drop pancakes on the chef's hat
 //   pet    stop in time: pat the Don's cat, but not when it has had enough
+//   tower  keep your balance: clowns pile up on your head, and every tap leans the other way
 import { GAME_W, GAME_H, PARRY_RADIUS, random } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -24,10 +25,15 @@ const PATS = 14;
 const PAT_TIME = 0.17; // a hand can only go so fast
 const MOODS = { offer: 2, calm: 1.1, warn: 0.5, cross: 1 }; // seconds
 const SCRATCHES = 2;
+export const CLOWNS = 7;
+const CLOWN_TIME = 1.05; // seconds from one clown to the next
 const KNOCKS = [[0, 0.5, 1], [0, 0.5, 0.75, 1, 1.5]]; // seconds
 const KNOCK_SLACK = 0.17; // seconds early or late that still count
 const KNOCK_SLIPS = 2; // mistakes until it slams
 export const PUMP = { from: 0.7, to: 0.94, tap: 0.12, leak: 0.15, hold: 1, time: 9 };
+
+// Where the clown on floor i of the tower is.
+export const clownAt = ({ lean }, p, i) => ({ x: p.x + Math.sin(lean * 0.9) * i ** 1.35 * 15, y: p.y - 14 - i * 31 * Math.cos(lean * 0.5) });
 
 export class BossTricks {
   constructor(ctx) {
@@ -61,6 +67,7 @@ export class BossTricks {
     else if (boss.bossType === "pharaoh") this.startJars(boss);
     else if (boss.bossType === "chef") this.startStack(boss);
     else if (boss.bossType === "don") this.startPet(boss);
+    else if (boss.bossType === "honkleberry") this.startTower(boss);
     else this.startStare(boss);
     return true;
   }
@@ -108,6 +115,13 @@ export class BossTricks {
     boss.trick = { kind: "pet", steers: true, mood: "offer", wait: MOODS.offer, pats: 0, pat: 0, scratches: 0, left: 16 };
     this.ctx.sfx.mumble();
     this.shout("I HAVE AN OFFER…", "#f3e4c0", 64);
+  }
+
+  // lean: -1 to 1, and past that they fall. push: which way it is going. jump: how far the next clown is, 0 to 1.
+  startTower(boss) {
+    boss.trick = { kind: "tower", steers: true, clowns: 0, jump: -0.6, lean: 0, push: random() < 0.5 ? -1 : 1 };
+    this.ctx.sfx.honk();
+    this.shout("CAN YOU GIVE US A LIFT?", "#ffd23f", 52);
   }
 
   // The trick worked: a big hit, and time for more.
@@ -196,6 +210,10 @@ export class BossTricks {
       return true;
     } else if (t.kind === "pet") {
       if (t.mood !== "offer" && t.pat <= 0) this.pet(t);
+      return true;
+    } else if (t.kind === "tower") {
+      t.push = -t.push;
+      sfx.boing();
       return true;
     }
     return false;
@@ -302,6 +320,7 @@ export class BossTricks {
     else if (t.kind === "jars") this.updateJars(boss, t, dt);
     else if (t.kind === "stack") this.updateStack(boss, t, dt);
     else if (t.kind === "pet") this.updatePet(boss, t, dt);
+    else if (t.kind === "tower") this.updateTower(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -483,6 +502,38 @@ export class BossTricks {
       t.wait = MOODS[t.mood] + (t.mood === "calm" ? random() * 0.9 : 0);
       if (t.mood === "warn") sfx.growl();
     }
+  }
+
+  updateTower(boss, t, dt) {
+    const { sfx, fx, game } = this.ctx;
+    this.steer(boss, 400, dt, GAME_H / 2 + 110);
+    if (t.clowns) t.lean += (t.push * 0.5 + t.lean * 0.7) * dt;
+    t.jump += dt / CLOWN_TIME;
+    if (Math.abs(t.lean) >= 1) {
+      this.dropClowns(t, Math.sign(t.lean));
+      this.lose(boss, "TIMBER!");
+    } else if (t.jump >= 1 && t.clowns === CLOWNS) {
+      this.dropClowns(t, 1);
+      sfx.honk();
+      this.win(boss, "CLOWNFALL!", "#ffd23f", 4000);
+    } else if (t.jump >= 1) {
+      t.jump = 0;
+      t.clowns++;
+      t.lean += (random() - 0.5) * 0.3;
+      sfx.plop();
+      sfx.starChange(t.clowns);
+      fx.triggerShake(0.1, 4);
+      game.addScore(300);
+    }
+  }
+
+  dropClowns(t, way) {
+    const { player: p } = this.ctx.state;
+    for (let i = 1; i <= t.clowns; i++) {
+      const { x, y } = clownAt(t, p, i);
+      this.ctx.state.entities.tumblers.push({ archetype: "giggles", x, y, vx: way * (120 + i * 75), vy: -260 - i * 20, r: 20, rot: 0, spin: way * 8, hits: 0, power: 0, chain: 0, age: 0 });
+    }
+    this.ctx.sfx.whee();
   }
 
   updateMash(boss, t, dt) {

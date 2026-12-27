@@ -11,6 +11,7 @@ const hz = (semi) => 110 * 2 ** (semi / 12);
 const penta = (i, scale = PENTATONIC) => scale[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
 
 // root: semitones from A2. scale: five notes, if not the usual ones. chords: one per bar. bass and riff: 16 steps, -1 is a rest.
+// semitones: the riffs are semitones, not steps of the scale.
 const SONGS = [
   { // jungle stomp
     bpm: 112, root: -2, chords: [0, 0, 5, 3], swing: 0.12, vowel: "oh", lead: "wood", perc: "log",
@@ -56,6 +57,12 @@ const SONGS = [
     bpm: 116, root: -2, scale: [0, 2, 3, 7, 8], chords: [0, 0, 5, 7], swing: 0.36, vowel: "ah", lead: "mandolin", perc: "brushes",
     bass: [0, -1, -1, -1, 7, -1, -1, -1, 0, -1, -1, 3, 7, -1, 8, 7],
     riffs: [[3, -1, -1, 4, 3, -1, 2, -1, 3, -1, -1, 1, 0, -1, -1, -1], [5, -1, -1, 6, 5, -1, 4, 3, 4, -1, 3, -1, 2, 1, 0, -1]]
+  },
+  { // too many trousers
+    bpm: 140, root: 3, scale: [0, 2, 4, 7, 9], chords: [0, 0, 7, 0], swing: 0, vowel: "eh", lead: "calliope", perc: "march", semitones: true,
+    bass: [0, -1, -1, -1, 7, -1, -1, -1, 0, -1, -1, -1, 7, -1, 5, 4],
+    riffs: [[7, 8, 9, 10, 9, -1, 7, -1, 4, 5, 6, 7, 4, -1, 0, -1], [12, -1, 11, 12, 11, 10, 9, -1, 7, -1, 6, 7, 6, 5, 4, -1],
+      [11, -1, 7, -1, 8, 9, 10, 11, 14, -1, 11, -1, 7, -1, -1, -1], [12, 12, -1, 9, 8, 9, -1, 7, 4, -1, 7, -1, 0, -1, -1, -1]]
   }
 ];
 
@@ -644,6 +651,19 @@ export class SoundFX {
     this.tone(140, 0.24, "sine", 0.22, 420);
   }
 
+  raspberry() {
+    this.tone(210, 0.7, "sawtooth", 0.2, 70);
+    this.noise(0.7, 0.2, 1400, "bandpass", 300);
+  }
+
+  arf() {
+    for (const t of [0, 0.15]) this.voice(360, 0.12, "ah", 0.3, 250, t);
+  }
+
+  whee() {
+    this.voice(420, 0.4, "ee", 0.16, 1100);
+  }
+
   mumble() {
     for (const [i, t] of [0, 0.22, 0.4, 0.66, 0.9].entries()) this.voice(hz(-9 + (i % 3) * 2), 0.2, ["oh", "ah", "eh"][i % 3], 0.3, hz(-12), t);
   }
@@ -791,6 +811,10 @@ export class SoundFX {
     } else if (kind === "brushes") {
       if (s % 4 === 0 || s % 4 === 3) this.hiss(0.09, s % 8 === 4 ? 0.13 : 0.07, 4800, "bandpass", t, music, 7600);
       if (s === 10 && energy > 1) this.osc(1650, 0.03, "triangle", 0.1, null, t, music);
+    } else if (kind === "march") {
+      if (s % 4 === 2) for (const n of [12, 16, 19]) this.osc(hz(SONGS[this.world].root + n), 0.07, "sawtooth", 0.05, null, t, music); // the "pah"
+      if (s % 2 === 0) this.hiss(0.03, 0.08, 8200, "highpass", t, music);
+      if (s === 0 && energy > 1) this.hiss(0.4, 0.1, 6200, "highpass", t, music);
     } else if (kind === "bones") {
       if ([2, 3, 6, 10, 11, 14].includes(s)) this.osc(900 + (s % 4) * 260, 0.035, "triangle", 0.16, 700, t, music);
       if (s === 0 && energy > 1) this.osc(1240, 0.7, "sine", 0.03, 1180, t, music);
@@ -818,6 +842,9 @@ export class SoundFX {
     } else if (kind === "mandolin") {
       for (let i = 0; i < 4; i++) this.osc(freq * (i % 2 ? 1.004 : 1), 0.11, "triangle", 0.15 - i * 0.02, null, t + i * 0.062, music);
       this.osc(freq * 2, 0.05, "sawtooth", 0.03, null, t, music);
+    } else if (kind === "calliope") {
+      this.osc(freq, dur * 1.2, "square", 0.045, freq * 1.012, t, music);
+      this.osc(freq * 2.01, dur * 1.2, "sine", 0.07, freq * 1.99, t, music);
     } else if (kind === "reed") {
       this.osc(freq * 0.97, dur * 1.6, "sawtooth", 0.05, freq, t, music);
       this.osc(freq, dur * 1.6, "square", 0.03, null, t, music);
@@ -868,7 +895,7 @@ export class SoundFX {
     // The tune comes in with the full band, and rests every other phrase until the boss.
     const riff = song.riffs[bar % song.riffs.length];
     if (riff[s] >= 0 && (song.whole || energy === 3 || (energy === 2 && bar % 8 < 6) || (energy === 0 && bar % 4 >= 2))) {
-      this.lead(song.lead, hz(song.root + penta(riff[s], song.scale) + 24), t, dur);
+      this.lead(song.lead, hz(song.root + (song.semitones ? riff[s] : penta(riff[s], song.scale)) + 24), t, dur);
     }
     if (energy >= 2 && s === 8 && bar % 4 === 3) this.sing(hz(root + 24), dur * 2.5, "eh", 0.13, t, this.music, hz(root + 19));
     if ((giant || energy === 3) && s % 2 === 0) this.osc(hz(root + 24 + [0, 7, 12, 19][(s >> 1) % 4]), dur, "square", 0.025, null, t, this.music);

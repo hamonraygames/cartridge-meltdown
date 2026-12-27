@@ -366,5 +366,55 @@ export const MOVES = {
     e.squash = 1.5;
     fx.spawnParticles(e.x, e.y + e.r, "#e63a2a", 6, 150);
     sfx.boing();
+  },
+
+  // Half its air is gone: off it goes.
+  twisty(e, dt, { sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.7) * 34;
+    if (e.hp > e.maxHp * 0.55 && e.holdTimer > 0.1) return;
+    Object.assign(e, { stage: "SWOOP", slotY: inside(e.y, 80), phase: 0, waveAmp: 70, waveFreq: 9, exitVx: -240 });
+    sfx.raspberry();
+  },
+
+  seal(e, dt, { combat, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 20;
+    e.wait = (e.wait ?? 0.9 + e.phase * 0.7) - dt;
+    if (e.wait > 0) return;
+    e.wait = 2.5;
+    e.squash = 1.4;
+    combat.addEnemyBullet({ x: e.x - 24, y: e.y - e.r * 1.5, vx: -e.bulletSpeed, vy: random() < 0.5 ? 215 : -215, r: 14, bouncesLeft: 6, model: "beach_ball" });
+    sfx.arf();
+  },
+
+  kaboomer(e, dt, ctx) {
+    const { state: s, fx, sfx } = ctx;
+    e.wait = (e.wait ?? 1.4 + e.phase * 0.9) - dt;
+    if (e.wait > 0.5) e.y += (inside(s.player.y, 40) - e.y) * Math.min(1, dt * 1.6);
+    else if (!e.lit) {
+      e.lit = true;
+      sfx.laserWarn();
+    }
+    if (e.wait > 0) return;
+    e.wait = 2.5;
+    e.lit = false;
+    e.squash = 1.6;
+    e.knockX = 26;
+    spawnMinion(ctx, { archetype: "giggles", stage: "SWOOP", x: e.x - 40, y: e.y, hp: e.maxHp * 0.25, r: 18, exitVx: -430, formationId: e.formationId });
+    fx.spawnRing(e.x - 40, e.y, 8, 70, "#ffd23f", 0.25);
+    fx.spawnParticles(e.x - 40, e.y, "#ffffff", 12, 220);
+    sfx.bigBoom(1);
+    sfx.whee();
+  },
+
+  pie_eyes(e, dt, { state: s, combat, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.6) * 22;
+    e.wait = (e.wait ?? 0.9 + e.phase * 0.6) - dt;
+    if (e.wait > 0) return;
+    e.pies ||= 3;
+    const speed = e.bulletSpeed * 1.25;
+    combat.addEnemyBullet({ x: e.x - 20, y: e.y - 20, vx: -speed, vy: (s.player.y - e.y + 20) * speed / (e.x - 20 - s.player.x), r: 12, model: "pie" });
+    e.squash = 1;
+    e.wait = --e.pies ? 0.55 : 2.4;
+    sfx.slip();
   }
 };

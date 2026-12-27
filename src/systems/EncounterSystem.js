@@ -1349,6 +1349,27 @@ export class EncounterSystem {
         }
         sfx.boing();
       }
+    } else if (t === "honkleberry") {
+      if (patternIdx % 2 === 0) {
+        // Everybody out! A clown on your row, and bouncing balls.
+        boss.attackStepTimer = 0.85 / paceMult;
+        if (boss.attackTick % 2 === 0) {
+          spawnMinion(this.ctx, { archetype: "giggles", stage: "SWOOP", x: boss.x - 40, y: p.y, hp: 1, r: 18, waveAmp: 30, waveFreq: 3, exitVx: -260 });
+          sfx.whee();
+        } else {
+          for (const vy of [-215, 215]) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y - 40, vx: -speedBase * 0.9, vy, r: 14, bouncesLeft: 6, model: "beach_ball" });
+          sfx.honk();
+        }
+      } else {
+        // Pie fight.
+        boss.attackStepTimer = 0.8 / paceMult;
+        const slope = (p.y - boss.y) / (boss.x - 60 - p.x);
+        for (const dy of boss.attackTick % 2 ? [-0.24, 0.24] : [0]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase * 1.1, vy: (slope + dy) * speedBase * 1.1, r: 12, model: "pie" });
+        }
+        if (boss.attackTick % 4 === 3) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
+        sfx.slip();
+      }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {
         boss.attackStepTimer = 0.74 / paceMult;

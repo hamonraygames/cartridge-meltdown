@@ -8,6 +8,7 @@ import { World, WORLDS } from "./World.js";
 import { swayAt, createSway } from "../systems/springs.js";
 import { buddySpot } from "../systems/CombatSystem.js";
 import { DEATH_TIME } from "../systems/BossDeaths.js";
+import { CLOWNS, clownAt } from "../systems/BossTricks.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { GANG } from "../systems/Funny.js";
 import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
@@ -274,7 +275,7 @@ function merge(group) {
 }
 
 // In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
-const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don"];
+const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry"];
 function dressUp(root) {
   const eyes = root.getObjectByName(`${root.name}__eyes`);
   if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
@@ -616,7 +617,7 @@ export class Scene3D {
       const { entities, encounter } = state;
       const frozen = state.combat.freeze > 0;
       this.each(entities.enemies, (e) => this.enemy(e, frozen));
-      if (encounter.boss) this.each([encounter.boss], (b) => this.boss(b, frozen));
+      if (encounter.boss) this.each([encounter.boss], (b) => this.boss(b, frozen, state.player));
       this.each(entities.enemyBullets, (b) => this.enemyBullet(b));
       this.each(entities.playerBullets, (b) => this.playerBullet(b));
       this.each(entities.tumblers, (t) => this.tumbler(t));
@@ -726,6 +727,18 @@ export class Scene3D {
     if (e.archetype === "donut") look.rot = e.loop ? -e.loop * Math.PI * 4 : Math.min(0, e.wait - 0.6);
     if (e.archetype === "dough" && e.r > e.small * 1.75) look.rot += Math.sin(this.time * 45) * 0.08;
     if (e.archetype === "spider") this.put(GEO.box, "#e9e4ff", x, e.y / 2 - 40, -6, 2.4, e.y + 80, 2.4, { glow: 0.4 });
+    if (e.archetype === "twisty" && e.stage === "SWOOP") {
+      look.rot = -e.phase * 9;
+      look.sx = -(0.7 + Math.sin(this.time * 50) * 0.15);
+    }
+    if (e.archetype === "seal" && (e.wait ?? 1) < 2) this.model("beach_ball", x - e.r * 0.95, e.y - e.r * 1.75, 4, 15, { rot: this.time * 5 });
+    if (e.archetype === "kaboomer" && e.lit) this.batch.halo.add("#ff7a1f", x + e.r * 0.7, e.y - e.r, 30, 26 + Math.sin(this.time * 50) * 10);
+    if (e.archetype === "pie_eyes") {
+      for (let i = 0; i < (e.pies || 3); i++) {
+        const a = this.time * 4 + (i / 3) * Math.PI * 2;
+        this.model("pie", x + Math.cos(a) * e.r * 1.4, e.y - e.r * 1.5 + Math.sin(a) * e.r * 0.8, 24, 12, { rot: a });
+      }
+    }
     if (e.archetype === "cobra") {
       look.rot = 0;
       this.foe("cobra_neck", x, e.y, 0, e.r * 1.25, 0);
@@ -869,7 +882,7 @@ export class Scene3D {
     }
   }
 
-  boss(boss, frozen) {
+  boss(boss, frozen, player) {
     if (boss.gone) return;
     const { dx = 0, dy = 0, sx = 1, sy = 1, rot = 0, yaw = 0 } = boss.pose || {};
     const x = boss.x + dx;
@@ -937,6 +950,7 @@ export class Scene3D {
     if (trick?.kind === "jars") this.jars(trick, x, GAME_H / 2 + 30);
     if (trick?.kind === "stack") this.pancakes(trick, x - 14, y - r * 2);
     if (trick?.kind === "pet") this.cat(trick, x - 225, y + 30);
+    if (trick?.kind === "tower") this.tower(trick, player, x, y);
     if (trick) return;
 
     // Shielded: a bubble. Weak: dizzy stars.
@@ -965,6 +979,17 @@ export class Scene3D {
     const start = 92;
     this.model("pancake", x + offset, start + (land - start) * drop * drop, 40, size, { rot: drop ? 0 : -offset * 0.002 });
     for (let i = 0; i < 3 - misses; i++) this.model("pancake", x - 330 + i * 52, 112, 40, 20);
+  }
+
+  tower(trick, p, x, y) {
+    for (let i = 1; i <= trick.clowns; i++) {
+      const at = clownAt(trick, p, i);
+      this.foe("giggles", at.x, at.y, 20 + i, 23, 0, { sx: i % 2 ? -1 : 1, rot: trick.lean * 0.12 * i, blink: i });
+    }
+    if (trick.jump < 0 || trick.clowns === CLOWNS) return;
+    const top = clownAt(trick, p, trick.clowns + 1);
+    const k = trick.jump;
+    this.foe("giggles", x + (top.x - x) * k, y + (top.y - y) * k - Math.sin(k * Math.PI) * 90, 60, 23, 0, { rot: -k * Math.PI * 4 });
   }
 
   cat({ mood, pat, pats, wait }, x, y) {
@@ -1003,10 +1028,11 @@ export class Scene3D {
 
   // Red spikes hurt. Gold coins can be flipped back.
   enemyBullet(b) {
-    const { spike, halo } = this.batch;
+    const { spike, halo, ring } = this.batch;
     const mode = b.hitFlash > 0 ? "flash" : "";
     if (b.model && !b.isParryOrb) {
       halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.8);
+      ring.add("#ff1f4a", b.x, b.y, 16, b.r * 1.45);
       this.model(b.model, b.x, b.y, 18, b.r * 1.3, { rot: this.time * 5 });
       return;
     }

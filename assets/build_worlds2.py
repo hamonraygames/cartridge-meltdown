@@ -338,6 +338,282 @@ for x in (0.26, 0.5):
     turn([slab(rack, mat("#b98a52", 0.8), 0.14, 0.4, 0.08, (x, -0.25, 1.62))], (x, -0.25, 1.62), (0, 0.4 if x > 0.3 else -0.4, 0))
 slab(rack, mat("#8a5a34", 0.7), 0.7, 0.1, 0.3, (0.39, -0.1, 1.16))
 
-FOWL = "wiseguy stool_pigeon violin meatball al_dente don"
+# ---------------------------------------------------------------- the big flop
+RAINBOW = ["#ff4f6a", "#ff9a2e", "#ffe04a", "#4fd87a", "#3fa8ff", "#a86cff"]
+sky, sun_, cream = mat("#3fa8ff", 0.4), mat("#ffd23f", 0.45), mat("#fff4dc", 0.6)
+nose = mat("#ff2f45", 0.12)
 
-finish("worlds2.glb", full=["don"], icons=FOWL.split())
+
+def wig(root, at, k, colors):
+    """A row of curls from ear to ear, over the top."""
+    x, y, z = at
+    for i, c in enumerate(colors):
+        a = math.pi * (1.06 - 1.12 * i / (len(colors) - 1))
+        for dy in (-0.2, 0.22):
+            ball(root, mat(c, 0.8), (x + math.cos(a) * 0.6 * k, y + dy * k, z + math.sin(a) * 0.5 * k), (0.27 * k, 0.28 * k, 0.27 * k), 0.05)
+
+
+def ruff(root, at, r, colors, n=12):
+    for i in range(n):
+        a = i / n * math.tau
+        ball(root, mat(colors[i % len(colors)], 0.7), (at[0] + math.cos(a) * r, at[1] + math.sin(a) * r * 0.9, at[2]), (r * 0.3, r * 0.3, r * 0.2), sub=2)
+
+
+def drum(root, material, x, z0, z1, r0, r1):
+    """Flat on top."""
+    tube(root, material, [(x, 0, z0), (x, 0, z1), (x, 0, z1 + 0.01)], [r0, r1, 0.01], 26, caps=False)
+
+
+def smile(root, x, y, z, w, r):
+    curve(root, nose, [(x - w, y + 0.05, z + w * 0.5), (x - w * 0.5, y, z), (x + w * 0.5, y, z), (x + w, y + 0.05, z + w * 0.5)], r)
+
+
+def dots(root, at, size, color, spots, r):
+    """Spots on the near side of a ball. spots: (turn, height), in radians."""
+    for a, b in spots:
+        n = Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)))
+        d = ball(root, mat(color, 0.6), [at[i] + n[i] * size[i] for i in range(3)], (r, 0.03, r), sub=2)
+        d.rotation_euler = (-b, 0, a)
+
+
+giggles = empty("giggles")
+ball(giggles, sky, (-0.06, 0, -0.36), (0.72, 0.62, 0.56))
+dots(giggles, (-0.06, 0, -0.36), (0.72, 0.62, 0.56), "#ffe04a", ((-0.9, 0.1), (-0.3, -0.35), (0.35, 0.12), (0.9, -0.2), (0.1, -0.8)), 0.12)
+ruff(giggles, (0.02, 0, 0.04), 0.54, ["#fff4dc", "#ff4f6a"])
+ball(giggles, mat("#ffe07a", 0.55), (0.08, 0, 0.42), (0.6, 0.55, 0.52), 0.02)
+wig(giggles, (0.02, 0.04, 0.46), 1.0, RAINBOW)
+ball(giggles, white, (0.3, -0.36, 0.2), (0.36, 0.2, 0.2))
+smile(giggles, 0.3, -0.57, 0.16, 0.2, 0.045)
+eyes(giggles, (0.26, -0.46, 0.5), ((-0.2, 0.2), (0.21, 0.19)), iris="#3a7ae0", frown=-0.1, brow_up=1.35)
+ball(giggles, nose, (0.42, -0.62, 0.32), (0.16, 0.16, 0.16))
+tube(giggles, mat("#a86cff", 0.5), [(0.06, 0, 0.98), (0.0, 0, 1.4)], [0.24, 0.03], 14, caps=False)
+ball(giggles, sun_, (0.0, 0, 1.42), (0.1, 0.1, 0.1), sub=2)
+for x in (-0.3, 0.26):  # size 48
+    fuse(giggles, nose, [((x, -0.2, -0.98), (0.2, 0.2, 0.13)), ((x + 0.24, -0.24, -0.98), (0.2, 0.19, 0.15))], 0.05)
+wings(giggles, -0.4, 0.58, -0.2, [(0.2, 0.12), (-0.2, 0.28), (-0.66, 0.24), (-0.54, 0.02), (-0.7, -0.16), (-0.26, -0.26), (0.12, -0.16)], "#ffd23f", 0.16)
+
+twisty = empty("twisty")  # a balloon dog
+pop = mat("#ff5fae", 0.08)
+def sausage(a, b, r):
+    a, b = Vector(a), Vector(b)
+    tube(twisty, pop, [a.lerp(b, t) for t in (0.02, 0.2, 0.5, 0.8, 0.98)], [r * 0.4, r * 0.92, r, r * 0.92, r * 0.4], 14)
+sausage((-0.62, 0, 0.06), (0.36, 0, 0.1), 0.3)
+sausage((0.36, 0, 0.1), (0.5, 0, 0.62), 0.2)
+sausage((0.42, 0, 0.74), (1.24, 0, 0.6), 0.3)
+for s_ in (-1, 1):
+    sausage((0.42, s_ * 0.14, 0.72), (0.12, s_ * 0.34, 1.34), 0.2)
+    sausage((0.36, s_ * 0.18, 0.02), (0.5, s_ * 0.26, -0.86), 0.21)
+    sausage((-0.6, s_ * 0.18, 0.02), (-0.72, s_ * 0.26, -0.86), 0.21)
+sausage((-0.66, 0, 0.12), (-0.98, 0, 0.66), 0.17)
+ball(twisty, pop, (-1.03, 0, 0.8), (0.13, 0.13, 0.15), sub=2)
+tube(twisty, pop, [(1.24, 0, 0.6), (1.36, 0, 0.58)], [0.04, 0.12], 10, caps=False)  # the knot is its nose
+eyes(twisty, (0.74, -0.24, 0.92), ((-0.18, 0.2), (0.2, 0.19)), iris="#7a3fd0", frown=0.07, brow_up=1.35)
+for x, z in ((-0.36, 0.26), (0.7, 0.62), (0.44, -0.3)):
+    ball(twisty, white, (x, -0.26, z), (0.11, 0.03, 0.05), sub=2)
+
+seal = empty("seal")
+skin, tub = mat("#7f8fc0", 0.25), mat("#ff4f6a", 0.5)
+fuse(seal, skin, [((-0.34, 0, -0.26), (0.62, 0.5, 0.4)), ((0.06, 0, 0.02), (0.44, 0.44, 0.52)), ((0.24, 0, 0.5), (0.38, 0.38, 0.4)), ((0.52, 0, 0.62), (0.26, 0.26, 0.22)), ((-0.96, 0, -0.18), (0.3, 0.16, 0.14)), ((-1.14, 0, 0.06), (0.16, 0.3, 0.18))], 0.05)
+ball(seal, mat("#c6d2ee", 0.4), (0.16, -0.24, -0.04), (0.28, 0.24, 0.4))
+ruff(seal, (0.14, 0, 0.26), 0.42, ["#ffe04a", "#fff4dc"], 11)
+ball(seal, ink, (0.78, -0.02, 0.76), (0.1, 0.12, 0.09), sub=2)
+for dz in (0.02, -0.08):
+    curve(seal, white, [(0.62, -0.24, 0.6), (0.8, -0.46, 0.58 + dz * 2)], 0.02)
+eyes(seal, (0.34, -0.32, 0.72), ((-0.15, 0.18), (0.18, 0.17)), iris="#2b3a80", frown=-0.06, brow_up=1.35)
+drum(seal, tub, -0.1, -1.2, -0.62, 0.86, 0.68)
+for z, r in ((-1.18, 0.86), (-0.64, 0.7)):
+    flat_ring(seal, sun_, (-0.1, 0, z), r, 0.06)
+plate(seal, sun_, star(5, 0.45, 0.24), 0.06, (-0.1, -0.8, -0.92))
+wings(seal, 0.0, 0.42, -0.1, [(0.12, 0.08), (0.1, -0.2), (-0.2, -0.5), (-0.5, -0.56), (-0.34, -0.2), (-0.1, 0.12)][::-1], "#6f7fb2", 0.14)
+
+beach = empty("beach_ball")
+ball(beach, white, (0, 0, 0), (0.9, 0.9, 0.9))
+for i, c in enumerate(("#ff4f6a", "#3fa8ff", "#ffd23f")):
+    a = i / 3 * math.tau
+    for s_ in (-0.24, 0, 0.24):
+        curve(beach, mat(c, 0.3), [(math.cos(a + s_ * math.cos(b)) * math.cos(b) * 0.8, math.sin(a + s_ * math.cos(b)) * math.cos(b) * 0.8, math.sin(b) * 0.8) for b in (-1.45 + 2.9 * k / 8 for k in range(9))], 0.17)
+    for s_ in (-1, 1):
+        ball(beach, nose, (0, 0, s_ * 0.9), (0.2, 0.2, 0.07), sub=2)
+turn(beach.children, (0, 0, 0), (0.5, 0.4, 0))
+
+kaboom = empty("kaboomer")
+iron, trim_ = mat("#4a5fc8", 0.3), mat("#ffd23f", 0.35)
+barrel = [tube(kaboom, iron, [(-0.86, 0, 0), (-0.7, 0, 0), (0.1, 0, 0), (0.86, 0, 0), (1.04, 0, 0)], [0.4, 0.56, 0.52, 0.56, 0.62], 26, caps=False),
+          ball(kaboom, iron, (-0.8, 0, 0), (0.3, 0.46, 0.46)), ball(kaboom, trim_, (-1.12, 0, 0), (0.13, 0.13, 0.13), sub=2),
+          tube(kaboom, trim_, [(0.9, 0, 0), (1.1, 0, 0)], [0.62, 0.66], 26, caps=False), tube(kaboom, ink, [(1.06, 0, 0), (1.09, 0, 0)], [0.54, 0.5], 24),
+          tube(kaboom, trim_, [(-0.42, 0, 0), (-0.28, 0, 0)], [0.57, 0.56], 26, caps=False)]
+turn(barrel, (0, 0, 0), (0, -0.16, 0))
+eyes(kaboom, (0.3, -0.52, 0.2), ((-0.25, 0.23), (0.25, 0.22)), lid="#33449a", iris="#ff7a2a", frown=0.12)
+curve(kaboom, ink, [(0.1, -0.54, -0.2), (0.3, -0.57, -0.14), (0.52, -0.54, -0.2)], 0.04)
+curve(kaboom, cream, [(-0.62, 0, 0.42), (-0.7, 0, 0.66), (-0.54, 0, 0.8)], 0.04)
+for x, r in ((-0.34, 0.5),):
+    disc(kaboom, mat("#ff4f6a", 0.45), r, 0.14, (x, -0.62, -0.5))
+    turn([ring(kaboom, trim_, (x, -0.66, -0.5), r, 0.07)], (x, 0, 0), (0, 0, 0))
+    plate(kaboom, trim_, star(5, 0.45, r * 0.62), 0.06, (x, -0.74, -0.5))
+    ball(kaboom, white, (x, -0.8, -0.5), (0.09, 0.05, 0.09), sub=2)
+tube(kaboom, mat("#ff4f6a", 0.45), [(0.34, 0, -0.4), (0.56, 0, -0.96)], [0.2, 0.14], 12)
+slab(kaboom, trim_, 0.7, 0.12, 0.6, (0.56, 0, -0.98))
+
+juggler = empty("pie_eyes")  # on one wheel
+fuse(juggler, white, [((-0.02, 0, -0.1), (0.5, 0.44, 0.48)), ((0.1, 0, 0.34), (0.26, 0.26, 0.3)), ((-0.5, 0, -0.1), (0.24, 0.2, 0.14))], 0.05)
+for z, r in ((-0.38, 0.45), (-0.16, 0.51), (0.06, 0.48)):
+    flat_ring(juggler, mat("#e0384a", 0.6), (-0.02, 0, z), r * 0.98, 0.06)
+ball(juggler, white, (0.14, 0, 0.7), (0.46, 0.42, 0.4))
+eyes(juggler, (0.26, -0.36, 0.78), ((-0.2, 0.23), (0.22, 0.22)), iris="#1fae8a", frown=-0.13, brow_up=1.35)
+tube(juggler, orange, [(0.4, -0.2, 0.6), (0.72, -0.26, 0.58), (1.04, -0.28, 0.5)], [0.2, 0.17, 0.1], 14)
+ball(juggler, nose, (0.52, -0.34, 0.74), (0.13, 0.13, 0.13))
+ball(juggler, mat("#3a3560", 0.5), (0.08, 0, 1.1), (0.34, 0.34, 0.26))
+flat_ring(juggler, mat("#3a3560", 0.5), (0.08, 0, 1.03), 0.36, 0.07)
+curve(juggler, mat("#4fae5a", 0.6), [(0.12, -0.3, 1.14), (0.18, -0.32, 1.44)], 0.025)
+for i in range(5):  # daisy
+    ball(juggler, white, (0.18 + math.cos(i * math.tau / 5) * 0.11, -0.33, 1.48 + math.sin(i * math.tau / 5) * 0.11), (0.075, 0.04, 0.075), sub=2)
+ball(juggler, sun_, (0.18, -0.37, 1.48), (0.06, 0.04, 0.06), sub=2)
+slab(juggler, nose, 0.5, 0.12, 0.3, (0, 0, -0.6))
+cylinder(juggler, chrome, (0, 0, -0.9), 0.05, 0.3, sides=8)
+ring(juggler, ink, (0, 0, -1.02), 0.38, 0.085)
+ring(juggler, chrome, (0, 0, -1.02), 0.28, 0.03)
+for i in range(4):
+    a = i / 4 * math.pi
+    curve(juggler, chrome, [(math.cos(a) * 0.3, 0, -1.02 + math.sin(a) * 0.3), (-math.cos(a) * 0.3, 0, -1.02 - math.sin(a) * 0.3)], 0.018, 5)
+for y, dx, dz in ((-0.2, 0.16, 0.06), (0.2, -0.16, -0.06)):
+    tube(juggler, orange, [(0.06, y, -0.5), (0.24, y, -0.8), (dx, y, -1.02 + dz)], [0.07, 0.06, 0.06], 8)
+    ball(juggler, orange, (dx + 0.08, y, -1.04 + dz), (0.17, 0.09, 0.06), sub=2)
+wings(juggler, -0.1, 0.44, 0.04, [(0.12, -0.1), (0.18, 0.14), (0.0, 0.56), (-0.22, 0.72), (-0.3, 0.5), (-0.42, 0.46), (-0.3, 0.1), (-0.12, -0.12)], "#ffffff", 0.14)
+
+honk = empty("honkleberry")
+paint, spot = mat("#ff4358", 0.2), "#ffe04a"
+fuse(honk, paint, [((0.1, 0, -0.5), (1.24, 0.66, 0.42)), ((-0.1, 0, -0.16), (0.86, 0.62, 0.42)), ((0.96, 0, -0.42), (0.42, 0.6, 0.34))], 0.07)
+for x, z, r in ((-0.86, -0.44, 0.13), (-0.46, -0.74, 0.1), (0.62, -0.26, 0.12), (0.28, -0.78, 0.11), (1.16, -0.62, 0.1)):
+    ball(honk, mat(spot, 0.5), (x, -0.63 + abs(x) * 0.12, z), (r, 0.07, r), sub=2)
+slab(honk, chrome, 0.34, 0.12, 1.2, (1.36, 0, -0.78))
+slab(honk, chrome, 0.3, 0.12, 1.1, (-1.12, 0, -0.78))
+ball(honk, glow("#fff2a0"), (1.3, -0.36, -0.36), (0.14, 0.18, 0.18), sub=2)
+for x in (-0.66, 0.78):
+    ring(honk, ink, (x, -0.58, -0.94), 0.27, 0.13)
+    disc(honk, sun_, 0.17, 0.12, (x, -0.66, -0.94))
+    ball(honk, nose, (x, -0.74, -0.94), (0.07, 0.05, 0.07), sub=2)
+for x, c in ((-0.52, "#4fd87a"), (0.1, "#3fa8ff")):  # there is always room for two more
+    slab(honk, mat("#bfeaff", 0.1), 0.5, 0.4, 0.06, (x, -0.62, -0.18))
+    ball(honk, mat("#ffe07a", 0.5), (x, -0.64, -0.2), (0.2, 0.07, 0.17), sub=2)
+    ball(honk, nose, (x + 0.04, -0.72, -0.22), (0.06, 0.05, 0.06), sub=2)
+    for s_ in (-1, 1):
+        ball(honk, ink, (x + s_ * 0.09, -0.7, -0.14), (0.028, 0.02, 0.05), sub=2)
+        ball(honk, mat(c, 0.8), (x + s_ * 0.2, -0.65, -0.1), (0.08, 0.06, 0.09), sub=2)
+ball(honk, mat("#7a5fe0", 0.6), (-0.06, 0, 0.18), (0.72, 0.6, 0.42))
+ruff(honk, (0.0, 0, 0.42), 0.66, ["#fff4dc", "#ffd23f", "#4fd87a"], 15)
+ball(honk, white, (0.06, 0, 0.98), (0.72, 0.66, 0.62), 0.02)
+for s_, x in ((-1, -0.62), (1, 0.7)):
+    for dx, dz, r in ((0, 0, 0.27), (0.2, 0.18, 0.24), (0.22, -0.14, 0.22), (0.02, 0.28, 0.2)):
+        ball(honk, mat("#3fd07a", 0.8), (x + s_ * dx, 0.0, 1.08 + dz), (r, r * 1.1, r), 0.06)
+ball(honk, cream, (0.3, -0.42, 0.7), (0.44, 0.26, 0.24))
+smile(honk, 0.3, -0.7, 0.64, 0.27, 0.06)
+for dx in (-0.12, 0.12):  # goofy teeth
+    slab(honk, white, 0.17, 0.17, 0.06, (0.3 + dx * 0.75, -0.71, 0.56))
+eyes(honk, (0.24, -0.6, 1.14), ((-0.26, 0.26), (0.27, 0.22)), iris="#ff7a2a", frown=-0.09, brow_up=1.35)
+ball(honk, nose, (0.4, -0.84, 0.88), (0.23, 0.23, 0.23))
+for x, h in ((-0.12, 0.2), (0.06, 0.28), (0.24, 0.2)):
+    ball(honk, red, (x, 0.02, 1.58 + h * 0.3), (0.13, 0.12, h), sub=2)
+cylinder(honk, mat("#5a48c0", 0.5), (-0.36, -0.1, 1.5), 0.17, 0.3)
+flat_ring(honk, mat("#5a48c0", 0.5), (-0.36, -0.1, 1.5), 0.24, 0.05)
+flat_ring(honk, sun_, (-0.36, -0.1, 1.56), 0.17, 0.03)
+tube(honk, brass, [(0.72, -0.62, 0.12), (1.0, -0.66, 0.16), (1.3, -0.7, 0.22)], [0.05, 0.07, 0.24], 16, caps=False)  # honk
+ball(honk, ink, (0.64, -0.62, 0.1), (0.15, 0.13, 0.13), sub=2)
+tube(honk, sun_, [(-0.9, -0.5, -0.1), (-1.2, -0.7, 0.06), (-1.36, -0.72, -0.1)], [0.1, 0.09, 0.08], 10)  # whose leg is that?
+fuse(honk, nose, [((-1.4, -0.74, -0.18), (0.13, 0.14, 0.12)), ((-1.58, -0.76, -0.1), (0.15, 0.14, 0.15))], 0.04)
+wings(honk, -0.5, 0.66, 0.26, [(0.2, 0.1), (-0.16, 0.3), (-0.7, 0.34), (-0.6, 0.1), (-0.8, -0.06), (-0.3, -0.2), (0.12, -0.14)], "#ffffff", 0.18)
+
+# scenery, base at z=0
+stand = empty("bleachers")
+crowd = random.Random(2)
+for row in range(3):
+    slab(stand, mat("#3f7fd0" if row % 2 else "#e8485a", 0.7), 3.6, 0.5, 0.6, (0, row * 0.55, 0.25 + row * 0.5))
+    for i in range(7):
+        x, y, z = -1.5 + i * 0.5 + row % 2 * 0.12, row * 0.55 - 0.1, 0.72 + row * 0.5 + crowd.uniform(-0.05, 0.06)
+        ball(stand, mat(crowd.choice(["#ffe07a", "#ffffff", "#ffb35a", "#8fd0ff", "#ff9fc0"]), 0.7), (x, y, z), (0.2, 0.19, 0.26), sub=2)
+        tube(stand, orange, [(x, y - 0.18, z + 0.04), (x, y - 0.32, z)], [0.06, 0.01], 6, caps=False)
+        for s_ in (-1, 1):
+            ball(stand, ink, (x + s_ * 0.08, y - 0.17, z + 0.12), (0.028, 0.02, 0.04), sub=1)
+
+pole = empty("tent_pole")
+for i in range(12):
+    cylinder(pole, mat("#ff4f6a" if i % 2 else "#fff4dc", 0.6), (0, 0, i * 0.5), 0.13, 0.5, sides=14)
+flat_ring(pole, sun_, (0, 0, 0.08), 0.24, 0.1)
+for s_ in (-1, 1):
+    rope_ = [(s_ * k * 0.6, -0.05, 4.8 - 0.9 * (1 - (1 - k / 5) ** 2) - 0.0) for k in range(6)]
+    curve(pole, cream, rope_, 0.025, 5)
+    for k in range(5):
+        (x0, _, z0), (x1, _, z1) = rope_[k], rope_[k + 1]
+        plate(pole, mat(RAINBOW[(k * 2 + (s_ > 0)) % 6], 0.7), [(-0.17, 0.0), (0.17, 0.0), (0, -0.42)][::-1], 0.04, ((x0 + x1) / 2, -0.06, (z0 + z1) / 2))
+
+hoop = empty("fire_hoop")
+cylinder(hoop, chrome, (0, 0, 0), 0.07, 0.9)
+flat_ring(hoop, tub, (0, 0, 0.08), 0.5, 0.1)
+ring(hoop, sun_, (0, 0, 1.75), 0.84, 0.1)
+for i in range(14):
+    a = i / 14 * math.tau
+    h = 0.36 + (i * 5 % 3) * 0.08
+    tube(hoop, glow("#ff9a2e" if i % 2 else "#ffd23f"), [(math.cos(a) * 0.9, -0.03, 1.75 + math.sin(a) * 0.9), (math.cos(a) * 1.0, -0.03, 1.8 + math.sin(a) * 0.98 + h * 0.4), (math.cos(a) * 0.98, -0.03, 1.8 + math.sin(a) * 0.98 + h)], [0.1, 0.11, 0.01], 8)
+
+swing = empty("trapeze")
+for x in (-0.6, 0.6):
+    curve(swing, cream, [(x, 0, 0.0), (x * 0.94, 0, 3.4)], 0.03, 6)
+curve(swing, wood, [(-0.74, 0, 0), (0.74, 0, 0)], 0.06)
+for s_ in (-1, 1):  # holding on by its feet
+    tube(swing, orange, [(s_ * 0.18, -0.02, 0.02), (s_ * 0.16, 0, -0.4)], [0.06, 0.06], 8)
+    plate(swing, sun_, [(0, 0.1), (s_ * 0.5, -0.2), (s_ * 0.42, -0.36), (0, -0.16)][::-s_], 0.1, (s_ * 0.34, 0, -0.76))
+ball(swing, sun_, (0, 0, -0.74), (0.42, 0.38, 0.42))
+ball(swing, nose, (0, -0.02, -0.52), (0.4, 0.37, 0.18))
+ball(swing, sun_, (0, 0, -1.22), (0.32, 0.3, 0.3))
+tube(swing, orange, [(0, -0.26, -1.18), (0, -0.46, -1.14)], [0.09, 0.01], 8, caps=False)
+for s_ in (-1, 1):
+    ball(swing, white, (s_ * 0.12, -0.25, -1.3), (0.1, 0.05, 0.11), sub=2)
+    ball(swing, ink, (s_ * 0.12, -0.3, -1.32), (0.045, 0.03, 0.055), sub=2)
+
+cart = empty("popcorn_cart")
+slab(cart, tub, 1.5, 0.8, 0.8, (0, 0, 0.8))
+slab(cart, mat("#d8f4ff", 0.12), 1.3, 0.9, 0.7, (0, 0, 1.62))
+for i in range(16):
+    ball(cart, mat("#fff0b0" if i % 3 else "#ffd97a", 0.8), (-0.52 + (i % 8) * 0.15, -0.37, 1.3 + (i // 8) * 0.15 + (i % 3) * 0.04), (0.11, 0.06, 0.1), 0.04, sub=2)
+for i in range(7):
+    tube(cart, mat("#ff4f6a" if i % 2 else "#fff4dc", 0.7), [(-0.78 + i * 0.26, 0.4, 2.3), (-0.78 + i * 0.26, -0.3, 2.26), (-0.78 + i * 0.26, -0.56, 2.08)], [0.14, 0.14, 0.13], 8)
+for s_ in (-1, 1):
+    curve(cart, sun_, [(s_ * 0.68, -0.36, 1.2), (s_ * 0.68, -0.36, 2.2)], 0.05)
+ring(cart, sun_, (0.36, -0.5, 0.42), 0.38, 0.07)
+for i in range(4):
+    a = i / 4 * math.pi
+    curve(cart, sun_, [(0.36 + math.cos(a) * 0.36, -0.5, 0.42 + math.sin(a) * 0.36), (0.36 - math.cos(a) * 0.36, -0.5, 0.42 - math.sin(a) * 0.36)], 0.03, 5)
+plate(cart, sun_, star(5, 0.45, 0.24), 0.05, (-0.36, -0.43, 0.84))
+cylinder(cart, wood, (-0.56, -0.3, 0), 0.07, 0.45, sides=8)
+
+bunch = empty("balloons")
+for i, (x, z, r) in enumerate(((-0.5, 2.3, 0.4), (0.46, 2.36, 0.42), (0.0, 2.8, 0.44), (-0.2, 1.86, 0.36), (0.5, 1.72, 0.34))):
+    y = -0.2 if i % 2 else 0.1
+    ball(bunch, mat(RAINBOW[i], 0.1), (x, y, z), (r, r, r * 1.16))
+    ball(bunch, white, (x - r * 0.35, y - r * 0.82, z + r * 0.45), (r * 0.16, 0.03, r * 0.22), sub=2)
+    curve(bunch, cream, [(x, y, z - r * 1.15), (x * 0.4, 0, 1.0), (0, 0, 0.3)], 0.018, 5)
+drum(bunch, tub, 0, 0, 0.3, 0.3, 0.2)
+
+podium = empty("podium")
+for z, r, c in ((0, 1.0, "#3f7fd0"), (0.55, 0.7, "#ff4f6a")):
+    drum(podium, mat(c, 0.6), 0, z, z + 0.55, r, r * 0.86)
+    for dz, k in ((0.05, 1.0), (0.52, 0.88)):
+        flat_ring(podium, sun_, (0, 0, z + dz), r * k, 0.05)
+    for i in (-1, 0, 1):
+        turn([plate(podium, cream, star(5, 0.45, r * 0.2), 0.05, (0, -r * 0.95, z + 0.28))], (0, 0, 0), (0, 0, i * 0.7))
+
+dive = empty("high_dive")
+for x in (-0.3, 0.3):
+    curve(dive, cream, [(x, 0, 0), (x, 0, 4.6)], 0.06)
+for i in range(11):
+    curve(dive, tub, [(-0.3, 0, 0.35 + i * 0.4), (0.3, 0, 0.35 + i * 0.4)], 0.04, 6)
+slab(dive, sun_, 1.5, 0.1, 0.6, (0.4, 0, 4.6))
+ball(dive, white, (0.96, 0, 4.98), (0.24, 0.23, 0.3))  # having second thoughts
+tube(dive, orange, [(1.14, -0.08, 5.04), (1.34, -0.1, 5.0)], [0.08, 0.01], 8, caps=False)
+ball(dive, ink, (1.06, -0.19, 5.12), (0.04, 0.03, 0.06), sub=2)
+tube(dive, mat("#3f7fd0", 0.5), [(1.24, 0, 0), (1.24, 0, 0.4)], [0.22, 0.28], 16, caps=False)  # into this
+drum(dive, mat("#8fe8ff", 0.1), 1.24, 0.3, 0.34, 0.26, 0.26)
+
+FOWL = "wiseguy stool_pigeon violin meatball al_dente don"
+FLOP = "giggles twisty seal kaboomer pie_eyes honkleberry"
+
+finish("worlds2.glb", full=["don", "honkleberry"], icons=[*FOWL.split(), *FLOP.split()])

@@ -18,7 +18,8 @@ const LOOSE = {
   dead_tree: [0.14, 0.05], pumpkin: [0.04, 0.2], grave: [0.05, 0.06], fence: [0.1, 0.04], castle: [0.02, 0.03],
   camel: [0.05, 0.12], obelisk: [0.04, 0.03], brazier: [0.05, 0.12], pillar: [0.02, 0.04], colossus: [0, 0.03],
   layer_cake: [0.05, 0.12], lollipop: [0.16, 0.06], oven: [0.02, 0.1], mixer: [0.04, 0.1], milk: [0.08, 0.14], candy_jar: [0.05, 0.14],
-  stage: [0.03, 0.03], bar: [0.02, 0.05], booth: [0.03, 0.12], aquarium: [0.03, 0.1], upright: [0.04, 0.12], coat_rack: [0.14, 0.06]
+  stage: [0.03, 0.03], bar: [0.02, 0.05], booth: [0.03, 0.12], aquarium: [0.03, 0.1], upright: [0.04, 0.12], coat_rack: [0.14, 0.06],
+  bleachers: [0.01, 0.12], tent_pole: [0.02, 0.01], fire_hoop: [0.08, 0.08], popcorn_cart: [0.05, 0.15], balloons: [0.25, 0.05], podium: [0.02, 0.1], high_dive: [0.08, 0.02]
 };
 const RIGID = [0, 0];
 
@@ -211,6 +212,33 @@ export const WORLDS = [
       ["portrait", -820, 80, [-450, 460, 1330], { lift: 440, speed: 0.85 }], ["tiffany", -800, 95, [-820, -80, 700, 1420], { lift: 560, sway: 0.05 }],
       ["upright", -640, 100, [-560, 1180]], ["coat_rack", -560, 95, [120, 1560]],
       ["aquarium", -450, 74, [-160, 860]], ["booth", -340, 72, [-900, 420, 1330]]
+    ]
+  },
+  {
+    sky: ["#f7a93c", "#ffd873", "#fff1c4"], fog: "#ffe09a", rim: "#e08a2e",
+    flakes: ["#ff7fa8", 0.4, 1.2],
+    disc: null, light: ["#fff4d8", 2.2, "#fff0d0", "#d9a060", 1.4],
+    ground(ctx) {
+      ctx.fillStyle = "#e8bd78";
+      ctx.fillRect(0, 0, 512, 512);
+      blotches(ctx, ["#dcae68", "#f2cd90"], 26, 30, 90);
+      blotches(ctx, ["#c99a58", "#fff0cc"], 30, 3, 7);
+    },
+    paint(ctx) {
+      ctx.fillStyle = "#ff8a3c50";
+      for (let i = -9; i < 9; i++) {
+        ctx.beginPath();
+        ctx.moveTo(256, -90);
+        ctx.lineTo(256 + i * 110, 512);
+        ctx.lineTo(256 + i * 110 + 55, 512);
+        ctx.fill();
+      }
+    },
+    props: [
+      ["bleachers", -820, 135, [-1250, -420, 420, 1300], { speed: 0.8 }], ["tent_pole", -760, 165, [-900, 950], { speed: 0.85 }],
+      ["trapeze", -640, 88, [-350, 620, 1500], { lift: 470, sway: 0.16 }], ["high_dive", -580, 100, [-620, 1200]],
+      ["fire_hoop", -500, 88, [240, 1650]], ["popcorn_cart", -470, 74, [-250, 800]],
+      ["balloons", -400, 66, [-820, 480, 1420], { sway: 0.05 }], ["podium", -340, 60, [60, 1080]]
     ]
   }
 ];

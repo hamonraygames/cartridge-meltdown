@@ -9,6 +9,7 @@
 //   pharaoh         wraps himself up and spins into a sandstorm
 //   chef            rises like a souffle, then sinks with a sigh
 //   don             says goodbye. Several times
+//   honkleberry     the car falls apart, and they are still coming out
 import { nextReview } from "./Funny.js";
 import { GAME_W, GAME_H } from "../config.js";
 
@@ -85,6 +86,21 @@ const DEATHS = {
       if (line) fx.spawnPopup(GAME_W / 2 - 170, 130 + n * 42, line, "#fff8ea", 38);
       sfx.voice(sfx.note(8 - n, 12), 0.36, n % 2 ? "ah" : "oh", 0.24, sfx.note(6 - n, 12));
       fx.spawnParticles(boss.x, boss.y - 120, "#f0506a", 12, 220); // roses
+    }
+  },
+  honkleberry: {
+    beats: 9,
+    word: "HONK!",
+    colors: ["#ff4f6a", "#ffd23f", "#4fd87a", "#3fa8ff", "#a86cff"],
+    pose: (boss, k, beatAge) => ({ sx: 1 - k * 0.3 + Math.max(0, 1 - beatAge * 8) * 0.25, sy: 1 - k * 0.45, dy: k * 60, rot: Math.sin(k * 70) * 0.1 }),
+    beat(boss, n, { state: s, sfx, fx }) {
+      const line = { 2: "EXCUSE ME", 4: "ME TOO", 6: "MIND THE STEP", 8: "ROOM FOR ONE MORE?" }[n];
+      if (line) fx.spawnPopup(GAME_W / 2 - 170, 110 + n * 32, line, "#fff4dc", 34);
+      const { x, y } = spot(boss);
+      s.entities.tumblers.push({ archetype: "giggles", x, y: y - 40, vx: (n % 2 ? -1 : 0.6) * (120 + n * 25), vy: -520, r: 24, rot: 0, spin: n % 2 ? -7 : 7, hits: 0, power: 0, chain: 0, age: 0 });
+      sfx.honk();
+      sfx.whee();
+      fx.spawnBrokenPolygonShards(x, y, n % 2 ? "#ff4358" : "#cfd9ea", 3);
     }
   },
   rex_cluck: {

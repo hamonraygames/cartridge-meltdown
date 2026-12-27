@@ -282,6 +282,9 @@ export class Renderer {
     } else if (t.kind === "pet" && t.mood !== "offer") {
       const [hint, color] = { calm: ["PAT PAT PAT", "#52ff9c"], warn: ["UH-OH…", "#ffe047"], cross: ["HANDS OFF!", "#ff5c77"] }[t.mood];
       this.word(hint, boss.x - 225, boss.y + 192, t.mood === "cross" ? 48 : 38, color);
+    } else if (t.kind === "tower" && t.clowns) {
+      const falling = Math.abs(t.lean) > 0.45 && t.lean * t.push > 0;
+      this.word(falling ? "TAP!" : `${t.clowns}`, p.x, p.y + 58, falling ? 48 : 38, falling ? "#ff5c77" : "#52ff9c");
     } else if (t.kind === "mash") {
       const k = t.taps / t.need;
       ctx.lineCap = "round";

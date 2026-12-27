@@ -141,7 +141,11 @@ export const SPECIALS = {
   violin: { hp: 2.4, r: 27 }, // shots bounce off while it is shut; open, it plays a burst
   stool_pigeon: { hp: 2, r: 25 }, // tells the laser where you are
   al_dente: { hp: 2.6, r: 27 }, // flings wiggly noodles
-  meatball: { hp: 3.4, r: 25 } // bounces along the floor; every hit knocks it back
+  meatball: { hp: 3.4, r: 25 }, // bounces along the floor; every hit knocks it back
+  twisty: { hp: 2.6, r: 27 }, // a balloon: springs a leak and zooms off
+  seal: { hp: 2.6, r: 27 }, // throws a ball that bounces between floor and ceiling
+  kaboomer: { hp: 4, r: 29 }, // fires clowns
+  pie_eyes: { hp: 2.4, r: 27 } // juggles three pies, then throws them at you
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -170,7 +174,8 @@ export const STICKERS = [
   [["boo_hen", "Boo Hen"], ["bones", "Rattles"], ["spider", "Sir Dangle"], ["cauldron", "Bad Soup"], ["pumpkin", "Grumpkin"], ["hoo_door", "Hoo's There"]],
   [["mummy_ibis", "Mummy Ibis"], ["scarab", "Rollo"], ["cobra", "Sssid"], ["sphinx", "Hensphinx"], ["camel", "Gary"], ["pharaoh", "Pharaoh Nugget"]],
   [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]],
-  [["wiseguy", "Wise Guy"], ["violin", "Not a Violin"], ["stool_pigeon", "Stool Pigeon"], ["al_dente", "Al Dente"], ["meatball", "Big Meatball"], ["don", "Don Pecorino"]]
+  [["wiseguy", "Wise Guy"], ["violin", "Not a Violin"], ["stool_pigeon", "Stool Pigeon"], ["al_dente", "Al Dente"], ["meatball", "Big Meatball"], ["don", "Don Pecorino"]],
+  [["giggles", "Giggles"], ["twisty", "Twisty"], ["seal", "Sir Arf"], ["kaboomer", "Kaboomer"], ["pie_eyes", "Pie Eyes"], ["honkleberry", "Honkleberry"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -233,6 +238,8 @@ export const GOALS = [
   { id: "chef1", icon: "chef", text: "Beat Chef Peckish", foe: "chef", need: 1, fruit: 80 },
   { id: "violin1", icon: "violin", text: "Shut up 10 violin cases", foe: "violin", need: 10, fruit: 60 },
   { id: "don1", icon: "don", text: "Beat Don Pecorino", foe: "don", need: 1, fruit: 80 },
+  { id: "kaboom1", icon: "kaboomer", text: "Silence 8 cannons", foe: "kaboomer", need: 8, fruit: 60 },
+  { id: "honk1", icon: "honkleberry", text: "Beat Honkleberry", foe: "honkleberry", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -398,6 +405,15 @@ export const ERAS = [
     bossName: "DON PECORINO",
     accent: "#f0506a",
     bpm: 116
+  },
+  {
+    id: 9,
+    name: "THE BIG FLOP",
+    flock: { walker: "giggles", flyer: "giggles", core: "seal" },
+    bossType: "honkleberry",
+    bossName: "HONKLEBERRY",
+    accent: "#ff4f6a",
+    bpm: 140
   }
 ];
 
