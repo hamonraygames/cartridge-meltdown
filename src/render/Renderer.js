@@ -430,7 +430,9 @@ export class Renderer {
     const c = big ? 1 : Math.cos(roll), n = big ? 0 : Math.sin(roll);
     ctx.save();
     ctx.globalAlpha = Math.min(1, p.life / 0.2);
-    ctx.translate(GAME_W / 2 + dx * c + dy * n, GAME_H / 2 - dx * n + dy * c);
+    ctx.font = `${p.size}px ${FONT}`;
+    const edge = Math.min(GAME_W / 2, ctx.measureText(say(p.text)).width / 2 + p.size * 0.2);
+    ctx.translate(Math.max(edge, Math.min(GAME_W - edge, GAME_W / 2 + dx * c + dy * n)), GAME_H / 2 - dx * n + dy * c);
     ctx.scale(pop, pop);
     ctx.rotate(big ? -0.05 : 0);
     this.word(p.text, 0, 0, p.size, p.color);

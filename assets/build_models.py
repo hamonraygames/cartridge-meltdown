@@ -1005,7 +1005,7 @@ hood(empty("hood"), "hood")
 for build in (machine_gun, kabuto, katana, kunai, fried_egg, frying_pan, revolver):
     build(empty(build.__name__))
 costume("pow_commando", headband, (0.3, -0.1, -0.1), machine_gun, (-0.25, -0.3, -0.3), -0.35, 0.85)
-costume("pow_samurai", kabuto, (0, -0.5, 0.0), katana, (-0.85, 0, -0.75), -0.5, 0.95)
+costume("pow_samurai", kabuto, (0, -0.5, 0.0), katana, (-0.95, -1.1, -0.7), -0.3, 0.95)
 costume("pow_ninja", hood, (0, 0.1, 0.15), kunai, (-0.3, -0.95, -0.35), -0.6, 0.85)
 costume("pow_chef", chef_hat, (0.1, 0, 0.05), frying_pan, (-0.95, -0.4, -0.7), -0.25, 0.9)
 costume("pow_cowboy", cowboy_hat, (0, 0, 0.15), revolver, (-0.45, -0.4, -0.55), -0.2, 0.95)
@@ -1398,7 +1398,7 @@ export("models.glb", full=["hero"], skip=set(ICONS) - {"heart", "shield", "bolt"
 cam = studio()
 for o in roots:
     o.location = (0, 0, 500)
-for name in ICONS + FACES + [f"hero_{n}" for n in HEROES] + ["coin", "gunship", "fruit_cherry", "bandit", "item_tnt", "buddy", "skull"] + HATS:
+for name in [i for i in ICONS if i != "clock"] + ["rex_cluck", "perfect_circle"] + [f"hero_{n}" for n in HEROES] + ["coin", "gunship", "fruit_cherry", "bandit", "item_tnt", "buddy", "skull"] + HATS:
     o = bpy.data.objects[name]
     o.location = (0, 0, 0)
     head = name == "rex_cluck"
@@ -1411,5 +1411,5 @@ for name in ICONS + FACES + [f"hero_{n}" for n in HEROES] + ["coin", "gunship", 
     o.location = (0, 0, 500)
 
 # The sticker album (STICKERS in config.js), the letters and the costumes: framed to fit.
-framed_icons(cam, ["clay_dodo", "ptero", "tiki", "shelly", "egg", "disco_bot", "mirror_ball", "jelly", "speaker", "bloater", "santa_chicken", "ginger_tank",
+framed_icons(cam, ["clock", "dj_mirror", "mecha_rooster", "clay_dodo", "ptero", "tiki", "shelly", "egg", "disco_bot", "mirror_ball", "jelly", "speaker", "bloater", "santa_chicken", "ginger_tank",
              "penguin", "gift", "snowman", "glitch", "storm", "crt", "cartridge", "capsule"] + [f"letter_{c}" for c in STROKES] + COSTUMES)
