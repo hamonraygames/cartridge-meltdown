@@ -95,7 +95,7 @@ html, body {
 .logo {
   position: absolute;
   left: 0;
-  right: 0;
+  right: max(0px, calc(256px + 688 * var(--u) - 100vw)); /* clear of the round buttons on a tiny screen */
   top: calc(34 * var(--u));
   font-size: calc(104 * var(--u));
   line-height: 0.95;
