@@ -91,12 +91,15 @@ export function createPlayer() {
     perks: {}, // perk id -> how many times it was picked
     regrow: 0,
     boomRest: 0,
+    groove: 0, // taps on the beat in a row
     rescues: 1, // LAST CORNER chances left; each boss gives one back
     // Pre-rendered visual randomness (updated in updatePlayer, read by Renderer)
     exhaustJit: 0
   };
 }
 
+const GROOVE = 8;
+const BEAT_SLACK = 0.2; // of a beat, early or late
 const CONFETTI = ["#ff5c9a", "#ffd23f", "#5fe0ff", "#8dff7a", "#c79bff"];
 
 export class CombatSystem {
@@ -269,10 +272,29 @@ export class CombatSystem {
         p.hotTapCounter = 0;
       }
 
-      this.fireShapeBlast(superheated);
+      this.keepGroove();
+      this.fireShapeBlast(superheated || p.groove >= GROOVE);
     } else if (!perfectParry) {
       sfx.dodgeSnap();
     }
+  }
+
+  // A bonus for tapping along with the kick drum. Without music the beat stands still at a half.
+  keepGroove() {
+    const { state: s, fx, sfx, game } = this.ctx;
+    const p = s.player;
+    const off = Math.abs(sfx.beat - Math.round(sfx.beat));
+    if (off > BEAT_SLACK) {
+      p.groove = 0;
+      return;
+    }
+    p.groove++;
+    if (p.groove < 3) return;
+    sfx.fruit(p.groove);
+    game.addScore(50 * Math.min(p.groove, 20));
+    fx.spawnRing(p.x, p.y, 20, 70, "#ff8ad8", 0.25);
+    if (p.groove === GROOVE) fx.spawnPopup(p.x + 150, p.y, "GROOVY!", "#ff8ad8", 44);
+    else fx.spawnPopup(p.x + 40, p.y - 40, "♪", "#ff8ad8", 26);
   }
 
   // Only gold can be flipped back. Red spikes have to be dodged.
