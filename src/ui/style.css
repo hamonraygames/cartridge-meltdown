@@ -26,10 +26,16 @@ html, body {
 }
 
 #world, #game { position: fixed; inset: 0; width: 100%; height: 100%; }
-#intro { position: fixed; inset: 0; display: grid; place-items: center; background: #c93529; z-index: 9; transition: opacity 0.35s; }
-#intro.done { opacity: 0; pointer-events: none; }
-#intro img { width: min(78vh, 78vw); animation: land 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-@keyframes land { from { transform: translateY(-60vh) rotate(-14deg); } 55% { transform: scale(1.12, 0.86); } 75% { transform: scale(0.96, 1.05); } to { transform: none; } }
+#intro { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #c93529; z-index: 9; clip-path: circle(100vmax); transition: clip-path 0.6s cubic-bezier(0.6, 0, 0.8, 0.4); }
+#intro::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 44%, #ffb08a33, transparent 34%, #3a061566 100%); } /* over the picture, so its edges do not show */
+#intro.done { clip-path: circle(0); pointer-events: none; }
+#intro img { width: min(40vh, 40vw); animation: land 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+#intro p { margin: 0; font: 400 min(3.6vh, 3.6vw) "Lilita One", sans-serif; color: #ffe3cf; animation: spread 0.9s 0.45s ease-out both; }
+#intro i { width: min(22vh, 22vw); height: 4px; margin-top: 3vh; border-radius: 2px; background: linear-gradient(90deg, transparent, #ffe3cf, transparent) 0 0 / 50% 100% no-repeat #0003; animation: appear 0.4s 2.2s both, load 1.1s 2.2s linear infinite; }
+@keyframes land { from { opacity: 0; transform: translateY(6vh) scale(0.8); } to { opacity: 1; transform: none; } }
+@keyframes spread { from { opacity: 0; letter-spacing: 0.1em; text-indent: 0.1em; } to { opacity: 1; letter-spacing: 0.5em; text-indent: 0.5em; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes load { from { background-position: -100% 0; } to { background-position: 200% 0; } }
 
 /* 1u = one playfield pixel, so the UI scales with the game. */
 #ui { --u: min(100vw / 960, 100vh / 540); position: fixed; inset: 0; pointer-events: none; }
@@ -550,4 +556,4 @@ html, body {
 @keyframes tap { 0%, 100% { transform: translate(18%, 22%); } 50% { transform: none; } }
 @keyframes ripple { 0%, 45% { transform: scale(0.2); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes key { 50% { transform: translateY(calc(4 * var(--u))); background: #ffd9e6; } }
-@media (prefers-reduced-motion: reduce) { .logo, .play, #overFace { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #intro, #intro *, .logo, .play, #overFace { animation: none; } }
