@@ -279,6 +279,9 @@ export class Renderer {
       this.drawPump(boss, t, p);
     } else if (t.kind === "knock") {
       this.drawKnocks(t);
+    } else if (t.kind === "pet" && t.mood !== "offer") {
+      const [hint, color] = { calm: ["PAT PAT PAT", "#52ff9c"], warn: ["UH-OH…", "#ffe047"], cross: ["HANDS OFF!", "#ff5c77"] }[t.mood];
+      this.word(hint, boss.x - 225, boss.y + 192, t.mood === "cross" ? 48 : 38, color);
     } else if (t.kind === "mash") {
       const k = t.taps / t.need;
       ctx.lineCap = "round";

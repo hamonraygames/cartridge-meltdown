@@ -22,9 +22,14 @@ export function spawnBat(ctx, bat) {
 }
 
 // A spike in a high arc that lands on you, or shorter or further with another `reach`.
-export function lob({ state: { player: p }, combat }, x, y, reach = 1) {
+export function lob({ state: { player: p }, combat }, x, y, reach = 1, look = { r: 7.6 }) {
   const time = 1.6, gravity = 420;
-  combat.addEnemyBullet({ x, y, vx: ((p.x - x) / time) * reach, vy: (p.y - y) / time - (gravity * time) / 2, ay: gravity, r: 7.6 });
+  combat.addEnemyBullet({ x, y, vx: ((p.x - x) / time) * reach, vy: (p.y - y) / time - (gravity * time) / 2, ay: gravity, ...look });
+}
+
+// One bead of a wiggly noodle.
+export function noodle({ combat }, x, y, speed) {
+  combat.addEnemyBullet({ x, y, baseY: y, vx: -speed, vy: 0, waveAmp: 38, waveFreq: 4.4, wavePhase: 0, r: 7.2 });
 }
 
 // Enemies that are not done when they are knocked out. Return true to keep it in the game.
@@ -293,5 +298,73 @@ export const MOVES = {
     }
     fx.spawnRing(e.x, e.y, 20, 120, "#ffe2ad", 0.3);
     sfx.juiceSplat(1);
+  },
+
+  // Shut, shots bounce off. Open, it plays a burst that sweeps up or down.
+  violin(e, dt, { state: s, combat, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 20;
+    e.wait = (e.wait ?? 0.9 + e.phase * 0.35) - dt;
+    if (e.wait <= 0) {
+      e.playing = !e.playing;
+      e.wait = e.playing ? 2 : 1.3;
+      e.notes = 0;
+    }
+    e.closed = !e.playing && s.combat.freeze <= 0;
+    if (!e.playing || e.notes >= 6 || e.wait > 1.6 - e.notes * 0.13) return;
+    const sweep = (e.notes - 2.5) * (e.phase % 2 < 1 ? 34 : -34);
+    combat.addEnemyBullet({ x: e.x - 34, y: e.y, vx: -e.bulletSpeed, vy: sweep, r: 7.2 });
+    e.squash = 0.6;
+    sfx.pluck(e.notes++);
+  },
+
+  // Points at you, and the laser takes the hint.
+  stool_pigeon(e, dt, { state: s, encounters, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.6) * 24;
+    e.wait = (e.wait ?? 0.8 + e.phase * 0.8) - dt;
+    if (e.wait > 0) return;
+    e.wait = 3.3;
+    e.squash = 1.5;
+    encounters.addLaser(inside(s.player.y), 1, 0.35);
+    sfx.tattle();
+  },
+
+  al_dente(e, dt, ctx) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 22;
+    e.wait = (e.wait ?? 0.8 + e.phase * 0.7) - dt;
+    if (e.wait > 0) return;
+    e.beads = (e.beads || 0) + 1;
+    if (e.beads === 1) {
+      e.row = e.y;
+      e.squash = 1.4;
+      ctx.sfx.slurp();
+    }
+    noodle(ctx, e.x - 30, e.row, e.bulletSpeed);
+    e.wait = 0.11;
+    if (e.beads < 8) return;
+    e.beads = 0;
+    e.wait = 2.6;
+  },
+
+  // Every hit knocks it back into the air.
+  meatball(e, dt, { fx, sfx }) {
+    e.holdTimer = 9;
+    if (e.vy === undefined) Object.assign(e, { vy: 0, vx: -120, hop: Math.round(e.phase * 10) });
+    if (e.hp < (e.lastHp ?? e.hp)) {
+      e.vx = 90;
+      e.vy = -330;
+    }
+    e.lastHp = e.hp;
+    e.vx += (-125 - e.vx) * Math.min(1, dt * 1.8);
+    e.vy += 900 * dt;
+    e.x = Math.min(860, e.x + e.vx * dt);
+    e.y += e.vy * dt;
+    e.exitVx = e.vx;
+    e.spin = (e.spin || 0) + e.vx * dt * 0.03;
+    if (e.y < BOTTOM_BOUND - e.r) return;
+    e.y = BOTTOM_BOUND - e.r;
+    e.vy = -[560, 740, 640][e.hop++ % 3];
+    e.squash = 1.5;
+    fx.spawnParticles(e.x, e.y + e.r, "#e63a2a", 6, 150);
+    sfx.boing();
   }
 };

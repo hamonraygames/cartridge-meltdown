@@ -22,7 +22,7 @@
  * ---------------------------------------------------------------------------
  */
 import { startDeath, updateDeath } from "./BossDeaths.js";
-import { LAST_WORDS, lob, MOVES, spawnBat, spawnMinion } from "./Specials.js";
+import { LAST_WORDS, lob, MOVES, noodle, spawnBat, spawnMinion } from "./Specials.js";
 import {
   GAME_W,
   GAME_H,
@@ -1324,6 +1324,27 @@ export class EncounterSystem {
         boss.attackStepTimer = 0.75 / paceMult;
         for (const reach of boss.attackTick % 2 ? [0.7, 1, 1.3] : [0.85, 1.15]) lob(this.ctx, boss.x - 40, boss.y - 60, reach);
         sfx.pop(2);
+      }
+    } else if (t === "don") {
+      if (patternIdx % 2 === 0) {
+        // Spaghetti for everyone: a noodle on your row, then one above and one below it.
+        boss.attackStepTimer = 0.13;
+        const step = boss.attackTick % 10;
+        if (step === 0) {
+          boss.rows = boss.attackTick % 20 ? [-115, 115] : [0];
+          boss.rowY = Math.max(TOP_BOUND + 60, Math.min(BOTTOM_BOUND - 60, p.y));
+          sfx.slurp();
+        }
+        if (step < 7) for (const dy of boss.rows) noodle(this.ctx, boss.x - 60, boss.rowY + dy, speedBase * 0.95);
+        if (step === 8) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
+      } else {
+        // Meatballs, and the boys come out to help.
+        boss.attackStepTimer = 1 / paceMult;
+        for (const reach of boss.attackTick % 2 ? [0.7, 1.25] : [1]) lob(this.ctx, boss.x - 40, boss.y - 60, reach, { r: 14, model: "meatball" });
+        if (boss.attackTick % 2) {
+          spawnMinion(this.ctx, { archetype: "wiseguy", stage: "SWOOP", x: boss.x + 120, y: p.y, hp: 1, r: 18, waveAmp: 40, waveFreq: 2.6, exitVx: -230 });
+        }
+        sfx.boing();
       }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {

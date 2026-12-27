@@ -92,7 +92,8 @@ async function boot() {
     game = new Game(canvas, { copyCardBtn });
     game.renderer.render(game.state); // the slow first frame happens behind the logo
     fetchLater(loadWardrobe);
-    fetchLater(loadWorlds);
+    fetchLater(() => loadWorlds("worlds"));
+    fetchLater(() => loadWorlds("worlds2"));
   } catch (err) {
     showStartupError(String(err && err.message ? err.message : err));
     return;

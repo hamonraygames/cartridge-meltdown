@@ -6,6 +6,7 @@
 //   knock  keep the beat: knock on the door the way it knocks
 //   jars   keep your eye on it: which jar has the golden egg?
 //   stack  let go at the right time: drop pancakes on the chef's hat
+//   pet    stop in time: pat the Don's cat, but not when it has had enough
 import { GAME_W, GAME_H, PARRY_RADIUS, random } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -19,6 +20,10 @@ const STACK_SLACK = 44; // how far off the middle a pancake may land
 const JAR_SWAPS = 4;
 const SWAP_TIME = 0.55;
 const JAR_STEP = 0.75; // seconds the light stays on one jar
+const PATS = 14;
+const PAT_TIME = 0.17; // a hand can only go so fast
+const MOODS = { offer: 2, calm: 1.1, warn: 0.5, cross: 1 }; // seconds
+const SCRATCHES = 2;
 const KNOCKS = [[0, 0.5, 1], [0, 0.5, 0.75, 1, 1.5]]; // seconds
 const KNOCK_SLACK = 0.17; // seconds early or late that still count
 const KNOCK_SLIPS = 2; // mistakes until it slams
@@ -55,6 +60,7 @@ export class BossTricks {
     else if (boss.bossType === "hoo_door") this.startKnock(boss);
     else if (boss.bossType === "pharaoh") this.startJars(boss);
     else if (boss.bossType === "chef") this.startStack(boss);
+    else if (boss.bossType === "don") this.startPet(boss);
     else this.startStare(boss);
     return true;
   }
@@ -96,6 +102,12 @@ export class BossTricks {
     boss.trick = { kind: "stack", steers: true, tower: [], misses: 0, swing: -Math.PI / 2, x: -150, drop: 0, left: 14 };
     this.ctx.sfx.shapeUp();
     this.shout("DROP IT ON HIM!", "#ffd9a0", 60);
+  }
+
+  startPet(boss) {
+    boss.trick = { kind: "pet", steers: true, mood: "offer", wait: MOODS.offer, pats: 0, pat: 0, scratches: 0, left: 16 };
+    this.ctx.sfx.mumble();
+    this.shout("I HAVE AN OFFER…", "#f3e4c0", 64);
   }
 
   // The trick worked: a big hit, and time for more.
@@ -182,6 +194,9 @@ export class BossTricks {
         sfx.slip();
       }
       return true;
+    } else if (t.kind === "pet") {
+      if (t.mood !== "offer" && t.pat <= 0) this.pet(t);
+      return true;
     }
     return false;
   }
@@ -238,6 +253,22 @@ export class BossTricks {
     this.ctx.sfx.plop();
   }
 
+  pet(t) {
+    const { state: s, sfx, fx, game } = this.ctx;
+    t.pat = PAT_TIME;
+    if (t.mood === "calm") {
+      t.pats++;
+      game.addScore(250);
+      sfx.purr(t.pats / PATS);
+    } else if (t.mood === "cross") {
+      sfx.hiss();
+      fx.triggerShake(0.25, 9);
+      fx.triggerEdgeFlash("#ff3b5c", 0.2);
+      t.pats = Math.max(0, t.pats - 3);
+      if (++t.scratches >= SCRATCHES) this.lose(s.encounter.boss, "NO MANNERS!");
+    }
+  }
+
   slip(t) {
     this.ctx.sfx.shieldClink();
     this.ctx.fx.triggerShake(0.12, 6);
@@ -270,6 +301,7 @@ export class BossTricks {
     else if (t.kind === "knock") this.updateKnock(boss, t, dt);
     else if (t.kind === "jars") this.updateJars(boss, t, dt);
     else if (t.kind === "stack") this.updateStack(boss, t, dt);
+    else if (t.kind === "pet") this.updatePet(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -428,6 +460,29 @@ export class BossTricks {
     fx.triggerShake(0.12, 5);
     this.ctx.game.addScore(300);
     if (t.tower.length >= STACK_NEED) this.win(boss, "PANCAKED!", "#ffd9a0", 4000);
+  }
+
+  updatePet(boss, t, dt) {
+    const { sfx } = this.ctx;
+    this.steer(boss, 400, dt);
+    t.pat -= dt;
+    t.wait -= dt;
+    t.left -= dt;
+    if (t.pats >= PATS) {
+      sfx.meow();
+      this.win(boss, "WHO'S A GOOD BOY?", "#ffb36a", 4000);
+    } else if (t.left <= 0) {
+      boss.trick = null;
+      this.shout("CAT NAP TIME!", "#ff5fd2", 64);
+    } else if (t.wait <= 0) {
+      if (t.mood === "offer") {
+        this.shout("PET MY CAT.", "#ffb36a", 84);
+        sfx.meow();
+      }
+      t.mood = { offer: "calm", calm: "warn", warn: "cross", cross: "calm" }[t.mood];
+      t.wait = MOODS[t.mood] + (t.mood === "calm" ? random() * 0.9 : 0);
+      if (t.mood === "warn") sfx.growl();
+    }
   }
 
   updateMash(boss, t, dt) {

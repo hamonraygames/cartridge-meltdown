@@ -51,6 +51,11 @@ const SONGS = [
     bpm: 150, root: 3, scale: [0, 2, 4, 7, 9], chords: [0, 9, 5, 7], swing: 0.22, vowel: "eh", lead: "whistle", perc: "whisk",
     bass: [0, -1, 7, -1, 4, -1, 7, -1, 0, -1, 7, -1, 4, 5, 6, -1],
     riffs: [[2, -1, 3, 4, -1, 4, -1, 6, 5, -1, 4, -1, 3, -1, -1, -1], [4, 4, -1, 3, -1, 2, 3, -1, 1, -1, 2, -1, 0, -1, -1, 1]]
+  },
+  { // an offer you should hear
+    bpm: 116, root: -2, scale: [0, 2, 3, 7, 8], chords: [0, 0, 5, 7], swing: 0.36, vowel: "ah", lead: "mandolin", perc: "brushes",
+    bass: [0, -1, -1, -1, 7, -1, -1, -1, 0, -1, -1, 3, 7, -1, 8, 7],
+    riffs: [[3, -1, -1, 4, 3, -1, 2, -1, 3, -1, -1, 1, 0, -1, -1, -1], [5, -1, -1, 6, 5, -1, 4, 3, 4, -1, 3, -1, 2, 1, 0, -1]]
   }
 ];
 
@@ -573,6 +578,48 @@ export class SoundFX {
     this.noise(0.05, 0.4 * vol, 1100, "bandpass", 300);
   }
 
+  pluck(i) {
+    this.tone(this.note(i, 24), 0.12, "triangle", 0.2, this.note(i, 24) * 0.98);
+    this.noise(0.04, 0.2, 2400, "bandpass");
+  }
+
+  // Coo, coo: over there!
+  tattle() {
+    for (const t of [0, 0.13, 0.26]) this.voice(520 + t * 500, 0.1, "oo", 0.2, 640 + t * 500, t);
+  }
+
+  slurp() {
+    this.noise(0.35, 0.18, 700, "bandpass", 3600);
+    this.tone(260, 0.35, "sine", 0.1, 900);
+  }
+
+  boing() {
+    this.tone(140, 0.24, "sine", 0.22, 420);
+  }
+
+  mumble() {
+    for (const [i, t] of [0, 0.22, 0.4, 0.66, 0.9].entries()) this.voice(hz(-9 + (i % 3) * 2), 0.2, ["oh", "ah", "eh"][i % 3], 0.3, hz(-12), t);
+  }
+
+  meow() {
+    this.voice(620, 0.5, "ee", 0.2, 380);
+    this.voice(760, 0.3, "ah", 0.14, 460, 0.12);
+  }
+
+  purr(k) {
+    for (let i = 0; i < 5; i++) this.noise(0.03, 0.3, 240 + k * 200, "lowpass", 120, i * 0.035);
+    this.tone(this.note(Math.round(k * 10)), 0.12, "sine", 0.12);
+  }
+
+  growl() {
+    this.voice(150, 0.5, "eh", 0.3, 230);
+  }
+
+  hiss() {
+    this.noise(0.45, 0.4, 5200, "highpass", 2600);
+    this.voice(900, 0.25, "ah", 0.24, 1300);
+  }
+
   freeze() {
     [7, 5, 4, 2, 0].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "sine", 0.09, null, i * 0.05));
     this.noise(0.5, 0.2, 9000, "highpass", 3000);
@@ -694,6 +741,9 @@ export class SoundFX {
     } else if (kind === "whisk") {
       this.hiss(0.03, s % 4 === 2 ? 0.14 : 0.05, 6400, "bandpass", t, music);
       if (s === 7 || s === 15) this.osc(1500, 0.06, "sine", 0.08, null, t, music);
+    } else if (kind === "brushes") {
+      if (s % 4 === 0 || s % 4 === 3) this.hiss(0.09, s % 8 === 4 ? 0.13 : 0.07, 4800, "bandpass", t, music, 7600);
+      if (s === 10 && energy > 1) this.osc(1650, 0.03, "triangle", 0.1, null, t, music);
     } else if (kind === "bones") {
       if ([2, 3, 6, 10, 11, 14].includes(s)) this.osc(900 + (s % 4) * 260, 0.035, "triangle", 0.16, 700, t, music);
       if (s === 0 && energy > 1) this.osc(1240, 0.7, "sine", 0.03, 1180, t, music);
@@ -718,6 +768,9 @@ export class SoundFX {
       this.osc(freq * 5.4, 0.16, "sine", 0.03, null, t, music);
     } else if (kind === "whistle") {
       this.osc(freq * 1.94, dur * 1.3, "sine", 0.12, freq * 2, t, music);
+    } else if (kind === "mandolin") {
+      for (let i = 0; i < 4; i++) this.osc(freq * (i % 2 ? 1.004 : 1), 0.11, "triangle", 0.15 - i * 0.02, null, t + i * 0.062, music);
+      this.osc(freq * 2, 0.05, "sawtooth", 0.03, null, t, music);
     } else if (kind === "reed") {
       this.osc(freq * 0.97, dur * 1.6, "sawtooth", 0.05, freq, t, music);
       this.osc(freq, dur * 1.6, "square", 0.03, null, t, music);

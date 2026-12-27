@@ -17,7 +17,8 @@ const LOOSE = {
   bottle: [0.06, 0.15], brush_mug: [0.08, 0.12], loo_rolls: [0.05, 0.12], bathtub: [0, 0.04], faucet: [0.03, 0.04],
   dead_tree: [0.14, 0.05], pumpkin: [0.04, 0.2], grave: [0.05, 0.06], fence: [0.1, 0.04], castle: [0.02, 0.03],
   camel: [0.05, 0.12], obelisk: [0.04, 0.03], brazier: [0.05, 0.12], pillar: [0.02, 0.04], colossus: [0, 0.03],
-  layer_cake: [0.05, 0.12], lollipop: [0.16, 0.06], oven: [0.02, 0.1], mixer: [0.04, 0.1], milk: [0.08, 0.14], candy_jar: [0.05, 0.14]
+  layer_cake: [0.05, 0.12], lollipop: [0.16, 0.06], oven: [0.02, 0.1], mixer: [0.04, 0.1], milk: [0.08, 0.14], candy_jar: [0.05, 0.14],
+  stage: [0.03, 0.03], bar: [0.02, 0.05], booth: [0.03, 0.12], aquarium: [0.03, 0.1], piano: [0.04, 0.12], coat_rack: [0.14, 0.06]
 };
 const RIGID = [0, 0];
 
@@ -194,6 +195,22 @@ export const WORLDS = [
       ["layer_cake", -1350, 250, [-1000, 350, 1600], { speed: 0.6 }], ["pans", -1000, 130, [-500, 850], { lift: 800, sway: 0.05 }],
       ["oven", -900, 140, [-650, 700, 1750], { speed: 0.85 }], ["lollipop", -700, 120, [-250, 420, 1250]],
       ["mixer", -520, 92, [-900, 60, 980]], ["milk", -430, 72, [-420, 620, 1480]], ["candy_jar", -340, 60, [-120, 1200]]
+    ]
+  },
+  {
+    sky: ["#101c3c", "#1f5068", "#dca262"], fog: "#3b5c6c", rim: "#d8a060",
+    flakes: ["#ffd98a", -0.1, 0.6],
+    disc: null, light: ["#ffd9a0", 2.3, "#b8d8f0", "#5a3a5a", 1.6],
+    ground: (ctx) => tiles(ctx, "#241a38", ["#46305c", "#b39a94"]),
+    paint(ctx) {
+      ctx.fillStyle = "#ffb07014";
+      for (let x = 0; x < 512; x += 32) ctx.fillRect(x, 0, 14, 512);
+    },
+    props: [
+      ["stage", -880, 165, [-900, 900], { speed: 0.7 }], ["bar", -900, 135, [0, 1750], { speed: 0.8 }],
+      ["portrait", -820, 80, [-450, 460, 1330], { lift: 440, speed: 0.85 }], ["tiffany", -800, 95, [-820, -80, 700, 1420], { lift: 560, sway: 0.05 }],
+      ["piano", -640, 100, [-560, 1180]], ["coat_rack", -560, 95, [120, 1560]],
+      ["aquarium", -450, 74, [-160, 860]], ["booth", -340, 72, [-900, 420, 1330]]
     ]
   }
 ];

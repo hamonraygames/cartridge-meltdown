@@ -8,6 +8,7 @@
 //   hoo_door        slams, slams, slams and falls flat
 //   pharaoh         wraps himself up and spins into a sandstorm
 //   chef            rises like a souffle, then sinks with a sigh
+//   don             says goodbye. Several times
 import { GAME_W, GAME_H } from "../config.js";
 
 export const DEATH_TIME = 2.3;
@@ -71,6 +72,18 @@ const DEATHS = {
       sfx.voice(sfx.note(n, 12), 0.24, n === 6 ? "oh" : "eh", 0.2, sfx.note(n === 6 ? -4 : n + 1, 12));
       sfx.pop(n);
       fx.spawnParticles(boss.x, boss.y - 60, "#ffffff", 14, 240);
+    }
+  },
+  don: {
+    beats: 6,
+    word: "BRAVO!",
+    colors: ["#f0506a", "#ffcf4a", "#fff8ea", "#4d5c9c"],
+    pose: (boss, k) => ({ rot: Math.sin(k * Math.PI * 5) * (0.3 + k * 0.75), dy: Math.abs(Math.sin(k * Math.PI * 2.5)) * 60 + k ** 6 * 90, sy: 1 - k ** 8 * 0.5 }),
+    beat(boss, n, { sfx, fx }) {
+      const line = { 1: "TELL MY CAT…", 3: "…NO, WAIT…", 5: "…ONE MORE THING…" }[n];
+      if (line) fx.spawnPopup(GAME_W / 2 - 170, 130 + n * 42, line, "#fff8ea", 38);
+      sfx.voice(sfx.note(8 - n, 12), 0.36, n % 2 ? "ah" : "oh", 0.24, sfx.note(6 - n, 12));
+      fx.spawnParticles(boss.x, boss.y - 120, "#f0506a", 12, 220); // roses
     }
   },
   rex_cluck: {

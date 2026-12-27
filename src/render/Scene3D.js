@@ -271,7 +271,7 @@ function merge(group) {
 }
 
 // In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
-const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle"];
+const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don"];
 function dressUp(root) {
   const eyes = root.getObjectByName(`${root.name}__eyes`);
   if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
@@ -302,6 +302,7 @@ function addModel(root) {
 export async function loadModels() {
   const [models, holiday] = await Promise.all([readModels("models"), HOLIDAY ? readModels("holiday") : []]);
   [...holiday, ...models].forEach(addModel);
+  for (const era of ERAS) era.loading = !library.has(era.bossType);
 }
 
 // Joins what someone wears into one model, so an outfit costs hardly any extra draw calls.
@@ -342,14 +343,14 @@ function joinModels(name, pieces) {
 const chores = []; // done one per frame, so the game stays smooth
 
 // The worlds you cannot reach in the first minute. Until one is ready, the doors do not offer it.
-export async function loadWorlds() {
-  for (const era of ERAS) era.loading = !library.has(era.bossType);
-  for (const root of await readModels("worlds")) {
+export async function loadWorlds(file) {
+  const roots = await readModels(file);
+  for (const root of roots) {
     chores.push(() => addModel(root));
     chores.push((scene) => scene.model(root.name, GAME_W / 2, GAME_H / 2, 0, 0.001));
   }
   for (const era of ERAS) {
-    if (era.loading) chores.push((scene) => scene.addWorld(era.id), () => { era.loading = false; });
+    if (roots.some(({ name }) => name === era.bossType)) chores.push((scene) => scene.addWorld(era.id), () => { era.loading = false; });
   }
 }
 
@@ -530,7 +531,7 @@ export class Scene3D {
       root.rotation.order = "ZYX";
       const part = (id) => root.getObjectByName(`${name}__${id}`);
       const eyes = part("eyes");
-      pool.items.push({ root, meshes, eyes, eyeY: eyes?.position.y, head: part("head"), wings: [part("wingL"), part("wingR")].filter(Boolean),
+      pool.items.push({ root, meshes, eyes, eyeY: eyes?.position.y, head: part("head"), lid: part("lid"), wings: [part("wingL"), part("wingR")].filter(Boolean),
         flaps: root.children.filter((c) => c.name.includes("__flap")), giant: part("giant"), hurt: part("hurt") });
       this.scene.add(root);
     }
@@ -542,6 +543,7 @@ export class Scene3D {
       wing.rotation.z = 0;
       wing.scale.y = 1;
     }
+    if (item.lid) item.lid.rotation.z = 0;
     item.root.rotation.set(pitch, yaw, -rot);
     for (const mesh of item.meshes) {
       mesh.material = this.variant(mesh.userData.base, mode, tint);
@@ -716,6 +718,7 @@ export class Scene3D {
     }
     if (e.archetype === "soap" && e.slip) look.rot += e.slip * 0.0012;
     if (e.heap < 0.5) look.rot += Math.sin(this.time * 45) * 0.12 * (e.heap > 0);
+    if (e.archetype === "meatball" && e.spin) look.rot = Math.sin(e.spin * 2) * 0.5;
     if (e.archetype === "donut") look.rot = e.loop ? -e.loop * Math.PI * 4 : Math.min(0, e.wait - 0.6);
     if (e.archetype === "dough" && e.r > e.small * 1.75) look.rot += Math.sin(this.time * 45) * 0.08;
     if (e.archetype === "spider") this.put(GEO.box, "#e9e4ff", x, e.y / 2 - 40, -6, 2.4, e.y + 80, 2.4, { glow: 0.4 });
@@ -746,8 +749,12 @@ export class Scene3D {
       // Tucks its head in while shots bounce off.
       e.tuck = (e.tuck ?? 0) + ((e.closed ? 1 : 0) - (e.tuck ?? 0)) * 0.25;
       item.head.scale.setScalar(Math.max(0.01, 1 - e.tuck));
-      if (e.closed) this.batch.ring.add("#d8ffd0", x, e.y, 30, e.r * 1.6);
     }
+    if (item?.lid) {
+      e.open = (e.open ?? 0) + ((e.closed ? 0 : 1) - (e.open ?? 0)) * 0.25;
+      item.lid.rotation.z = e.open * 0.55;
+    }
+    if (e.closed && (item?.head || item?.lid)) this.batch.ring.add("#d8ffd0", x, e.y, 30, e.r * 1.6);
     for (const [i, wing] of (item ? item.wings : []).entries()) {
       if (e.archetype === "gift") wing.rotation.z = 0.08 + charge * 0.5 + Math.abs(Math.sin(e.phase * 2.2)) * 0.14;
       else if (e.archetype === "ptero") wing.scale.y = 0.2 + Math.sin(e.phase * 5) * 0.9;
@@ -903,6 +910,8 @@ export class Scene3D {
     }
     // The knocker swings with every knock.
     if (boss.bossType === "hoo_door") item.head.rotation.x = -boss.squash * 0.9;
+    // The cat jumps off his lap to be petted.
+    if (boss.bossType === "don") item.head.visible = boss.trick?.kind !== "pet";
     if (boss.dying) {
       const k = 1 - boss.deathTimer / DEATH_TIME;
       if (boss.bossType === "dj_mirror") this.discoBeams(x, y, k);
@@ -923,6 +932,7 @@ export class Scene3D {
     }
     if (trick?.kind === "jars") this.jars(trick, x, GAME_H / 2 + 30);
     if (trick?.kind === "stack") this.pancakes(trick, x - 14, y - r * 2);
+    if (trick?.kind === "pet") this.cat(trick, x - 225, y + 30);
     if (trick) return;
 
     // Shielded: a bubble. Weak: dizzy stars.
@@ -953,6 +963,22 @@ export class Scene3D {
     for (let i = 0; i < 3 - misses; i++) this.model("pancake", x - 330 + i * 52, 112, 40, 20);
   }
 
+  cat({ mood, pat, pats, wait }, x, y) {
+    const cross = mood === "cross";
+    const down = Math.max(0, pat) / 0.17;
+    const shake = mood === "warn" || cross ? Math.sin(this.time * 50) * (cross ? 5 : 2) : 0;
+    if (cross) this.batch.halo.add("#ff1f3a", x, y, -10, 170);
+    const petted = cross ? 0 : down * 0.12;
+    this.model(cross || mood === "warn" ? "cat_cross" : "cat", x + shake, y + petted * 40, 20, cross ? 70 : 62, { sx: -(1 + petted), sy: 1 - petted, yaw: 0.3, rot: Math.sin(this.time * 3) * 0.04 });
+    if (mood === "offer") return;
+    this.model("glove", x - 20 + Math.sin(this.time * 4) * 6, y - 112 + down * 42, 60, 40, { rot: 0.25 + down * 0.3 });
+    // Its love for you, one heart for every other pat.
+    for (let i = 0; i < 7; i++) {
+      const full = pats >= (i + 1) * 2;
+      this.model("heart", x - 105 + i * 35, y + 122, 30, full ? 14 : 10, { mode: full ? "" : "shadow", rot: full ? Math.sin(this.time * 5 + i) * 0.15 : 0 });
+    }
+  }
+
   jars({ egg, spots, pair, slide, up, light, picked }, bossX, y) {
     for (const [jar, spot] of spots.entries()) {
       let at = spot, arc = 0;
@@ -975,6 +1001,11 @@ export class Scene3D {
   enemyBullet(b) {
     const { spike, halo } = this.batch;
     const mode = b.hitFlash > 0 ? "flash" : "";
+    if (b.model && !b.isParryOrb) {
+      halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.8);
+      this.model(b.model, b.x, b.y, 18, b.r * 1.3, { rot: this.time * 5 });
+      return;
+    }
     if (b.isParryOrb) {
       const wob = (b.squash || 0) * 0.25;
       halo.add({ gem: "#ff5fb0", ice: "#6fd8ff" }[b.coin] || "#ffb400", b.x, b.y, 10, b.r * 3.6);

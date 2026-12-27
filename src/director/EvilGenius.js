@@ -100,6 +100,16 @@ export const WAVES = [
     { pattern: "cast", cast: { dough: 3 }, hold: 14, bandit: true },
     { pattern: "snake", count: 11, speed: 205 },
     { pattern: "orbit_wheel", shooters: 7, bloaters: 1, gold: 2, every: 1.3, bullet: 220, hold: 9, aimed: 0.6, star: true }
+  ],
+  [
+    { pattern: "v_wedge", count: 7, shooters: 5, bloaters: 1, gold: 1, every: 1.45, bullet: 205, hold: 10, aimed: 0.7 },
+    { pattern: "cast", cast: { violin: 3 }, bullet: 215, hold: 13 },
+    { pattern: "snake", count: 10, speed: 205 },
+    { pattern: "cast", cast: { stool_pigeon: 3 }, hold: 12, star: true },
+    { pattern: "gunship" },
+    { pattern: "cast", cast: { al_dente: 2, meatball: 2 }, bullet: 210, hold: 13, bandit: true },
+    { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
+    { pattern: "firing_line", shooters: 6, bloaters: 2, gold: 2, every: 1.35, bullet: 215, hold: 9, aimed: 0.6, cast: { meatball: 1 }, star: true }
   ]
 ];
 

@@ -85,6 +85,7 @@ function play(bot, limit, middle) {
       else if (t.kind === "knock" && t.yours && t.times.some((time, i) => !t.dots[i] && Math.abs(time - t.at) < 0.06) && !(slip && Math.random() < 0.3)) game.onTap();
       else if (t.kind === "jars" && t.light >= 0 && t.wait < 0.4 && frames % 20 === 0 && (t.light === t.spots[t.egg]) !== slip) game.onTap();
       else if (t.kind === "stack" && !t.drop && Math.abs(t.x) < 25 && Math.random() < 0.4) game.onTap();
+      else if (t.kind === "pet" && frames % 14 === 0 && (t.mood === "calm" || (slip && Math.random() < 0.3))) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
     } else if (frames % bot.think === 0) {
       planned = null;

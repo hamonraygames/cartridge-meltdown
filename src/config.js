@@ -137,7 +137,11 @@ export const SPECIALS = {
   sphinx: { hp: 2.4, r: 28 }, // takes aim, then fires a very fast spike
   donut: { hp: 2.2, r: 25 }, // loops out to you and back
   popcorn: { hp: 2.4, r: 27 }, // lobs kernels that fall on you
-  dough: { hp: 5, r: 23 } // rises until it bursts
+  dough: { hp: 5, r: 23 }, // rises until it bursts
+  violin: { hp: 2.4, r: 27 }, // shots bounce off while it is shut; open, it plays a burst
+  stool_pigeon: { hp: 2, r: 25 }, // tells the laser where you are
+  al_dente: { hp: 2.6, r: 27 }, // flings wiggly noodles
+  meatball: { hp: 3.4, r: 25 } // bounces along the floor; every hit knocks it back
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -165,7 +169,8 @@ export const STICKERS = [
   [["squeaky", "Squeaky"], ["soap", "Slippy"], ["puffin", "Puffin"], ["plunger", "Plungy"], ["toy_boat", "Tiny Boat"], ["admiral", "Admiral Squeak"]],
   [["boo_hen", "Boo Hen"], ["bones", "Rattles"], ["spider", "Sir Dangle"], ["cauldron", "Bad Soup"], ["pumpkin", "Grumpkin"], ["hoo_door", "Hoo's There"]],
   [["mummy_ibis", "Mummy Ibis"], ["scarab", "Rollo"], ["cobra", "Sssid"], ["sphinx", "Hensphinx"], ["camel", "Gary"], ["pharaoh", "Pharaoh Nugget"]],
-  [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]]
+  [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]],
+  [["wiseguy", "Wise Guy"], ["violin", "Not a Violin"], ["stool_pigeon", "Stool Pigeon"], ["al_dente", "Al Dente"], ["meatball", "Big Meatball"], ["don", "Don Pecorino"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -221,6 +226,8 @@ export const GOALS = [
   { id: "pharaoh1", icon: "pharaoh", text: "Beat Pharaoh Nugget", foe: "pharaoh", need: 1, fruit: 80 },
   { id: "dough1", icon: "dough", text: "Flatten 8 lumps of dough", foe: "dough", need: 8, fruit: 60 },
   { id: "chef1", icon: "chef", text: "Beat Chef Peckish", foe: "chef", need: 1, fruit: 80 },
+  { id: "violin1", icon: "violin", text: "Shut up 10 violin cases", foe: "violin", need: 10, fruit: 60 },
+  { id: "don1", icon: "don", text: "Beat Don Pecorino", foe: "don", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -371,6 +378,15 @@ export const ERAS = [
     bossName: "CHEF PECKISH",
     accent: "#ff8fc0",
     bpm: 150
+  },
+  {
+    id: 8,
+    name: "FOWL PLAY",
+    flock: { walker: "wiseguy", flyer: "wiseguy", core: "meatball" },
+    bossType: "don",
+    bossName: "DON PECORINO",
+    accent: "#f0506a",
+    bpm: 116
   }
 ];
 

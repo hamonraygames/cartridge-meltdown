@@ -3,12 +3,13 @@ import "./headless.mjs";
 const { ERAS, STAGES } = await import("../src/config.js");
 const { Game } = await import("../src/Game.js");
 
-const SAVES = { new: {}, old: { 0: 9, 1: 5, 2: 4, 3: 2 }, full: { 0: 9, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 } };
+const NEW = ERAS.map(({ id }) => id).slice(4);
+const SAVES = { new: {}, old: { 0: 9, 1: 5, 2: 4, 3: 2 }, full: { 0: 9, 1: 3, 2: 3, 3: 3, 4: 3, ...Object.fromEntries(NEW.map((id) => [id, 3])) } };
 let bad = 0, checked = 0;
 
 // Walks through the doors of one run and returns what they offered.
 function walk(worlds, seed, loading) {
-  for (const id of [4, 5, 6, 7]) ERAS[id].loading = loading;
+  for (const id of NEW) ERAS[id].loading = loading;
   const game = new Game({}, {});
   const { state: s, director, pickups } = game;
   game.startRun();
