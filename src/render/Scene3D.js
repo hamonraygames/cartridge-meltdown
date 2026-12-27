@@ -1250,7 +1250,7 @@ export class Scene3D {
     if (hair && !costume) pieces.push([hair, [FIT[body || sides].lean || 0, FIT[body || sides].head, 0], [small, small, small]]);
     if (eyes) pieces.push([eyes, [0.16 * (1 - small), 0.12 * (1 - small), small < 1 ? 0.14 : 0], [small, small, small]]);
     const { fit } = itemById(wear) || {};
-    if (fit === "shape") pieces.push([`${wear}_${body ? "x" : sides}`, [0, 0, 0], [1, 1, 1]]);
+    if (fit === "shape") pieces.push([`${wear}_${body || sides}`, [0, 0, 0], [1, 1, 1]]);
     if (fit === "belt") pieces.push([wear, [x, up, 0], [wide, 1, 1]]);
     if (fit === "chest") pieces.push([wear, [0, up, 0], [1, 1, 1]]);
     if (fit === "back") pieces.push([wear, [0, 0.5, 0], [1, 1, 1]]);
@@ -1312,7 +1312,7 @@ export class Scene3D {
     const lift = costume || !this.looks.ready ? 0 : (itemById(outfit.hair)?.lift || 0) * wornSize(sides, body);
     const up = cloth ? 0 : ((FIT[body || sides].head + lift + (hatSize - 1) * 0.5) * sy + Math.max(-0.06, lag)) * scale;
     const hop = Math.min(1, hatHop);
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, cloth ? scale * (hat === "hood" && body ? 1.25 : 1) : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, hat === "hat_halo" ? z + scale * 0.7 : z, cloth ? scale * (hat === "hood" && body ? 1.25 : 1) : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
     if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }
