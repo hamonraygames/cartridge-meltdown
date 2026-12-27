@@ -337,13 +337,13 @@ def bake():
     return roots
 
 
-def export(name, full=(), skip=()):
-    """`full`: name starts of the models that keep all their triangles. The icons always use the full models."""
+def export(name, full=(), skip=(), big=()):
+    """`full`: name starts of the models that keep all their triangles, `big`: half of them. The icons always use the full models."""
     for o in bpy.context.scene.collection.objects:
         root = o.parent.name if o.parent else o.name
         o.select_set(root not in skip)
         if o.type == "MESH" and len(o.data.polygons) > 300 and not root.startswith(tuple(full)):
-            o.modifiers.new("fewer", "DECIMATE").ratio = 0.4
+            o.modifiers.new("fewer", "DECIMATE").ratio = 0.5 if root.startswith(tuple(big)) else 0.4
     out = os.path.join(here, name)
     bpy.ops.export_scene.gltf(filepath=out, export_apply=True, export_yup=True, use_selection=True, export_vertex_color="NAME", export_vertex_color_name="shade", export_all_vertex_colors=False,
                               export_texcoords=False, export_meshopt_compression_enable=True)
