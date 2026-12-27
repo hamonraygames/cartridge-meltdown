@@ -441,7 +441,8 @@ export class CombatSystem {
       return;
     }
 
-    this.ctx.memes.onHurt(p.hasBubble ? 0 : s.run.noHitMult);
+    const saved = p.hasBubble || (p.tier === 0 && p.rescues > 0);
+    this.ctx.memes.onHurt(saved ? 0 : s.run.noHitMult);
     p.squash = -0.34;
     if (p.hasBubble) {
       p.hasBubble = false;

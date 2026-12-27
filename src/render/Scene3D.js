@@ -1308,8 +1308,8 @@ export class Scene3D {
   }
 
   // Things that only pass through.
-  jokes({ funny: { loose, tortoise }, memes: { violin, grave } }) {
-    if (violin) {
+  jokes({ phase, funny: { loose, tortoise }, memes: { violin, grave } }) {
+    if (violin && phase === "PLAYING") {
       const x = GAME_W - 235, y = GAME_H - 62 + 130 * Math.max(0, violin - 4.6, 0.4 - violin);
       const sway = Math.sin(this.time * 4) * 0.16;
       this.batch.halo.add("#fff3b0", x, y, -10, 62);
@@ -1317,7 +1317,7 @@ export class Scene3D {
       this.model("violin", x - 13, y + 3, 26, 9, { rot: 0.5 + sway });
       this.batch.shot.add("#e8c07a", x - 13 + Math.sin(this.time * 9) * 8, y + 2, 44, 15, 2, -0.5);
     }
-    if (grave) this.model("grave", grave.x, 455 + 160 * Math.max(0, grave.left - 3.7, 0.3 - grave.left), 0, 42);
+    if (grave && phase === "PLAYING") this.model("grave", grave.x, 455 + 160 * Math.max(0, grave.left - 3.7, 0.3 - grave.left), 0, 42);
     for (const k of loose) this.model(k.model, k.x, k.y, -120, k.size, { rot: k.rot });
     if (tortoise === null) return;
     const x = tortoise * 55 - 140;

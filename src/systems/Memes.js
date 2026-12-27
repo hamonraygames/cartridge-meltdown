@@ -13,6 +13,7 @@ const STORY_TIME = 2.6;
 const DRAMA = [["boss", "YOU!"], ["hero", "ME?"], ["boss", "YES, YOU!"], ["hero", "…ME?"]];
 const SHOT = 0.6;
 const KEVINS = ["KEVIN", "KEVIN JR.", "KEVIN'S MUM", "KEVIN'S LAWYER", "KEVIN'S TWIN", "ANOTHER KEVIN"];
+const NOT_KEVIN = ["jelly", "bones"]; // they come back after a knock-out
 const RESPECTS = 5;
 const HORNS = ["OH MY CLUCK!", "GET PLUCKED!", "360 NO BEAK!", "OMELETTE COMBO!"];
 const HORN_KILLS = 7; // within a second
@@ -151,7 +152,7 @@ export class Memes {
       return;
     }
     if (s.era.id === this.kevinWorld || s.encounter.beatIndex < 2 || s.encounter.boss) return;
-    const flock = s.entities.enemies.filter((e) => e.stage === "HOLD" && !e.isBloater && !e.isWheelCore && !e.wheelCoreId && !e.closed && !e.bubbled && e.x > 520 && isEnemyVulnerable(e));
+    const flock = s.entities.enemies.filter((e) => e.stage === "HOLD" && !NOT_KEVIN.includes(e.archetype) && !e.isBloater && !e.isWheelCore && !e.wheelCoreId && !e.closed && !e.bubbled && e.x > 520 && isEnemyVulnerable(e));
     if (flock.length < 4) return;
     this.kevinWorld = s.era.id;
     this.kevin = flock[0];
@@ -159,6 +160,15 @@ export class Memes {
     fx.spawnPopup(GAME_W / 2, 150, `${this.kevin.kevin}, NO!`, "#ffd23f", 58);
     sfx.gasp();
     for (const e of flock) e.squash = 1;
+  }
+
+  // He means well, so running into him does not hurt.
+  bump(e) {
+    if (e.sorry) return;
+    e.sorry = true;
+    e.squash = 1;
+    this.ctx.fx.spawnPopup(e.x + 90, e.y - 40, "OOPS. SORRY!", "#ffd23f", 30);
+    this.ctx.sfx.boing();
   }
 
   watchGrave(dt) {

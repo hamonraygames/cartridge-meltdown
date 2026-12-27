@@ -795,7 +795,8 @@ export class EncounterSystem {
       }
 
       if (Math.hypot(e.x + e.knockX - p.x, e.y - p.y) < e.r + p.hurtR - 3) {
-        combat.damagePlayer();
+        if (e.kevin) this.ctx.memes.bump(e);
+        else combat.damagePlayer();
         if (s.phase !== "PLAYING") return;
       }
 
