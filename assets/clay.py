@@ -392,7 +392,7 @@ def framed_icons(cam, names):
     """Each model alone, as large as fits."""
     for name in names:
         o = bpy.data.objects[name]
-        points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" for c in m.bound_box]
+        points = [m.matrix_world @ Vector(c) - o.matrix_world.translation for m in o.children_recursive if m.type == "MESH" and not m.hide_render for c in m.bound_box]
         left, right, low, high = (f(p[i] for p in points) for i in (0, 2) for f in (min, max))
         o.location = (0, 0, 0)
         cam.location = ((left + right) / 2, -30, (low + high) / 2)

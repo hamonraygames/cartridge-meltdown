@@ -38,6 +38,7 @@ import { CombatSystem, createPlayer } from "./systems/CombatSystem.js";
 import { EncounterSystem } from "./systems/EncounterSystem.js";
 import { PickupSystem } from "./systems/PickupSystem.js";
 import { Costumes } from "./systems/Costumes.js";
+import { Regional } from "./systems/Regional.js";
 import { BossTricks } from "./systems/BossTricks.js";
 import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
@@ -248,6 +249,7 @@ export class Game {
     this.tricks = new BossTricks(gameCtx);
     this.machine = new CapsuleMachine(gameCtx);
     this.costumes = new Costumes(gameCtx);
+    this.regional = new Regional(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
     this.funny = new Funny(gameCtx);
     gameCtx.fx = this.fx;
@@ -257,6 +259,7 @@ export class Game {
     gameCtx.tricks = this.tricks;
     gameCtx.flock = this.flock = new FlockGames(gameCtx);
     gameCtx.costumes = this.costumes;
+    gameCtx.regional = this.regional;
     gameCtx.memes = this.memes = new Memes(gameCtx);
 
     // --- persistence + share button ---

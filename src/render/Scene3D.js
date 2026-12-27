@@ -13,6 +13,8 @@ import { CLOWNS, clownAt } from "../systems/BossTricks.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { MIDS } from "../systems/MidBosses.js";
 import { GANG } from "../systems/Funny.js";
+import { MODELS } from "../regions.js";
+import { drawProps } from "./props.js";
 import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
 import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, COMBOS, comboOf, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
@@ -133,7 +135,7 @@ const GEO = {
 // Where things go on each hero shape and character, in model units: the top of the head,
 // and the belt's middle, height and half its width. lean: how far behind the middle hair grows.
 // How big what the joke costumes throw is, and how fast it spins.
-const THROWN = { slipper: [26, 17], pie: [19, 9], banana: [19, 14], longship: [38, 0] };
+const THROWN = { slipper: [26, 17], pie: [19, 9], banana: [19, 14], longship: [38, 0], doll: [27, 13] };
 
 const FIT = {
   1: { head: 0.5, lean: -0.25, belt: [-0.15, -0.44, 0.52] },
@@ -150,7 +152,8 @@ const FIT = {
   teapot: { head: 0.82, belt: [0, -0.56, 0.76] },
   robot: { head: 0.72, belt: [0, -0.62, 0.8] },
   mummy: { head: 0.62, belt: [0, -0.56, 0.9] },
-  sandwich: { head: 0.8, belt: [0, -0.72, 0.92] }
+  sandwich: { head: 0.8, belt: [0, -0.72, 0.92] },
+  king: { head: 0.62, belt: [0, -0.62, 0.84] }
 };
 
 // The dart is small, so its hair and glasses are too.
@@ -167,6 +170,7 @@ const FIDGETS = {
   teapot: (t) => ({ rot: Math.sin(pulse(t, 3.2, 1.1) * Math.PI) * 0.3, wave: Math.sin(t * 30) * 0.07 }),
   robot: (t) => ({ rot: Math.round(Math.sin(t * 2.2) * 2) * 0.07, wave: Math.round(Math.sin(t * 4) * 2) * 0.22 }),
   mummy: (t) => ({ rot: Math.sin(t * 24) * 0.035 * (t % 3 < 0.8) }),
+  king: (t) => ({ rot: Math.sin(t * 1.6) * 0.05, wave: Math.sin(t * 2.2) * 0.35 }), // a royal wave
   sandwich: (t) => ({ squash: Math.sin(t * 5) * 0.07, wave: Math.sin(t * 5) * 0.2 })
 };
 
@@ -277,7 +281,7 @@ function merge(group) {
 }
 
 // In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
-const BAREHEADED = ["telly", "coat", "pogo", "santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze"];
+const BAREHEADED = ["telly", "coat", "pogo", "santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze", "simorgh", "dragon"];
 function dressUp(root) {
   const eyes = root.getObjectByName(`${root.name}__eyes`);
   if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
@@ -309,6 +313,7 @@ export async function loadModels() {
   const [models, silly, mids, holiday] = await Promise.all([readModels("models"), readModels("silly"), readModels("mids"), HOLIDAY ? readModels("holiday") : []]);
   [...holiday, ...models, ...silly, ...mids].forEach(addModel);
   for (const era of ERAS) era.loading = !library.has(era.bossType);
+  MODELS.loading = true;
 }
 
 // Joins what someone wears into one model, so an outfit costs hardly any extra draw calls.
@@ -360,14 +365,19 @@ export async function loadWorlds(file) {
   }
 }
 
-// Until this is here, the hero wears only its hat.
+// Until this is here, the hero wears only its hat and nothing from around the world appears.
 export async function loadWardrobe() {
-  const roots = await readModels("wardrobe");
+  const roots = (await Promise.all(["wardrobe", "regions"].map(readModels))).flat();
+  const shown = roots.map(({ name }) => name).filter((name) => !itemById(name) && !name.startsWith("wear_"));
   while (roots.length) {
     const some = roots.splice(0, 4);
     chores.push(() => some.forEach(addModel));
   }
-  chores.push((scene) => { scene.looks.ready = true; });
+  for (const name of shown) chores.push((scene) => scene.model(name, GAME_W / 2, GAME_H / 2, 0, 0.001));
+  chores.push((scene) => {
+    scene.looks.ready = true;
+    MODELS.loading = false;
+  });
 }
 
 export class Scene3D {
@@ -626,6 +636,7 @@ export class Scene3D {
       this.each(entities.pickups, (k) => this.pickup(k, state.player));
       if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
       this.jokes(state);
+      drawProps(this, state.player);
       if (state.phase === "PLAYING") this.player(state);
       for (const k of state.player.pianos) this.model("piano", k.x, k.y, 60, 42, { rot: Math.sin(k.y * 0.03) * 0.25 });
       for (const k of state.player.kunai) this.model("kunai", k.x - Math.cos(k.rot) * 12, k.y - Math.sin(k.rot) * 12, 34, 15, { rot: k.rot, mode: k.fuse < 0.14 ? "flash" : "" });
@@ -1103,7 +1114,8 @@ export class Scene3D {
       return;
     }
     if (THROWN[b.kind]) {
-      const [size, spin] = THROWN[b.kind];
+      const [full, spin] = THROWN[b.kind];
+      const size = full * (b.size ?? 3) / 3;
       halo.add(b.color, b.x, b.y, 6, size * 1.9);
       this.model(b.kind, b.x, b.y, 14, size, { rot: spin ? this.time * spin : Math.sin(this.time * 7) * 0.12, pitch: spin ? 0.5 : 0 });
       return;
@@ -1173,7 +1185,7 @@ export class Scene3D {
 
     const pop = 1 + p.flipAnim * 0.14;
     this.hero(sides, px, p.y, 5, r * 1.25, outfit, {
-      costume: p.weapon?.head, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
+      costume: p.weapon?.head, face: p.weapon?.face, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
       sx: pop * (1 - p.squash) * (1 + p.full * 0.1), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
       mode: state.feedback.rgbGlitchTimer > 0 && !state.memes.cut ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
@@ -1206,6 +1218,7 @@ export class Scene3D {
 
   // What a costume holds in front of the hero.
   arms(p, px, size) {
+    if (p.props.some((k) => k.kind === "cloth")) return; // in the air
     const { held } = p.weapon;
     const x = px + size * 0.35, y = p.y + size * 0.42, z = size * 1.1;
     if (p.roped || p.ropeEnd) this.rope(x, y, p.roped || p.ropeEnd);
@@ -1427,6 +1440,7 @@ export class Scene3D {
       this.swirls(eyes, scale * (sides === 1 && !body ? 0.36 : 0.44));
       if (dizzy) this.stars(x, y - scale * 1.5, scale * 1.3, Math.max(8, scale * 0.2));
     }
+    if (options.face) this.model(options.face, x, y, z, scale, options);
     const hat = costume || outfit.hat;
     if (!hat || !library.has(hat)) return;
     const cloth = hat === "headband" || hat === "hood";

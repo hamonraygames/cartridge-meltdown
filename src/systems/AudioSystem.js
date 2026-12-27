@@ -551,6 +551,78 @@ export class SoundFX {
     this.noise(0.2, 0.16, 1800, "lowpass", 300);
   }
 
+  // A checked cloth, cracked like a whip.
+  clothCrack(big) {
+    this.noise(0.13, 0.16, 500, "bandpass", 3600);
+    this.noise(0.035, big ? 0.7 : 0.5, 4200, "highpass", null, 0.1);
+    this.noise(0.09, big ? 0.5 : 0.3, 2600, "bandpass", 700, 0.11);
+    if (big) this.tone(190, 0.16, "triangle", 0.2, 60, 0.1);
+  }
+
+  stoneRise() {
+    this.noise(0.24, 0.4, 160, "lowpass", 900);
+    this.tone(58, 0.2, "triangle", 0.24, 130);
+    [0, 2].forEach((n, i) => this.tone(this.note(n, 24), 0.22, "sawtooth", 0.05, null, 0.12 + i * 0.05));
+  }
+
+  unroll() {
+    for (let i = 0; i < 6; i++) this.noise(0.05, 0.16, 500 + i * 160, "bandpass", 300, i * 0.045);
+  }
+
+  yank(hits) {
+    this.noise(0.16, 0.3, 700, "bandpass", 5200);
+    for (let i = 0; i < Math.min(4, hits); i++) this.voice(480 + i * 90, 0.18, "ah", 0.14, 900 + i * 90, 0.05 + i * 0.06);
+  }
+
+  // The smaller, the higher.
+  dollPop(size) {
+    this.tone(1100 - size * 230, 0.07, "triangle", 0.2, 700 - size * 130);
+    this.noise(0.04, 0.24, 2400 - size * 400, "bandpass");
+  }
+
+  whack(n) {
+    this.noise(0.08, 0.45, 900, "bandpass", 300);
+    this.tone(150 + n * 40, 0.1, "square", 0.1, 90);
+    this.noise(0.14, 0.12, 5200, "highpass", null, 0.04);
+  }
+
+  pinataBurst() {
+    this.noise(0.3, 0.5, 1600, "lowpass", 200);
+    for (let i = 0; i < 9; i++) this.tone(this.note(i % 5 + 2, 36), 0.09, "triangle", 0.1, null, 0.05 + i * 0.05);
+  }
+
+  // Deep, deep, high, and all at once.
+  dhol(beat) {
+    if (beat !== 2) this.tone(120, 0.26, "sine", 0.5, 58);
+    if (beat >= 2) {
+      this.tone(420, 0.07, "triangle", 0.24, 330);
+      this.noise(0.05, 0.4, 2600, "bandpass", 1400);
+    }
+    if (beat === 3) this.noise(0.4, 0.3, 3200, "highpass", 6000);
+  }
+
+  dragon() {
+    this.voice(190, 0.3, "ah", 0.2, 330);
+    for (const t of [0, 0.07, 0.14]) this.noise(0.05, 0.14, 4200, "bandpass", 3000, t);
+  }
+
+  chomp() {
+    this.noise(0.05, 0.5, 1500, "bandpass", 500);
+    this.tone(170, 0.09, "square", 0.12, 80);
+  }
+
+  // Wide soft wings and a kind call.
+  simorgh() {
+    for (const t of [0, 0.28, 0.56, 0.84]) this.noise(0.26, 0.3, 240, "lowpass", 900, t);
+    [0, 2, 4, 7, 9].forEach((n, i) => this.voice(this.note(n, 24), 0.32, "ah", 0.13, this.note(n + 1, 24), 0.1 + i * 0.12));
+    [0, 2, 4, 5, 7, 9].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "triangle", 0.06, null, i * 0.07));
+  }
+
+  crust(left) {
+    for (const t of [0, 0.03, 0.07, 0.12, 0.16]) this.noise(0.035, 0.45, 3400 - t * 7000, "bandpass", 1500, t);
+    this.tone(this.note(4 - left * 2, 36), 0.18, "triangle", 0.12, null, 0.05);
+  }
+
   // A boss is coming.
   roar() {
     this.voice(hz(-10), 1.1, "ah", 0.34, hz(-22), 0.2);

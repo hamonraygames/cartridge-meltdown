@@ -6,6 +6,7 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay import *
+from persia import merlons, lotus, pillar, bulls
 
 FACE = (0.16, -0.62, 0.12)
 EYE = 0.3  # from the middle of the face to an eye
@@ -492,8 +493,37 @@ fuse(foam, mat("#e6fbff", 0.3), [((x, y, z), (r, r * 0.8, r)) for x, y, z, r in 
 sock = part(washer, "hurt")
 noodle(sock, mat("#ff8a2e", 0.7), [(0.3, -0.66, -0.5), (0.42, -0.72, -0.78), (0.44, -0.72, -0.98), (0.66, -0.72, -1.06)], [0.12, 0.12, 0.13, 0.11], 8)
 
+king = character("king", iris="#7a3f12", blush="#e8906a")
+glaze, sand, night = mat("#12a5a8", 0.3), mat("#f0b987", 0.6), mat("#28305f", 0.45)
+fuse(king, glaze, [((0, 0, -0.04), (0.82, 0.56, 0.7)), ((0, 0, -0.56), (0.92, 0.56, 0.4))])
+ball(king, sand, (0.08, -0.2, 0.16), (0.7, 0.44, 0.48))
+for i in range(5):  # the curled beard, cut square
+    row = 7 - i // 2
+    for k in range(row):
+        x = FACE[0] + (k - (row - 1) / 2) * 0.16
+        if i or abs(x - FACE[0]) > 0.2:
+            ball(king, night, (x, -0.68 - 0.05 * math.cos((x - FACE[0]) * 2), -0.2 - i * 0.14), (0.1, 0.1, 0.09), sub=2)
+for s in (-1, 1):
+    noodle(king, night, [(FACE[0], -0.72, -0.12), (FACE[0] + s * 0.24, -0.76, -0.17), (FACE[0] + s * 0.44, -0.7, -0.08)], [0.07, 0.08, 0.03], 8)
+    brow(king, FACE[0] + s * EYE, -0.74, 0.5, 0.2, -s * 0.03)
+    for x, z in ((0.72, 0.26), (0.8, 0.08), (0.76, -0.1), (0.88, -0.04)):
+        ball(king, night, (0.06 + s * x, -0.2, z), (0.13, 0.17, 0.12), sub=2)
+for z, r in ((-0.86, 0.72), (-0.62, 0.88)):
+    ring(king, gold, (0, 0, z), r, 0.05, rot=(math.pi / 2, 0, 0)).scale = (1, 1, 0.66)
+crown = part(king, "top", (0.04, 0, 0.56))
+merlons(crown)
+hand = part(king, "wingR", (0.8, -0.3, -0.34))
+noodle(hand, glaze, [(-0.1, 0, 0), (0.16, -0.12, -0.06), (0.3, -0.24, 0.1)], [0.16, 0.18, 0.15], 10)
+ball(hand, sand, (0.32, -0.28, 0.16), (0.12, 0.11, 0.12), sub=2)
+lotus(hand, (0.36, -0.3, 0.5), 0.3)
+court = part(king, "giant")
+for s in (-1, 1):
+    pillar(court, (s * 1.42, 0.3, -0.9), 1.5, 0.2)
+    bulls(court, (s * 1.42, 0.3, 0.68), 0.36)
+plaster(king, 0.62, 0.44)
+
 # ---------------------------------------------------------------- clothes cut from the surface of each body
-CHARACTERS = ["toast", "dice", "cactus", "gloomy", "washer", "teapot", "robot", "mummy", "sandwich"]
+CHARACTERS = ["toast", "dice", "cactus", "gloomy", "washer", "teapot", "robot", "mummy", "sandwich", "king"]
 
 
 def solid(o):

@@ -87,6 +87,11 @@ export function createPlayer() {
     pianosDropped: 0,
     rainbow: null, // { left, x, arc }
     kunai: [], // stuck in someone, about to burst
+    props: [], // see Regional.js
+    boasts: 0,
+    cracks: 0,
+    beats: 0,
+    tahdig: { left: 0, bites: 0 }, // seconds and hits left of a crisp shield
     roped: null, // the enemy on the cowboy's rope
     ropeEnd: null, // { x, y, left } a rope that caught nobody
     magnet: 0, // seconds left of fruit flying to you
@@ -144,6 +149,7 @@ export class CombatSystem {
     const sfx = this.ctx.sfx;
 
     this.ctx.costumes.update(dt);
+    this.ctx.regional.update(dt);
     p.recoilX *= Math.pow(0.001, rawStep);
     if (s.encounter.boss?.trick?.steers) return; // BossTricks steers
 
@@ -440,6 +446,8 @@ export class CombatSystem {
       fx.triggerEdgeFlash("#ff2a55", 0.3);
       return;
     }
+
+    if (this.ctx.regional.biteTahdig()) return;
 
     const saved = p.hasBubble || (p.tier === 0 && p.rescues > 0);
     this.ctx.memes.onHurt(saved ? 0 : s.run.noHitMult);
@@ -738,7 +746,8 @@ export class CombatSystem {
       this.addPlayerBullet(spot.x + 16, spot.y, 900, 0, 1.6 + t * 0.4, 6, "#ffcf3f", "spread", false, 3);
     }
     if (p.weapon?.tap) {
-      this.ctx.costumes[p.weapon.tap](tilt);
+      const { costumes, regional } = this.ctx;
+      (regional[p.weapon.tap] ? regional : costumes)[p.weapon.tap](tilt);
       return;
     }
     if (twin && !copy) this.fireShapeBlast(superheated, mirrorY(y), true);

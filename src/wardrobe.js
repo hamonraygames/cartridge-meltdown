@@ -24,6 +24,7 @@ export const ITEMS = [
     { id: "teapot", name: "WHISTLE", need: ["stickers", 16], voice: 10, crumbs: "#8fd0ff", hurt: "clink", rare: true },
     { id: "robot", name: "BOLTS", need: ["mecha_rooster", 1], voice: -4, crumbs: "#cfd9ea", hurt: "beep", rare: true },
     { id: "mummy", name: "WRAPPED BRICK", need: ["pharaoh", 1], voice: -12, crumbs: "#d9603a", hurt: "clack", rare: true },
+    { id: "king", name: "GREAT KING", need: ["pow_king", 4], voice: -8, crumbs: "#ffc93a", hurt: "clink", rare: true },
     { id: "sandwich", name: "HAM ON RYE", need: ["perfect_circle", 1], voice: 0, crumbs: "#4fc244", hurt: "squish", rare: true }
   ]),
   ...slot("hat", [
@@ -39,7 +40,14 @@ export const ITEMS = [
     { id: "hat_halo", name: "HALO", need: ["fruit", 7500], rare: true },
     { id: "hat_shell", name: "EGGSHELL", need: ["rex_cluck", 1] },
     { id: "hat_disco", name: "DISCO BALL", need: ["dj_mirror", 1] },
-    { id: "hat_boat", name: "PAPER BOAT", need: ["admiral", 1] }
+    { id: "hat_boat", name: "PAPER BOAT", need: ["admiral", 1] },
+    { id: "hat_shapoo", name: "KOLAH SHAPOO", need: ["pow_luti", 1] },
+    { id: "hat_merlon", name: "PALACE CROWN", need: ["pow_king", 1] },
+    { id: "hat_felt", name: "FELT CAP", need: ["pow_carpet", 1] },
+    { id: "hat_doll", name: "HALF A DOLL", need: ["pow_dolls", 1] },
+    { id: "hat_fringe", name: "PARTY FRINGES", need: ["pow_pinata", 1] },
+    { id: "hat_marigold", name: "MARIGOLDS", need: ["pow_dhol", 1] },
+    { id: "hat_lantern", name: "LANTERN HAT", need: ["pow_dragon", 1] }
   ]),
   // lift: how much higher a hat sits on it
   ...slot("hair", [
@@ -67,6 +75,8 @@ export const ITEMS = [
     { id: "eyes_snorkel", name: "SNORKEL", need: ["squeaky", 30] },
     { id: "eyes_monocle", name: "MONOCLE", need: ["words", 2] },
     { id: "eyes_googly", name: "GOOGLY EYES", need: ["capsule", 1] },
+    { id: "eyes_luti", name: "GRAND MOUSTACHE", need: ["pow_luti", 3] },
+    { id: "eyes_beard", name: "ROYAL BEARD", need: ["pow_king", 2] },
     { id: "eyes_cucumber", name: "SPA DAY", need: ["runs", 40], rare: true }
   ]),
   // fit: "belt" is stretched around the waist, "chest" keeps its size, "back" hangs behind, "shape" has a model per shape
@@ -81,6 +91,8 @@ export const ITEMS = [
     { id: "wear_swimring", name: "SWIM RING", need: ["soap", 20], fit: "belt" },
     { id: "wear_box", name: "MOVING BOX", need: ["hoo_door", 1], fit: "belt" },
     { id: "wear_tutu", name: "TUTU", need: ["capsule", 1], fit: "belt" },
+    { id: "wear_dastmal", name: "SHOULDER CLOTH", need: ["pow_luti", 2], fit: "chest" },
+    { id: "wear_garland", name: "FLOWER GARLAND", need: ["pow_dhol", 2], fit: "chest" },
     { id: "wear_medal", name: "GOLD MEDAL", need: ["daily", 7], fit: "chest", rare: true },
     { id: "wear_lights", name: "FAIRY LIGHTS", need: ["sleighs", 3], fit: "belt", season: true }
   ]),
@@ -93,6 +105,7 @@ export const ITEMS = [
     { id: "trail_flowers", name: "DAISIES", need: ["fruit", 1600], color: "#fff0b0" },
     { id: "trail_pixels", name: "PIXELS", need: ["capsule", 1], color: "#5ff0d0" },
     { id: "trail_confetti", name: "CONFETTI", need: ["goals", 8], color: "#ffe14a" },
+    { id: "trail_lotus", name: "LOTUS", need: ["item_simorgh", 1], color: "#ffb3d4" },
     { id: "trail_snow", name: "SNOW", need: ["sneeze", 1], color: "#d8f4ff" },
     { id: "trail_canes", name: "PEPPERMINTS", need: ["presents", 5], color: "#ff8f9f", season: true }
   ]),
@@ -107,6 +120,10 @@ export const ITEMS = [
     { id: "pal_lolly", name: "LOLLIPOP", need: ["pages", 1], at: [-1.35, 0.6], held: true },
     { id: "pal_yoyo", name: "YO-YO", need: ["capsule", 1], at: [0.1, 1.7], string: true },
     { id: "pal_fishbowl", name: "FLYING FISH", need: ["admiral", 2], at: [-2.1, -0.6], rare: true },
+    { id: "pal_tea", name: "GLASS OF TEA", need: ["pow_carpet", 2], at: [-1.9, 0.5] },
+    { id: "pal_dolls", name: "DOLL FAMILY", need: ["pow_dolls", 2], at: [-2.1, 0.6] },
+    { id: "pinata", name: "PIÑATA PAL", need: ["pow_pinata", 2], at: [-2.1, -0.7], string: true },
+    { id: "pal_lantern", name: "RED LANTERN", need: ["pow_dragon", 2], at: [-2, -0.9], string: true },
     { id: "pal_snail", name: "TURBO SNAIL", need: ["tortoise", 1], at: [-2.2, 0.9], string: true, rare: true }
   ])
 ];
@@ -132,6 +149,14 @@ export const NEEDS = {
   daily: ["clock", "Daily runs"],
   presents: ["present", "December presents"],
   sleighs: ["present", "Empty the December sleigh"],
+  pow_luti: ["pow_luti", "Catch it"],
+  pow_king: ["pow_king", "Catch it"],
+  pow_carpet: ["pow_carpet", "Catch it"],
+  pow_dolls: ["pow_dolls", "Catch it"],
+  pow_pinata: ["pow_pinata", "Catch it"],
+  pow_dhol: ["pow_dhol", "Catch it"],
+  pow_dragon: ["pow_dragon", "Catch it"],
+  item_simorgh: ["item_simorgh", "Catch it"],
   capsule: ["capsule", "In the capsule machine"],
   dizzy: [null, "Too many taps..."],
   nap: [null, "Zzz..."],

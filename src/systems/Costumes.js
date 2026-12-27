@@ -125,6 +125,7 @@ export class Costumes {
   onHit(b, target) {
     const { state: s, fx, sfx } = this.ctx;
     if (b.kind === "kunai") this.stick(b, target);
+    else if (b.kind === "doll") this.ctx.regional.openDoll(b, target);
     else if (b.kind === "slipper") this.slap(b, target);
     else if (b.kind === "pie") {
       sfx.splat();

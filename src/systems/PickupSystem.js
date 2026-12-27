@@ -1,6 +1,7 @@
 // Fruit trails, power stars and the weapons they give.
 import { t } from "../i18n.js";
 import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, MEALS, MEAL_WORDS, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, COMBOS, COMBO_PRIZE, comboOf, mirrorY, random } from "../config.js";
+import { MODELS, pickRegional } from "../regions.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 import { today } from "./Meta.js";
 
@@ -21,6 +22,13 @@ export class PickupSystem {
     return this.ctx.state.entities.pickups;
   }
 
+  // Something from around the world, now and then. Never in the daily run, which is the same for everyone.
+  regional(what, chance) {
+    const { state: s, director } = this.ctx;
+    if (director.seed !== null || MODELS.loading || random() > chance) return null;
+    return pickRegional(what, s.meta, random);
+  }
+
   // A zigzag that the ship can follow exactly: every bend is a place to flip.
   spawnTrail(count) {
     const { player: p } = this.ctx.state;
@@ -31,9 +39,11 @@ export class PickupSystem {
     let dir = y > (TOP_BOUND + BOTTOM_BOUND) / 2 ? -1 : 1;
     let straight = 3 + Math.floor(random() * 3);
     const kind = FRUITS[Math.floor(random() * FRUITS.length)];
+    const treat = this.regional("snack", 0.4); // waits at the end
     const trail = { left: count, missed: false };
     for (let i = 0; i < count && this.list.length < MAX_PICKUPS; i++) {
-      this.list.push({ type: "fruit", kind, x: startX + i * TRAIL_SPEED * TRAIL_STEP, y, vx: -TRAIL_SPEED, vy: 0, r: 15, phase: i * 0.5, trail });
+      const last = treat && i === count - 1;
+      this.list.push({ type: "fruit", kind: last ? treat : kind, x: startX + i * TRAIL_SPEED * TRAIL_STEP, y, vx: -TRAIL_SPEED, vy: 0, r: last ? 24 : 15, phase: i * 0.5, trail });
       y += dir * speed * TRAIL_STEP;
       straight--;
       if (straight <= 0 || y < TOP_BOUND + 30 || y > BOTTOM_BOUND - 30) {
@@ -45,11 +55,11 @@ export class PickupSystem {
   }
 
   // Loose fruit that bursts out of something and flies to the ship by itself.
-  spawnBurst(x, y, count, gems = 0) {
+  spawnBurst(x, y, count, gems = 0, kind = null) {
     for (let i = 0; i < count && this.list.length < MAX_PICKUPS; i++) {
       const a = Math.random() * Math.PI * 2;
       const speed = 120 + Math.random() * 220;
-      this.list.push({ type: "fruit", kind: i < gems ? GEM : FRUITS[Math.floor(Math.random() * FRUITS.length)], x, y,
+      this.list.push({ type: "fruit", kind: i < gems ? GEM : kind || FRUITS[Math.floor(Math.random() * FRUITS.length)], x, y,
         vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 13, phase: Math.random() * 6, homing: 0.35 + Math.random() * 0.25 });
     }
   }
@@ -72,12 +82,15 @@ export class PickupSystem {
   spawnItem() {
     const { tier } = this.ctx.state.player;
     const kind = tier < 2 && random() < 0.6 ? ITEMS[0] : ITEMS[Math.floor(random() * ITEMS.length)];
-    this.floatIn("item", { kind });
+    this.floatIn("item", { kind: this.regional("items", 0.3) || kind });
   }
 
   spawnCostume() {
-    const others = COSTUMES.filter((c) => c !== this.ctx.state.player.weapon);
-    this.floatIn("item", { kind: others[Math.floor(random() * others.length)] });
+    const { weapon } = this.ctx.state.player;
+    const others = COSTUMES.filter((c) => c !== weapon);
+    const kind = others[Math.floor(random() * others.length)];
+    const regional = this.regional("costumes", 0.6);
+    this.floatIn("item", { kind: regional && regional !== weapon ? regional : kind });
   }
 
   floatIn(type, extra) {
@@ -137,6 +150,7 @@ export class PickupSystem {
     }
     const x = GAME_W + 90;
     s.encounter.doors = { x, top: { perk: perkA, world: worldA }, bottom: { perk: perkB, world: worldB } };
+    if (director.seed === null) this.ctx.regional.welcomeGuest();
     director.graceTimer = (x - PLAYER_X) / DOOR_SPEED + 0.1;
   }
 
@@ -270,6 +284,7 @@ export class PickupSystem {
     s.run.fruit += (fruit.kind.worth || 1) + this.ctx.combat.perk("fruity");
     s.player.squashV = -8; // gulp
     if (fruit.kind.meal) this.chew();
+    if (fruit.kind.seeds) this.spawnBurst(s.player.x + 70, s.player.y, 7, 0, fruit.kind.seeds);
     const chain = ++s.combat.fruitChain;
     const points = 40 * Math.min(25, chain) * (fruit.kind.worth || 1);
     const won = game.addScore(points);
@@ -297,13 +312,16 @@ export class PickupSystem {
   }
 
   takeItem(kind) {
-    const { state: s, combat, costumes, game } = this.ctx;
+    const { state: s, combat, costumes, regional, game } = this.ctx;
     const p = s.player;
     if (kind.head) costumes.arm(kind);
+    else if (kind.id === "simorgh") regional.callSimorgh();
+    else if (kind.id === "tahdig") regional.serveTahdig(kind.time);
     else if (kind.id === "life") combat.gainTier();
     else if (kind.id === "shield") combat.grantBubble();
     else if (kind.time) p[kind.id] = kind.time;
     else combat.blastAll();
+    game.count(kind.model); // after the hint: what it unlocks can wait
     game.addScore(1000);
     this.celebrate(kind);
   }

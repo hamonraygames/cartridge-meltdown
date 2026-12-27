@@ -9,6 +9,7 @@ The world is being rounded off. You are the last thing with corners. A one-butto
 - **Last Corner.** The hit that would end your run freezes time. Tap when the ring turns green to survive it. One chance per boss.
 - Clear a whole wave for a fruit trail. Shoot a weapon badge to change it (spread, thunder, rockets, shockwave, boomerang, twin), then catch it. Also look out for lives, shields, magnets, TNT, slow motion and double score.
 - **Costumes.** Catch one to change what your button does: the commando's gun fires by itself, the samurai dashes and slashes, the ninja's kunai stick and then burst, the chef bats spikes back as fried eggs, the cowboy ropes enemies and throws them.
+- **From around the world.** Crack a checked cloth from Yazd, raise palace columns, pull the flying carpet, hang a piñata or let a paper dragon eat the spikes. What is from where you are turns up first, but everyone can catch everything. The place is guessed on your own device, and the daily run is the same for all.
 - **Combos.** Each weapon has a partner among the upgrades. Own both and it turns into something silly, like a party cannon. A door shows its partner in the corner, and a matching star glows.
 - **Flock games.** Once in every world the birds play an old game with you: they march in step, build a wall of crates, or eat your fruit trail.
 - **Dinner.** Every seventh bird you beat turns into food. Eat five and you burp the screen clean.

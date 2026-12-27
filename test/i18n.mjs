@@ -5,6 +5,7 @@ import "./headless.mjs";
 const at = (path) => new URL(`../${path}`, import.meta.url);
 const config = await import("../src/config.js");
 const { SLOTS, ITEMS, NEEDS } = await import("../src/wardrobe.js");
+const { REGIONS } = await import("../src/regions.js");
 const { LANGUAGES, keyOf } = await import("../src/i18n.js");
 
 const { ERAS, GOALS, PERKS, PRIZES, WEAPONS, COMBOS, COSTUMES, DAILY_TWISTS, MEAL_WORDS } = config;
@@ -13,6 +14,7 @@ const texts = [
   ...ERAS.flatMap((e) => [e.name, e.bossName]), ...GOALS.map((g) => g.text), ...PERKS.flatMap((p) => [p.name, p.hint]),
   ...PRIZES.flatMap((p) => [p.name, p.note]), ...config.ITEMS.map((i) => i.name), ...WEAPONS.map((w) => w.name), ...Object.values(COMBOS).map((c) => c.name),
   ...COSTUMES.flatMap((c) => [c.name, c.hint]), ...DAILY_TWISTS.map((d) => d.name), ...MEAL_WORDS, ...config.STYLE_RANKS.map((r) => r.name),
+  ...REGIONS.flatMap((r) => [...r.costumes, ...(r.items || [])]).flatMap((k) => [k.name, k.hint]),
   ...config.STICKERS.flat().map(([, name]) => name), ...SLOTS.map((s) => s.name), ...ITEMS.map((i) => i.name), ...Object.values(NEEDS).map(([, text]) => text)
 ];
 // Shouted words in the code: capitals only, and not the name of a state.
