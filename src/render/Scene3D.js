@@ -11,7 +11,7 @@ import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { GANG } from "../systems/Funny.js";
 import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
-import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
+import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, COMBOS, comboOf, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
 // Dark toy outline: the back faces, pushed out 2 units along their normals.
@@ -784,8 +784,13 @@ export class Scene3D {
     const sx = swell * (1 - wob), sy = swell * (1 + wob);
     if (k.type === "star") {
       const { id, color } = WEAPONS[k.weapon];
-      const pop = 1 + Math.max(0, k.hitTimer) * 1.6;
-      halo.add(color, k.x, k.y, -10, 62 + Math.sin(this.time * 6) * 8);
+      const combo = comboOf(WEAPONS[k.weapon], p.perks);
+      const pop = (combo ? 1.35 : 1) + Math.max(0, k.hitTimer) * 1.6;
+      halo.add(color, k.x, k.y, -10, 62 * pop + Math.sin(this.time * 6) * 8);
+      if (combo) {
+        this.stars(k.x, k.y, 52, 9);
+        this.batch.ring.add(combo.color, k.x, k.y, 4, 46 + Math.sin(this.time * 9) * 4);
+      }
       this.model(`pow_${id}`, k.x, k.y, 20, 25 * pop, { sx, sy, tint: color, rot: tilt + Math.sin(this.time * 3) * 0.12, yaw: Math.sin(this.time * 2) * 0.45 });
       return;
     }
@@ -847,6 +852,9 @@ export class Scene3D {
       if (era) this.foe(era.bossType, x, y - 34 + bob, 40, 34 * pop, 0, { blink: 1 });
       const [px, py, size] = era ? [x - 50, y + 70, 14] : [x, y - 18 + bob, 40 * pop];
       this.model(perk.model, px, py, 40, size * (perk.size || 1), { yaw: Math.sin(this.time * 2) * 0.4, blink: 1 });
+      // The weapon it makes a combo with.
+      const partner = WEAPONS.find(({ id }) => COMBOS[id].perk === perk.id);
+      if (partner) this.model(`pow_${partner.id}`, x + 50, y - 78, 44, 13, { tint: partner.color, rot: Math.sin(this.time * 3) * 0.2 });
     }
   }
 
@@ -992,19 +1000,20 @@ export class Scene3D {
     const ang = Math.atan2(b.vy, b.vx);
     if (b.kind === "rocket") {
       halo.add("#ff9a3c", b.x - Math.cos(ang) * 16, b.y - Math.sin(ang) * 16, 6, 24 + Math.sin(this.time * 50) * 5);
-      this.model("missile", b.x, b.y, 12, 11, { rot: ang, pitch: this.time * 7 });
+      this.model("missile", b.x, b.y, 12, 11 * (b.r / 9), { rot: ang, pitch: this.time * 7 });
       return;
     }
     if (b.kind === "boomerang") {
       halo.add(b.color, b.x, b.y, 6, 40);
-      this.model("boomerang", b.x, b.y, 14, 19, { rot: this.time * 22 });
+      this.model("boomerang", b.x, b.y, 14, b.midas ? 24 : 19, { rot: this.time * 22, mode: b.midas ? "gold" : "" });
       return;
     }
     if (b.kind === "sonic") {
-      for (let i = -4; i <= 4; i++) {
-        const a = ang + i * 0.2;
-        const x = b.x + (Math.cos(a) - 1) * 46;
-        const y = b.y + Math.sin(a) * 46;
+      const big = b.r / 30;
+      for (let i = -4 * big; i <= 4 * big; i++) {
+        const a = ang + (i * 0.2) / big;
+        const x = b.x + (Math.cos(a) - 1) * 46 * big;
+        const y = b.y + Math.sin(a) * 46 * big;
         halo.add(b.color, x, y, 6, 20);
         shot.add("#ffe3f8", x, y, 14, 10, 7, a + Math.PI / 2);
       }
@@ -1025,10 +1034,10 @@ export class Scene3D {
       shot.add("#fff6c8", b.x, b.y, 16, 20, 3, ang);
       return;
     }
-    const [edge, core] = b.kind === "spread" ? ["#ff9d1a", "#fff3c4"] : ["#1fa8f0", "#e6fbff"];
+    const [edge, core] = b.bounces !== undefined ? [b.color, "#ffffff"] : b.kind === "spread" ? ["#ff9d1a", "#fff3c4"] : ["#1fa8f0", "#e6fbff"];
     const long = b.kind === "lance" || b.kind === "parry" ? 19 : 14;
     const { charm } = this.batch;
-    if (charm) {
+    if (charm && b.bounces === undefined) { // a combo keeps its own look
       halo.add(charm.tint, b.x, b.y, 6, long * 1.5);
       charm.add("#ffffff", b.x, b.y, 14, b.r * 1.2 + 5, undefined, this.time * 5 + b.y);
       return;

@@ -1,5 +1,5 @@
 // Fruit trails, power stars and the weapons they give.
-import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, mirrorY, random } from "../config.js";
+import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, COMBOS, COMBO_PRIZE, comboOf, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 import { today } from "./Meta.js";
 
@@ -144,6 +144,7 @@ export class PickupSystem {
     director.doors++;
     p.perks[perk.id] = (p.perks[perk.id] || 0) + 1;
     this.celebrate(perk);
+    if (p.weapon && !p.weapon.perk) this.takeCombo(p.weapon);
     sfx.door();
     fx.triggerShake(0.25, 8);
     fx.triggerSlowMo(0.4, 0.4);
@@ -337,7 +338,27 @@ export class PickupSystem {
 
   takeWeapon(star) {
     const weapon = WEAPONS[star.weapon];
+    if (this.takeCombo(weapon)) return;
     this.ctx.costumes.arm(weapon);
     this.celebrate(weapon);
+  }
+
+  // The first time each combo pays fruit.
+  takeCombo(weapon) {
+    const { state: s, costumes, fx, sfx } = this.ctx;
+    const combo = comboOf(weapon, s.player.perks);
+    if (!combo) return false;
+    costumes.arm(combo);
+    this.celebrate(combo);
+    sfx.bigBoom(3);
+    fx.triggerSlowMo(0.6, 0.3);
+    fx.triggerShake(0.4, 11);
+    fx.spawnRing(s.player.x, s.player.y, 20, 420, combo.color, 0.6);
+    const { combos } = s.meta.data;
+    if (combos[combo.id]) return true;
+    combos[combo.id] = 1;
+    s.meta.save();
+    this.award("trophy", `NEW COMBO! ${Object.keys(combos).length}/${Object.keys(COMBOS).length}`, COMBO_PRIZE);
+    return true;
   }
 }

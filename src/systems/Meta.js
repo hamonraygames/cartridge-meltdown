@@ -13,7 +13,7 @@ export function today(d = new Date()) {
 
 export class Meta {
   constructor() {
-    this.data = { fruit: 0, outfit: {}, got: {}, counts: {}, daily: {}, goals: {}, stickers: {}, worlds: {}, headStart: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
+    this.data = { fruit: 0, outfit: {}, got: {}, counts: {}, daily: {}, goals: {}, stickers: {}, combos: {}, worlds: {}, headStart: {}, muted: false, music: 1, sound: 1, buzz: true, shake: true };
     try {
       Object.assign(this.data, JSON.parse(localStorage.getItem(KEY) || "{}"));
     } catch (_) {

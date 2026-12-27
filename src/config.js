@@ -238,6 +238,21 @@ export const WEAPONS = [
   { id: "twin", name: "TWIN!", color: "#7dff8a", time: 11 }
 ];
 
+// A weapon and its upgrade together make a combo. Works in either order.
+export const COMBO_PRIZE = 40; // fruit
+export const COMBOS = {
+  spread: { perk: "buddy", name: "PARTY CANNON!", color: "#ff7ad9", time: 11 },
+  thunder: { perk: "zap", name: "THUNDERSTORM!", color: "#9fe8ff", time: 10 },
+  rocket: { perk: "boom", name: "BIG BANG!", color: "#ff5a3c", time: 11 },
+  sonic: { perk: "titan", name: "EARTHQUAKE!", color: "#d08bff", time: 11 },
+  boomerang: { perk: "golden", name: "MIDAS TOUCH!", color: "#ffd23f", time: 12 },
+  twin: { perk: "tiny", name: "TWIN LASERS!", color: "#5ff0d0", time: 12 }
+};
+export function comboOf(weapon, perks) {
+  const combo = COMBOS[weapon.id];
+  return combo && perks[combo.perk] ? { ...weapon, ...combo } : null;
+}
+
 // Caught like an item, worn in the weapon slot. What each one does is in Costumes.js.
 // tap: the Costumes method that replaces your shot.
 export const COSTUMES = [
