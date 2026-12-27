@@ -73,6 +73,7 @@ export class ShareCard {
       s.twist ? `LAST CORNER · DAILY ${s.twist} · 🔥${s.streak}` : "LAST CORNER: SHAPE UP!",
       `${worlds} ${Math.floor(s.score).toLocaleString()}`,
       `⏱️ ${formatTime(s.runTime).slice(0, 5)}  🪙 ${s.perfectFlips}  🍒 ${s.fruit}${s.rescues ? `  💥 ${s.rescues} last-corner save${s.rescues > 1 ? "s" : ""}` : ""}`,
+      ...(s.outfit.length ? [`👒 ${s.outfit.join(" + ")}`] : []),
       "https://hamonraygames.github.io/cartridge-meltdown/"
     ].join("\n");
   }

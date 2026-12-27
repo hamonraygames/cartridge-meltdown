@@ -1,4 +1,5 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
+import { ITEMS, NEEDS } from "../wardrobe.js";
 import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, TOKEN_FRUIT, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
 import { CALM } from "../systems/springs.js";
@@ -7,7 +8,7 @@ import { WAVES } from "../director/EvilGenius.js";
 
 const $ = (id) => document.getElementById(id);
 const icon = (name) => `./assets/icons/${name}.png`;
-const img = (name, cls = "") => `<img class="${cls}" src="${icon(name)}" alt="" />`;
+export const img = (name, cls = "") => `<img class="${cls}" src="${icon(name)}" alt="" />`;
 
 const TOKEN = `<svg class="token"><use href="#token" /></svg>`;
 
@@ -18,7 +19,7 @@ function text(el, value) {
 function style(el, prop, value) {
   if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value);
 }
-function html(el, value) {
+export function html(el, value) {
   if (el.shown !== value) el.innerHTML = el.shown = value;
 }
 function source(el, name) {
@@ -114,11 +115,11 @@ export class Overlay {
   }
 
   title(meta) {
-    const { hat, fruit, daily } = meta.data;
-    const next = meta.nextHat;
-    source($("hatFace"), hat || next?.id || "hat_crown");
-    $("hatFace").classList.toggle("locked", !hat);
-    text($("hatNote"), next ? `${fruit}/${next.fruit}` : "ALL HATS!");
+    const { daily, got, counts } = meta.data;
+    const fresh = ITEMS.filter((item) => meta.isNew(item)).length;
+    text($("wardrobeNote"), `${Object.keys(got).length}/${ITEMS.length}`);
+    text($("newItems"), fresh ? String(fresh) : "");
+    $("wardrobeHand").classList.toggle("show", fresh > 0 && !counts.fittings);
     const { streak } = meta;
     const best = daily[today()];
     $("dailyBtn").disabled = ERAS.some((era) => era.loading); // its doors must be the same for everyone
@@ -216,15 +217,24 @@ export class Overlay {
     const best = run.daily === null ? run.bestScore : meta.data.daily[run.daily];
     text($("record"), run.isNewBest ? (run.daily === null ? "NEW BEST!" : "BEST TODAY!") : `BEST ${best.toLocaleString()}`);
 
-    // How close the next hat is.
-    const next = meta.nextHat;
-    const prize = ui.newHat || next;
-    $("hatRow").classList.toggle("won", !!ui.newHat);
-    $("hatRow").hidden = !prize;
-    if (prize) {
-      source($("hatPrize"), prize.id);
-      style($("hatFill"), "width", `${ui.newHat ? 100 : Math.round((meta.data.fruit / next.fruit) * 100)}%`);
-      text($("hatText"), ui.newHat ? "NEW HAT!" : `${next.fruit - meta.data.fruit} TO GO`);
+    // How close the next item is.
+    const next = meta.nextItem;
+    $("prizeRow").hidden = !next;
+    if (next) {
+      const { now, need } = meta.progress(next);
+      const [what] = next.need;
+      source($("prizeShadow"), next.icon);
+      style($("prizeFill"), "width", `${Math.round((now / need) * 100)}%`);
+      html($("prizeLeft"), `${need - now}${img((NEEDS[what] || [what])[0])}`);
+    }
+
+    const [won] = ui.newItems;
+    $("unlock").hidden = !won;
+    if (won) {
+      if ($("unlockIcon").shown !== won.icon) kick($("unlock"), "fresh");
+      source($("unlockIcon"), won.icon);
+      text($("unlockName"), won.name);
+      text($("unlockMore"), ui.newItems.length > 1 ? `+${ui.newItems.length - 1}` : "");
     }
     $("record").classList.toggle("new", run.isNewBest);
     text($("again"), funny.quip || "PLAY AGAIN");

@@ -83,6 +83,7 @@ export class Funny {
 
   spin(seconds) {
     this.fun.dizzy = seconds;
+    this.ctx.game.count("dizzy");
     this.ctx.sfx.dizzy();
   }
 
@@ -101,7 +102,7 @@ export class Funny {
     const fedUp = count % 3 === 0;
     this.fun.pokes[name] = { count, left: fedUp && name !== "hero" ? 3 : 0.6 };
     if (fedUp && name === "hero") this.spin(3);
-    else this.ctx.sfx.complain(GANG[name][2], count);
+    else this.ctx.sfx.complain(GANG[name][2], count, name === "hero");
     return true;
   }
 
@@ -115,6 +116,7 @@ export class Funny {
     if (this.idle > SLEEPY && !fun.asleep && (s.phase === "TITLE" || s.ui.paused)) {
       fun.asleep = true;
       this.snoreIn = 0.5;
+      this.ctx.game.count("nap");
     }
     if (fun.asleep && this.idle < 45 && (this.snoreIn -= dt) <= 0) {
       this.snoreIn = 3.2;
@@ -143,6 +145,7 @@ export class Funny {
       this.tortoiseAt = Infinity;
       fun.tortoise = 0;
       sfx.tortoise();
+      this.ctx.game.count("tortoise");
     }
   }
 
@@ -199,6 +202,7 @@ export class Funny {
     fun.sneeze = Infinity;
     fun.hatHop = 1;
     sfx.sneeze();
+    this.ctx.game.count("sneeze");
     fx.spawnParticles(s.player.x + 26, s.player.y, "#ffffff", 16, 320);
   }
 }

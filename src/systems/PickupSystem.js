@@ -88,7 +88,7 @@ export class PickupSystem {
   openPresent({ x, y }) {
     const { state: s, combat, game } = this.ctx;
     s.meta.data.gift = today();
-    s.meta.save();
+    game.count("presents");
     game.toast("present", "TODAY'S PRESENT!", 0);
     this.spawnBurst(x, y, 20, 5);
     [() => this.takeToken(), () => this.openCapsule({}), () => combat.gainTier(), () => this.takeItem(COSTUMES[today() % COSTUMES.length])][today() % 4]();
@@ -240,6 +240,7 @@ export class PickupSystem {
     game.addScore(100);
     sfx.fruit(sleigh.hits * 2);
     if (sleigh.hits < SLEIGH_LOAD) return;
+    game.count("sleighs");
     fx.spawnPopup(sleigh.x, sleigh.y - 50, "HO HO HO!", "#ff5a5f", 44);
     this.spawnBurst(sleigh.x, sleigh.y, 8, 1);
     sleigh.vx = -520;
@@ -317,7 +318,7 @@ export class PickupSystem {
     this.award(id, `${fresh ? "NEW STICKER: " : ""}${name.toUpperCase()}`, fresh ? 0 : DOUBLE_PRIZE);
     if (!pageDone) return;
     // Saved at once, like the sticker, so closing the app cannot lose it.
-    s.ui.newHat = s.meta.bank(PAGE_PRIZE) || s.ui.newHat;
+    this.ctx.game.bankFruit(PAGE_PRIZE);
     this.ctx.game.toast("trophy", "ALBUM PAGE DONE!", PAGE_PRIZE);
   }
 

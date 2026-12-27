@@ -221,6 +221,22 @@ export class SoundFX {
     this.sing(freq, dur, vowel, vol, this.ctx.currentTime + delay, this.fx, slideTo);
   }
 
+  // The hero's own voice: every character has its pitch.
+  speak(freq, dur, vowel, vol, slideTo, delay) {
+    const pitch = 2 ** ((this.hero?.voice || 0) / 12);
+    this.voice(freq * pitch, dur, vowel, vol, slideTo && slideTo * pitch, delay);
+  }
+
+  // What the hero is made of, when it is hit.
+  bodyHit(kind) {
+    if (kind === "crunch") for (const t of [0, 0.05, 0.11]) this.noise(0.05, 0.4, 2600 - t * 9000, "bandpass", 1200, t);
+    else if (kind === "clack") for (const t of [0, 0.08, 0.14]) this.tone(620 - t * 1500, 0.05, "square", 0.12, 300, t);
+    else if (kind === "clink") for (const t of [0, 0.07]) this.tone(2300 + t * 6000, 0.4, "triangle", 0.14, null, t);
+    else if (kind === "beep") for (const t of [0, 0.09, 0.18]) this.tone(900 - t * 3000, 0.07, "square", 0.09, null, t);
+    else if (kind === "splash") this.noise(0.4, 0.4, 700, "bandpass", 3200);
+    else if (kind === "squish") this.tone(180, 0.22, "sine", 0.3, 520);
+  }
+
   // A note in the key of the song that is playing.
   note(i, octave = 24) {
     return hz(SONGS[this.world].root + octave + penta(i, SONGS[this.world].scale));
@@ -346,8 +362,9 @@ export class SoundFX {
   heavyHurt() {
     this.noise(0.35, 0.45, 900, "lowpass", 90);
     this.tone(210, 0.36, "sawtooth", 0.17, 36);
-    this.voice(420, 0.3, "oh", 0.2, 170);
+    this.speak(420, 0.3, "oh", 0.2, 170);
     this.muffle(450, 0.7);
+    this.bodyHit(this.hero?.hurt);
   }
 
   ricochet() {
@@ -567,12 +584,12 @@ export class SoundFX {
   }
 
   dizzy() {
-    [0, 2, 4, 2, 0, -2].forEach((n, i) => this.voice(this.note(n + 2, 12), 0.36, i % 2 ? "oh" : "oo", 0.2, this.note(n + (i % 2 ? 0 : 4), 12), i * 0.3));
+    [0, 2, 4, 2, 0, -2].forEach((n, i) => this.speak(this.note(n + 2, 12), 0.36, i % 2 ? "oh" : "oo", 0.2, this.note(n + (i % 2 ? 0 : 4), 12), i * 0.3));
   }
 
   queasy() {
-    this.voice(hz(14), 0.5, "eh", 0.2, hz(6), 0.7);
-    this.voice(hz(4), 0.9, "oo", 0.24, hz(9), 1.3);
+    this.speak(hz(14), 0.5, "eh", 0.2, hz(6), 0.7);
+    this.speak(hz(4), 0.9, "oo", 0.24, hz(9), 1.3);
   }
 
   eep() {
@@ -580,8 +597,8 @@ export class SoundFX {
   }
 
   // The bigger the character, the lower it grumbles.
-  complain(size, count) {
-    const low = 34 - size * 0.22;
+  complain(size, count, isHero = false) {
+    const low = 34 - size * 0.22 + (isHero && this.hero ? this.hero.voice : 0);
     this.voice(hz(low), 0.16, "eh", 0.24, hz(low + 5));
     this.voice(hz(low + 3), 0.28, ["oh", "ah", "ee"][count % 3], 0.24, hz(low - 5), 0.17);
   }
@@ -592,17 +609,17 @@ export class SoundFX {
   }
 
   snore() {
-    this.voice(hz(-10), 1, "oh", 0.1, hz(-6));
+    this.speak(hz(-10), 1, "oh", 0.1, hz(-6));
     this.tone(700, 1, "sine", 0.025, 1150, 1.2);
   }
 
   sniff() {
-    for (const [i, t] of [0, 0.5].entries()) this.voice(hz(12 + i * 4), 0.34, "ah", 0.18, hz(19 + i * 4), t);
+    for (const [i, t] of [0, 0.5].entries()) this.speak(hz(12 + i * 4), 0.34, "ah", 0.18, hz(19 + i * 4), t);
   }
 
   sneeze() {
     this.noise(0.3, 0.4, 4200, "bandpass", 900);
-    this.voice(hz(22), 0.34, "oo", 0.3, hz(5));
+    this.speak(hz(22), 0.34, "oo", 0.3, hz(5));
   }
 
   // Slow and steady.

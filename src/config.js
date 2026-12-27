@@ -173,7 +173,8 @@ export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
 // In the capsule machine. chance: how many of these are in it. daily: also in a daily run, where nobody may get ahead.
 export const PRIZES = [
   { id: "revive", icon: "heart", name: "SECOND CHANCE!", note: "Get back in there", chance: 3 },
-  { id: "fruit", icon: "fruit_cherry", name: "FRUIT!", note: "For your next hat", chance: 2, fruit: 50, daily: true },
+  { id: "fruit", icon: "fruit_cherry", name: "FRUIT!", note: "For your wardrobe", chance: 2, fruit: 50, daily: true },
+  { id: "item", name: "NEW OUTFIT!", chance: 2, daily: true },
   { id: "sticker", chance: 2, daily: true },
   { id: "shape", icon: "hero_4", name: "HEAD START!", note: "Start your next run as a square", chance: 1, headStart: true },
   { id: "weapon", icon: "bolt", name: "HEAD START!", note: "Start your next run with thunder", chance: 1, headStart: true }
@@ -260,19 +261,6 @@ export const COSTUMES = [
   { id: "ninja", name: "NINJA!", hint: "KUNAI STICK, THEN BURST", model: "pow_ninja", color: "#a78bff", time: 10, head: "hood", held: "kunai", tap: "throwKunai" },
   { id: "chef", name: "CHEF!", hint: "BAT SPIKES BACK AS EGGS", model: "pow_chef", color: "#ffb51f", time: 11, head: "hat_chef", held: "frying_pan", tap: "swingPan" },
   { id: "cowboy", name: "COWBOY!", hint: "TAP TO CATCH, TAP TO THROW", model: "pow_cowboy", color: "#e39a4f", time: 12, head: "hat_cowboy", held: "revolver", tap: "lasso" }
-];
-
-export const HATS = [
-  { id: "hat_party", fruit: 60 },
-  { id: "hat_propeller", fruit: 200 },
-  { id: "hat_chef", fruit: 450 },
-  { id: "hat_viking", fruit: 800 },
-  { id: "hat_top", fruit: 1300 },
-  { id: "hat_wizard", fruit: 2000 },
-  { id: "hat_crown", fruit: 3000 },
-  { id: "hat_cowboy", fruit: 4200 },
-  { id: "hat_cake", fruit: 5600 },
-  { id: "hat_halo", fruit: 7500 }
 ];
 
 export const DAILY_TWISTS = [

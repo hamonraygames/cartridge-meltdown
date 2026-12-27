@@ -205,6 +205,35 @@ def legs(parent, x, z, spread, size=1.0):
                  [0.085 * size, 0.06 * size], 8)
 
 
+def cylinder(parent, material, loc, r, h, r2=None, sides=20, lump=0.0):
+    x, y, z = loc
+    return tube(parent, material, [(x, y, z), (x, y, z + h)], [r, r if r2 is None else r2], sides, lump, caps=False)
+
+
+def flat_ring(parent, material, loc, r, thick):
+    return ring(parent, material, loc, r, thick, rot=(math.pi / 2, 0, 0))
+
+
+# The hero's shapes by number of corners: colour, light colour, outline.
+HEROES = {
+    1: ("#ff5c77", "#ff9bae", [(1.35, 0), (-0.9, 0.9), (-0.45, 0), (-0.9, -0.9)]),
+    3: ("#22c3ee", "#8fe6ff", [(1.4, 0), (-0.8, 1.15), (-0.8, -1.15)]),
+    4: ("#2fce6b", "#93efb4", [(1.05, 0), (0, 1.15), (-1.05, 0), (0, -1.15)]),
+    5: ("#ffbe1a", "#ffe07e", [(1.15 * math.cos(i / 5 * math.tau), 1.15 * math.sin(i / 5 * math.tau)) for i in range(5)]),
+    6: ("#9457f5", "#c6a2ff", [(1.12 * math.cos(i / 6 * math.tau), 1.12 * math.sin(i / 6 * math.tau)) for i in range(6)]),
+    8: ("#e9e2ff", "#ffffff", star(8, 0.72, 1.3)),
+}
+
+
+def jet(root):
+    """The nozzle and fins at the hero's back."""
+    tube(root, mat("#3b2a63", 0.4), [(-0.62, 0, 0), (-1.12, 0, 0)], [0.24, 0.3], 14, caps=False)
+    ball(root, glow("#ffb12e"), (-1.12, 0, 0), (0.08, 0.23, 0.23), sub=2)
+    ring(root, metal("#ffcf3f"), (-1.08, 0, 0), 0.29, 0.06, rot=(0, 0, math.pi / 2))
+    for sz in (-1, 1):
+        plate(root, mat("#3b2a63", 0.4), [(-0.6, sz * 0.18), (-1.02, sz * 0.26), (-1.3, sz * 0.62), (-0.86, sz * 0.56)][::sz], 0.16)
+
+
 def santa_hat(parent, x, z, size, lean=-0.35):
     red, white = mat("#e8323c", 0.6), mat("#fffaf0", 0.8)
     tube(parent, red, [(x, 0, z), (x + lean * 0.35 * size, 0, z + 0.5 * size), (x + lean * 1.1 * size, 0, z + 0.85 * size),

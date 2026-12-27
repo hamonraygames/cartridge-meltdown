@@ -27,25 +27,12 @@ def mirror_tiles(parent, colors, r, loc=(0, 0, 0), seg=18, rings=11):
 
 
 # ---------------------------------------------------------------- heroes
-HEROES = {
-    1: ("#ff5c77", "#ff9bae", [(1.35, 0), (-0.9, 0.9), (-0.45, 0), (-0.9, -0.9)]),
-    3: ("#22c3ee", "#8fe6ff", [(1.4, 0), (-0.8, 1.15), (-0.8, -1.15)]),
-    4: ("#2fce6b", "#93efb4", [(1.05, 0), (0, 1.15), (-1.05, 0), (0, -1.15)]),
-    5: ("#ffbe1a", "#ffe07e", [(1.15 * math.cos(i / 5 * math.tau), 1.15 * math.sin(i / 5 * math.tau)) for i in range(5)]),
-    6: ("#9457f5", "#c6a2ff", [(1.12 * math.cos(i / 6 * math.tau), 1.12 * math.sin(i / 6 * math.tau)) for i in range(6)]),
-    8: ("#e9e2ff", "#ffffff", star(8, 0.72, 1.3)),
-}
 for sides, (color, light, outline) in HEROES.items():
     root = empty(f"hero_{sides}")
     plate(root, mat(color, 0.5), outline, 1.0)
     # raised lighter face, so the body reads as a moulded toy
     plate(root, mat(light, 0.5), [(x * 0.68 + 0.04, z * 0.68) for x, z in outline], 0.3, (0, -0.44, 0))
-    # jet nozzle at the back
-    tube(root, mat("#3b2a63", 0.4), [(-0.62, 0, 0), (-1.12, 0, 0)], [0.24, 0.3], 14, caps=False)
-    ball(root, glow("#ffb12e"), (-1.12, 0, 0), (0.08, 0.23, 0.23), sub=2)
-    ring(root, metal("#ffcf3f"), (-1.08, 0, 0), 0.29, 0.06, rot=(0, 0, math.pi / 2))
-    for sz in (-1, 1):
-        plate(root, mat("#3b2a63", 0.4), [(-0.6, sz * 0.18), (-1.02, sz * 0.26), (-1.3, sz * 0.62), (-0.86, sz * 0.56)][::sz], 0.16)
+    jet(root)
     eyes = empty(f"hero_{sides}__eyes", root, (0.16, -0.62, 0.12))
     small = sides == 1
     r = 0.21 if small else 0.27

@@ -17,7 +17,8 @@ The world is being rounded off. You are the last thing with corners. A one-butto
 - **Know your enemies.** Totems stack, tortoises hide in their shell, jellies split, penguins charge, gifts throw bombs, pixel bugs teleport. Soap slips away when hit, puffins blow bubbles around their friends, plungers leap from floor to ceiling. Skeletons get up again, spiders drop to your row, cauldrons cook up bats, cobras pop out of the sand, sphinxes take aim, dough rises until it bursts. Stop the bandit before it runs off with the fruit.
 - **Doors.** After every gunship and boss, two doors fly in. The one you fly through upgrades you for the rest of the run: buddies, lightning, wall booms and more. The flock gets a little tougher with each one.
 - Three goals at a time pay out bonus fruit.
-- **Pick your route.** A run is four worlds, each with a gunship to take apart and a boss. It starts in the stone age and ends in the meltdown; after a boss, the doors also choose the world in between: disco, Poultry Claus, bath time, the spooky roost, the valley of the wings or the bad bakery. How hard it gets depends on how far you are, not on the world. Fruit unlocks hats.
+- **Pick your route.** A run is four worlds, each with a gunship to take apart and a boss. It starts in the stone age and ends in the meltdown; after a boss, the doors also choose the world in between: disco, Poultry Claus, bath time, the spooky roost, the valley of the wings or the bad bakery. How hard it gets depends on how far you are, not on the world.
+- **Dress up.** The wardrobe on the title has characters, hats, hair, glasses, clothes, trails and pals. Playing unlocks them all, and they only change how you look. Three can only be won in the holiday season.
 - Every boss gives your one button a new job: bat an egg back, play upside down, don't tap at all, tap like mad, pump up a rubber duck without popping it, knock back in rhythm, keep your eye on the golden egg, or stack pancakes on a goose.
 - Daily run: the same doors and waves for everyone, with a new twist each day.
 - P or Esc pauses, S mutes. Settings: music, sound, vibration, screen shake, reset progress.
@@ -30,6 +31,6 @@ Check the difficulty with bots: `node test/bot.mjs`, or `node test/bot.mjs 12 al
 
 Android app (`android/` wraps this same game, offline): `cd android && ./gradlew bundleRelease assembleRelease`. Signing needs `android/upload.jks` and `android/key.properties`, which are not in git. Raise `versionCode` in `android/app/build.gradle` for every upload.
 
-Rebuild the models and icons with Blender: `blender -b -P assets/build_models.py`, and `assets/build_worlds.py` for the worlds that load after the title screen
+Rebuild the models and icons with Blender: `blender -b -P assets/build_models.py`, and `assets/build_worlds.py` for the worlds that load after the title screen, and `assets/build_wardrobe.py` for the wardrobe
 
 Built by Hamonray Games.

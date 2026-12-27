@@ -37,7 +37,7 @@
       <h1 class="logo"><span>LAST</span> <span>CORNER</span><em>SHAPE UP!</em></h1>
       <div class="best"><img src="./assets/icons/trophy.png" alt="Best score" /><strong id="best"></strong></div>
       <div class="menu">
-        <button class="side" id="hatBtn" type="button" aria-label="Change hat"><span><img id="hatFace" alt="" /></span><small id="hatNote"></small></button>
+        <button class="side" id="wardrobeBtn" type="button" aria-label="Wardrobe"><svg viewBox="0 0 64 56"><path d="M32 17c0-6 8-5 8-10 0-9-15-8-14 1" fill="none" stroke-width="5"/><path d="M32 18 7 34h50z" fill="none" stroke-width="5"/><path d="M18 29 5 42l8 7 6-5v10h26V44l6 5 8-7-13-13c-8 8-20 8-28 0z"/></svg><small id="wardrobeNote"></small><b id="newItems"></b><img id="wardrobeHand" src="./assets/icons/hand.png" alt="" /></button>
         <div class="play">PLAY</div>
         <button class="side" id="dailyBtn" type="button" aria-label="Daily run"><strong>DAILY</strong><small id="dailyNote"></small></button>
       </div>
@@ -96,6 +96,17 @@
       </div>
     </section>
 
+    <section class="panel wardrobe" id="wardrobe">
+      <div id="mannequin"></div>
+      <button class="side" id="surpriseBtn" type="button" aria-label="Surprise outfit"><svg viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="9"/><g fill="#f03c78" stroke="none"><circle cx="16" cy="16" r="4"/><circle cx="32" cy="16" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="16" cy="32" r="4"/><circle cx="32" cy="32" r="4"/></g></svg></button>
+      <div class="sheet">
+        <button class="round close" id="closeWardrobe" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="4"/></svg></button>
+        <div id="tabs"></div>
+        <div id="tiles"></div>
+        <div id="how"></div>
+      </div>
+    </section>
+
     <section class="rotate"><div class="phone"><img src="./assets/icons/penguin.png" alt="" /><img src="./assets/icons/hero_4.png" alt="" /><img src="./assets/icons/clay_dodo.png" alt="" /></div><strong>TURN YOUR PHONE</strong></section>
 
     <section class="screen machine">
@@ -135,10 +146,11 @@
         <p id="record"></p>
         <div class="journey" id="journey"></div>
         <dl id="stats"></dl>
-        <div class="hatRow" id="hatRow"><img id="hatPrize" alt="" /><div class="bar"><i id="hatFill"></i></div><b id="hatText"></b></div>
+        <button class="prizeRow" id="prizeRow" type="button" aria-label="Next item"><img id="prizeShadow" alt="" /><div class="bar"><i id="prizeFill"></i></div><b id="prizeLeft"></b></button>
         <div class="play" id="again">PLAY AGAIN</div>
         <button id="copyCardBtn" type="button">SHARE SCORE</button>
       </div>
+      <div class="unlock" id="unlock" hidden><strong>NEW!<b id="unlockMore"></b></strong><img id="unlockIcon" alt="" /><p id="unlockName"></p><button class="play" id="wearBtn" type="button">WEAR</button></div>
     </section>
   </div>
 

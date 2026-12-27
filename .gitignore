@@ -7,3 +7,4 @@ android/key.properties
 .DS_Store
 *.apk
 *.aab
+__pycache__/
