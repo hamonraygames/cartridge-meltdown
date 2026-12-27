@@ -678,7 +678,7 @@ export class SoundFX {
     this.tone(this.note(2, 24), 0.24, "sine", 0.2, null, 0.2);
   }
 
-  snore() {
+  batSnore() {
     this.noise(0.45, 0.2, 240, "lowpass", 700);
     this.voice(150, 0.4, "oo", 0.14, 420, 0.45);
   }

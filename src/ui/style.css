@@ -148,6 +148,7 @@ html, body {
 }
 [data-phase="TITLE"] .side { pointer-events: auto; }
 .side:hover { filter: brightness(1.12); }
+.side:disabled { filter: grayscale(0.8) brightness(0.75); cursor: default; }
 .side strong { font-size: calc(25 * var(--u)); line-height: 1; font-weight: 400; }
 .side small { display: flex; align-items: center; font-size: calc(14 * var(--u)); color: #ffe9a8; }
 .side small img { width: calc(18 * var(--u)); }
@@ -396,13 +397,13 @@ html, body {
 #perks span { position: relative; animation: pop 0.35s; }
 #perks img { width: calc(28 * var(--u)); height: calc(28 * var(--u)); object-fit: contain; padding: calc(2 * var(--u)); background: #2b1650cc; border-radius: calc(8 * var(--u)); }
 #perks b { position: absolute; right: calc(-1 * var(--u)); bottom: calc(-4 * var(--u)); font: 400 calc(14 * var(--u)) "Lilita One", sans-serif; color: var(--gold); -webkit-text-stroke: calc(4 * var(--u)) var(--ink); paint-order: stroke fill; }
-/* Black bars over the whole window, also beside the playfield. */
+/* Black bars over the whole window, also beside the playfield. The lower one leaves the ship in view. */
 #cinema { position: fixed; inset: 0; z-index: 3; }
-#cinema::before, #cinema::after { content: ""; position: absolute; left: -100vw; right: -100vw; height: calc(78 * var(--u) + 50vh); background: #0b0716; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); }
-#cinema::before { bottom: calc(50% + 192 * var(--u)); transform: translateY(-100%); }
-#cinema::after { top: calc(50% + 192 * var(--u)); transform: translateY(100%); }
+#cinema::before, #cinema::after { content: ""; position: absolute; left: -100vw; right: -100vw; height: 50vh; background: #0b0716; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); }
+#cinema::before { bottom: calc(50% + 206 * var(--u)); transform: translateY(-100%); }
+#cinema::after { top: calc(50% + 246 * var(--u)); transform: translateY(100%); }
 #cinema.show::before, #cinema.show::after { transform: none; }
-#cinema p { position: absolute; z-index: 1; left: 0; right: 0; top: calc(50% + 196 * var(--u)); margin: 0; text-align: center; font: 400 calc(26 * var(--u)) "Lilita One", sans-serif; color: #fff4e0; opacity: 0; transition: opacity 0.3s 0.5s; }
+#cinema p { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(50% + 212 * var(--u)); margin: 0; text-align: center; font: 400 calc(26 * var(--u)) "Lilita One", sans-serif; color: #fff4e0; opacity: 0; transition: opacity 0.3s 0.5s; }
 #cinema.show p { opacity: 1; }
 #cinema i { font-style: normal; font-size: calc(17 * var(--u)); color: #ffcf3f; margin-right: calc(12 * var(--u)); }
 #cinema small { display: block; font-size: calc(16 * var(--u)); color: #b9a8e0; }

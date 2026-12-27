@@ -922,7 +922,7 @@ export class CombatSystem {
     for (let i = pBullets.length - 1; i >= 0; i--) {
       const b = pBullets[i];
       if (b.homing > 0) {
-        const target = this.findNearestTargetAhead(b.x, b.y);
+        const target = b.prey?.hp > 0 ? b.prey : this.findNearestTargetAhead(b.x, b.y);
         if (target) {
           const desired = Math.atan2(target.y - b.y, target.x - b.x);
           let cur = Math.atan2(b.vy, b.vx);

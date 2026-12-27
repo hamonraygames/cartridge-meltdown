@@ -1622,7 +1622,7 @@ export class Scene3D {
   // Things to want: the dodo wears a hat you do not have, and a character you do not have peeks over the PLAY button.
   teasers(meta, bob) {
     const pick = (slot, n) => {
-      const locked = ITEMS.filter((item) => item.slot === slot && !meta.have(item));
+      const locked = ITEMS.filter((item) => item.slot === slot && !meta.data.got[item.id]);
       return locked[n % locked.length];
     };
     const t = this.time;

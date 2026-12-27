@@ -185,7 +185,8 @@ export class Costumes {
     const [next] = s.entities.enemies.filter((e) => e !== target && e.hp > 0 && isEnemyVulnerable(e)).sort((a, c) => far(a) - far(c));
     if (!next) return;
     const k = 980 / (far(next) || 1);
-    combat.addPlayerBullet(b.x, b.y, (next.x - b.x) * k, (next.y - b.y) * k, b.dmg, b.r, b.color, "slipper", false, 11, 2).slaps = b.slaps - 1;
+    const slipper = combat.addPlayerBullet(b.x, b.y, (next.x - b.x) * k, (next.y - b.y) * k, b.dmg, b.r, b.color, "slipper", false, 11, 2);
+    Object.assign(slipper, { slaps: b.slaps - 1, from: target, prey: next });
   }
 
   launchShip() {

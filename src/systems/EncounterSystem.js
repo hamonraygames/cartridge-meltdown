@@ -653,9 +653,10 @@ export class EncounterSystem {
       if (isEnemyVulnerable(e)) {
         for (let j = pBullets.length - 1; j >= 0; j--) {
           const b = pBullets[j];
+          if (b.from === e) continue;
           const ex = e.x + e.knockX;
           if (Math.hypot(b.x - ex, b.y - e.y) < e.r + b.r) {
-            if (e.closed) {
+            if (e.closed && b.kind !== "longship") {
               // Bounces off the shell.
               e.squash = 0.5;
               sfx.shieldClink();
@@ -664,7 +665,7 @@ export class EncounterSystem {
               pBullets.splice(j, 1);
               continue;
             }
-            if (e.bubbled) {
+            if (e.bubbled && b.kind !== "longship") {
               e.bubbled = false;
               sfx.bubblePop();
               fx.spawnRing(e.x, e.y, e.r, e.r * 2.2, "#bff4ff", 0.25);
@@ -1091,7 +1092,7 @@ export class EncounterSystem {
       }
       if (hitWing) continue;
 
-      if (Math.hypot(b.x - boss.x, b.y - boss.y) < boss.r + b.r) {
+      if (b.from !== boss && Math.hypot(b.x - boss.x, b.y - boss.y) < boss.r + b.r) {
         if (boss.beat === "SHOWTIME") sfx.shieldClink();
         else if (boss.beat === "RECOVERY") sfx.critHit();
         boss.hp -= b.dmg * dmgMult;
@@ -1385,7 +1386,7 @@ export class EncounterSystem {
           combat.addEnemyBullet({ x: boss.x - 60, y, baseY: y, vx: -speedBase * 0.8, vy: 0, waveAmp: 38, waveFreq: 2.6, wavePhase: odd * Math.PI, r: 13, model: "zed" });
         }
         if (odd) combat.addEnemyBullet({ x: boss.x - 60, y: 285, vx: -speedBase * 0.8, vy: 0, r: 10.5, isParryOrb: true });
-        sfx.snore();
+        sfx.batSnore();
       } else {
         // A pillow fight. In this house things fall up.
         boss.attackStepTimer = 0.95 / paceMult;

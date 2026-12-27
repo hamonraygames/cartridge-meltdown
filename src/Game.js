@@ -812,7 +812,8 @@ export class Game {
     this.updateStars(frameDt * (s.phase === "PLAYING" ? 1.55 : 0.55));
 
     const lean = s.encounter.boss?.trick?.angle ?? (fb.flipped ? Math.PI : 0);
-    fb.roll += (lean - fb.roll) * Math.min(1, realDt * (s.encounter.boss?.trick ? 9 : 4.5));
+    // With shaking turned off the room jumps instead of turning.
+    fb.roll += (lean - fb.roll) * (CALM || !this.meta.data.shake ? 1 : Math.min(1, realDt * (s.encounter.boss?.trick ? 9 : 4.5)));
 
     // ---- GAME OVER: lockout + FX only ----
     if (s.phase === "GAMEOVER") {

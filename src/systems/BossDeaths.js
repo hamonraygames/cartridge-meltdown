@@ -117,7 +117,7 @@ const DEATHS = {
       const line = { 1: "YAAAWN…", 3: "FIVE MORE MINUTES…", 5: "ZZZ…" }[n];
       if (line) fx.spawnPopup(GAME_W / 2 - 170, 130 + n * 42, line, "#e6deff", 38);
       if (n % 2) sfx.voice(sfx.note(7 - n, 12), 0.5, "ah", 0.26, sfx.note(2 - n, 12));
-      else sfx.snore();
+      else sfx.batSnore();
       const { x, y } = spot(boss);
       fx.spawnParticles(x, y, "#ffffff", 14, 220); // feathers
     }

@@ -470,6 +470,6 @@ export const MOVES = {
     e.wait = 2.2;
     e.squash = 1;
     combat.addEnemyBullet({ x: e.x - 30, y: e.y, baseY: e.y, vx: -e.bulletSpeed * 0.7, vy: 0, waveAmp: 44, waveFreq: 2.4, wavePhase: 0, r: 13, model: "zed" });
-    sfx.snore();
+    sfx.batSnore();
   }
 };
