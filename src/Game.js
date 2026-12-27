@@ -42,6 +42,7 @@ import { BossTricks } from "./systems/BossTricks.js";
 import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
+import { Memes, createMemes } from "./systems/Memes.js";
 import { CALM, createSway } from "./systems/springs.js";
 import { Meta, today } from "./systems/Meta.js";
 import { itemById } from "./wardrobe.js";
@@ -192,6 +193,7 @@ function createGameState() {
 
     tutorial: null, // set while the practice opening runs
     funny: createFunny(),
+    memes: createMemes(),
 
     era: ERAS[START_WORLD], // mirror of the director's current era
 
@@ -254,6 +256,7 @@ export class Game {
     gameCtx.tricks = this.tricks;
     gameCtx.flock = this.flock = new FlockGames(gameCtx);
     gameCtx.costumes = this.costumes;
+    gameCtx.memes = this.memes = new Memes(gameCtx);
 
     // --- persistence + share button ---
     this.meta = new Meta();
@@ -364,6 +367,10 @@ export class Game {
       this.setPaused(false);
       return;
     }
+    if (s.memes.cut) {
+      this.memes.onTap();
+      return;
+    }
     if (s.combat.rescue) {
       this.combat.tapRescue();
       return;
@@ -372,6 +379,7 @@ export class Game {
     if (this.tricks.onTap()) return;
     this.funny.onTap();
     if (s.tutorial) this.tutorial.onTap();
+    this.memes.payRespects();
     this.combat.handleTap();
   }
 
@@ -507,6 +515,7 @@ export class Game {
     seedRandom(this.director.seed);
     s.player = createPlayer();
     this.funny.reset();
+    this.memes.reset();
 
     s.entities.playerBullets.length = 0;
     s.entities.enemyBullets.length = 0;
@@ -630,6 +639,7 @@ export class Game {
     this.state.combat.rescue = null;
     this.state.encounter.boss = null;
     this.funny.reset();
+    this.memes.reset();
     this.state.phase = "TITLE";
     this.state.ui.paused = false;
     this.state.feedback.roll = 0;
@@ -779,6 +789,11 @@ export class Game {
       return;
     }
 
+    if (s.memes.cut) {
+      this.memes.updateCut(realDt);
+      return;
+    }
+
     if (s.combat.rescue) {
       this.combat.updateRescue(realDt);
       this.fx.update(realDt * 0.15);
@@ -865,7 +880,7 @@ export class Game {
 
     // ---- Simulation: the whole frame, in steps small enough that nothing tunnels ----
     const steps = Math.ceil(realDt / SIM_DT - 0.2); // a frame that is a little late still takes one step
-    for (let i = 0; i < steps && s.phase === "PLAYING" && !s.combat.rescue; i++) {
+    for (let i = 0; i < steps && s.phase === "PLAYING" && !s.combat.rescue && !s.memes.cut; i++) {
       this.stepSimulation(realDt / steps, dtScale);
     }
   }
@@ -874,7 +889,7 @@ export class Game {
   musicMood() {
     const { phase, era, player: p, encounter, combat, tutorial } = this.state;
     if (phase !== "PLAYING") return { world: era.id, energy: 0 };
-    if (combat.rescue || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
+    if (combat.rescue || this.state.memes.cut || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
     let energy = tutorial || encounter.beatIndex < 2 ? 1 : 2;
     if (encounter.boss || p.overdriveTimer > 0) energy = 3;
     return { world: era.id, energy, giant: p.overdriveTimer > 0 };
@@ -911,6 +926,8 @@ export class Game {
     }
 
     this.addScore(dt * 15 * (1 + p.tier * 0.25));
+    this.memes.update(dt);
+    if (s.memes.cut) return;
 
     this.combat.updateEdgeCamp(dt);
 

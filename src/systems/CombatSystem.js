@@ -431,7 +431,7 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
-    if (p.invuln > 0 || p.overdriveTimer > 0 || s.combat.rescue) return;
+    if (p.invuln > 0 || p.overdriveTimer > 0 || s.combat.rescue || s.memes.cut) return;
 
     if (s.tutorial) {
       s.tutorial.hit = true;
@@ -441,6 +441,7 @@ export class CombatSystem {
       return;
     }
 
+    this.ctx.memes.onHurt(p.hasBubble ? 0 : s.run.noHitMult);
     p.squash = -0.34;
     if (p.hasBubble) {
       p.hasBubble = false;
@@ -487,11 +488,16 @@ export class CombatSystem {
 
       fx.spawnRing(p.x, p.y, 12, 235, "#ff3b6b", 0.35);
       fx.spawnParticles(p.x, p.y, "#ff5c77", 28, 280);
-    } else {
-      fx.spawnBrokenPolygonShards(p.x, p.y, "#ff3b6b", 16);
-      fx.spawnParticles(p.x, p.y, "#ff3b6b", 48, 350);
-      this.ctx.game.enterGameOver();
+    } else if (!this.ctx.memes.tellStory()) {
+      this.die();
     }
+  }
+
+  die() {
+    const { state: { player: p }, fx, game } = this.ctx;
+    fx.spawnBrokenPolygonShards(p.x, p.y, "#ff3b6b", 16);
+    fx.spawnParticles(p.x, p.y, "#ff3b6b", 48, 350);
+    game.enterGameOver();
   }
 
   // ===================================================================

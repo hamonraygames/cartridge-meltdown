@@ -25,6 +25,13 @@ import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { Scene3D } from "./Scene3D.js";
 import { Overlay } from "../ui/Overlay.js";
 
+const SHADES = [
+  "################",
+  " #o##### #o#####",
+  " ##o#### ##o####",
+  "  #####   ##### "
+];
+
 export class Renderer {
   /** @param {HTMLCanvasElement} canvas validated 960x540 canvas */
   constructor(canvas) {
@@ -234,14 +241,18 @@ export class Renderer {
 
     for (const p of state.effects.popups) this.drawPopup(p, fb.roll);
     if (state.combat.rescue) this.drawRescue(state);
+    this.drawMemes(state);
     this.drawDebugOverlay(state);
   }
 
   // Leans in on the ship while its life hangs on one tap, and on a boss that is going down.
-  zoom({ combat, player, encounter: { boss }, feedback }) {
-    const focus = combat.rescue ? player : boss?.dying && !boss.gone ? boss : null;
-    const target = combat.rescue ? 1.5 : focus ? 1.25 : 1;
-    this.scale = (this.scale || 1) + (target - (this.scale || 1)) * 0.14;
+  zoom({ combat, player, encounter: { boss }, feedback, memes }) {
+    const { cut } = memes;
+    const focus = cut ? this.cutFocus(cut, player, boss) : combat.rescue ? player : boss?.dying && !boss.gone ? boss : null;
+    const target = cut ? 2 : combat.rescue ? 1.5 : focus ? 1.25 : 1;
+    this.scale = cut?.kind === "drama" ? 2 + cut.shot * 0.25 : (this.scale || 1) + (target - (this.scale || 1)) * 0.14;
+    const filter = cut?.kind === "story" ? "grayscale(1)" : "";
+    if (this.scene3d.gl.domElement.style.filter !== filter) this.scene3d.gl.domElement.style.filter = filter;
     const scale = this.scale < 1.004 ? "" : this.scale.toFixed(3);
     for (const canvas of [this.canvas, this.scene3d.gl.domElement]) canvas.style.scale = scale;
     if (!scale || !focus) return;
@@ -418,6 +429,49 @@ export class Renderer {
     ctx.rotate(big ? -0.05 : 0);
     this.word(p.text, 0, 0, p.size, p.color);
     ctx.restore();
+  }
+
+  cutFocus = ({ focus }, player, boss) => (focus === "boss" ? boss : player);
+
+  drawMemes({ memes: { cut, violin, grave, cool }, player: p, entities, encounter: { boss }, feedback, phase }) {
+    if (phase !== "PLAYING") return;
+    const flip = Math.cos(feedback.roll) < 0 ? -1 : 1;
+    const spot = ({ x, y }) => [GAME_W / 2 + (x - GAME_W / 2) * flip, GAME_H / 2 + (y - GAME_H / 2) * flip];
+    if (cut) {
+      const [x, y] = spot(this.cutFocus(cut, p, boss));
+      const side = x < GAME_W / 2 ? 1 : -1;
+      if (cut.kind === "drama") return this.word(cut.text, x + side * 150, y, 36, "#ffffff");
+      this.word(cut.lines[0], x + side * 185, y - 14, 28, "#ffcf3f");
+      return this.word(cut.lines[1], x + side * 185, y + 16, 17, "#ffffff");
+    }
+    for (const e of entities.enemies) {
+      if (!e.kevin) continue;
+      const [x, y] = spot(e);
+      this.word(e.kevin, x, y - e.r - 20, 20, "#ffd23f");
+    }
+    if (grave) {
+      this.word(`TAP FOR ${grave.name}`, grave.x, 352, 24, "#ffffff");
+      this.word("R.I.P.", grave.x, 376, 15, "#d8cfff");
+    }
+    if (violin) this.word("THE WORLD'S SMALLEST VIOLIN", GAME_W - 235, GAME_H - 22, 14, "#fff3b0");
+    if (cool && p.giant < 0.05) this.drawShades(...spot({ x: p.x - p.recoilX, y: p.y }), cool);
+  }
+
+  // Lowered onto the hero's nose in jerky steps, one big pixel at a time.
+  drawShades(x, y, left) {
+    const ctx = this.ctx;
+    const pixel = 4;
+    const fall = Math.max(0, left - 4.3) / 1.2;
+    const top = y - 14 - Math.ceil((fall * 170) / (pixel * 3)) * pixel * 3;
+    const start = x - (SHADES[0].length * pixel) / 2 + 4;
+    ctx.globalAlpha = Math.min(1, left / 0.3);
+    SHADES.forEach((row, j) => [...row].forEach((c, i) => {
+      if (c === " ") return;
+      ctx.fillStyle = c === "#" ? "#0d0818" : "#ffffff";
+      ctx.fillRect(start + i * pixel, top + j * pixel, pixel + 0.3, pixel + 0.3);
+    }));
+    ctx.globalAlpha = 1;
+    if (!fall && left > 2.6) this.word("TOO COOL", x + 100, y - 34, 26, "#8fe8ff");
   }
 
   // Tap when the closing ring is inside the green band.

@@ -69,7 +69,7 @@ export class Overlay {
     const stage = bonus ? bonus.stage : "";
     if (this.root.dataset.bonus !== stage) this.root.dataset.bonus = stage;
     this.root.toggleAttribute("data-paused", state.ui.paused);
-    this.root.toggleAttribute("data-focus", !!state.combat.rescue);
+    this.root.toggleAttribute("data-focus", !!(state.combat.rescue || state.memes.cut));
     if (state.ui.paused || state.phase === "GAMEOVER") this.goals(state.ui.goals || state.meta.goals(state.run));
     if (state.phase === "TITLE") this.title(state.meta);
     if (state.phase === "PLAYING") this.hud(state);

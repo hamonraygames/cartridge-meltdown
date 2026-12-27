@@ -1150,7 +1150,7 @@ export class Scene3D {
     if (ringed) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
     if (ringed || (cramped && danger)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
 
-    if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0) return;
+    if (p.invuln > 0 && !state.memes.cut && Math.floor(p.invuln * 18) % 2 === 0) return;
 
     const big = r / p.visualR;
     const length = (18 + p.flipAnim * 20 + p.exhaustJit) * big;
@@ -1163,14 +1163,14 @@ export class Scene3D {
         this.batch.shot.add("#fff0b0", px - r - k * 330, p.y + Math.sin(i * 2.4) * r, -30, 60 * (1 - k), 5);
       }
     }
-    if (p.muzzleFlash > 0) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
+    if (p.muzzleFlash > 0 && !state.memes.cut) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
 
     const pop = 1 + p.flipAnim * 0.14;
     this.hero(sides, px, p.y, 5, r * 1.25, outfit, {
       costume: p.weapon?.head, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
       sx: pop * (1 - p.squash) * (1 + p.full * 0.1), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
-      mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
+      mode: state.feedback.rgbGlitchTimer > 0 && !state.memes.cut ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
     if (p.weapon?.held) this.arms(p, px, r * 1.25);
     this.pal(outfit.pal, px, p.y, r * 1.25, !!p.weapon?.held);
@@ -1308,7 +1308,16 @@ export class Scene3D {
   }
 
   // Things that only pass through.
-  jokes({ funny: { loose, tortoise } }) {
+  jokes({ funny: { loose, tortoise }, memes: { violin, grave } }) {
+    if (violin) {
+      const x = GAME_W - 235, y = GAME_H - 62 + 130 * Math.max(0, violin - 4.6, 0.4 - violin);
+      const sway = Math.sin(this.time * 4) * 0.16;
+      this.batch.halo.add("#fff3b0", x, y, -10, 62);
+      this.model("penguin", x, y, 0, 22, { rot: sway, blink: 1 });
+      this.model("violin", x - 13, y + 3, 26, 9, { rot: 0.5 + sway });
+      this.batch.shot.add("#e8c07a", x - 13 + Math.sin(this.time * 9) * 8, y + 2, 44, 15, 2, -0.5);
+    }
+    if (grave) this.model("grave", grave.x, 455 + 160 * Math.max(0, grave.left - 3.7, 0.3 - grave.left), 0, 42);
     for (const k of loose) this.model(k.model, k.x, k.y, -120, k.size, { rot: k.rot });
     if (tortoise === null) return;
     const x = tortoise * 55 - 140;

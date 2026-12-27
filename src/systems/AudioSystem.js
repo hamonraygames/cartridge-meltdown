@@ -765,6 +765,45 @@ export class SoundFX {
     [0, 2, 4, 2, 5].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "triangle", 0.09, null, i * 0.32));
   }
 
+  scratch() {
+    this.noise(0.12, 0.5, 900, "bandpass", 4200);
+    this.noise(0.3, 0.5, 4600, "bandpass", 500, 0.12);
+    this.tone(500, 0.3, "sawtooth", 0.08, 90, 0.12);
+  }
+
+  dramatic(shot) {
+    const low = [0, 3, 0, 6][shot];
+    for (const n of [-12, 0, 3, 6]) this.tone(hz(low + n), shot === 3 ? 1.2 : 0.5, "sawtooth", 0.09);
+    this.noise(0.25, 0.4, 500, "lowpass", 70);
+  }
+
+  sadViolin() {
+    [12, 11, 7, 3, 2, 0].forEach((n, i) => {
+      this.tone(hz(n + 12), i === 5 ? 1.2 : 0.42, "sawtooth", 0.05, hz(n + 11.7), i * 0.38);
+      this.tone(hz(n + 12.1), i === 5 ? 1.2 : 0.42, "triangle", 0.06, null, i * 0.38);
+    });
+  }
+
+  cool() {
+    [0, 0, 3, 5, 6, 5, 3, 0].forEach((n, i) => this.tone(hz(n - 12), 0.16, "square", 0.1, null, i * 0.14));
+  }
+
+  airHorn() {
+    for (const [t, dur] of [[0, 0.12], [0.16, 0.12], [0.32, 0.12], [0.48, 0.7]]) {
+      for (const f of [466, 470, 587]) this.tone(f, dur, "sawtooth", 0.09, f * 0.97, t);
+    }
+  }
+
+  gasp() {
+    this.noise(0.35, 0.3, 700, "bandpass", 3400);
+    [7, 10, 14].forEach((n, i) => this.voice(hz(n), 0.6, "oh", 0.14, hz(n - 4), 0.3 + i * 0.03));
+  }
+
+  nope() {
+    this.voice(hz(5), 0.2, "oh", 0.3, hz(1));
+    this.tone(hz(-7), 0.1, "square", 0.1, null, 0.22);
+  }
+
   worldFlip() {
     this.noise(0.9, 0.3, 300, "bandpass", 5000);
     this.voice(hz(12), 0.9, "oo", 0.24, hz(-12));

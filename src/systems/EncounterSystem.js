@@ -740,6 +740,7 @@ export class EncounterSystem {
               fx.blast(e.x, e.y, 200);
               this.ctx.game.addScore(2000);
               sfx.strike();
+              if (this.ctx.memes.once("strike")) this.ctx.memes.wearShades();
             }
           } else {
             s.combat.strike = 0;
@@ -775,6 +776,7 @@ export class EncounterSystem {
         if (e.archetype === "gift") this.ctx.pickups.spawnBurst(e.x, e.y, 6);
         if (e.archetype === "jelly") this.splitJelly(e);
         this.ctx.flock.onKnockOut(e);
+        this.ctx.memes.onKnockOut(e);
         if (e.archetype === "bandit") {
           this.ctx.pickups.spawnBurst(e.x, e.y, 14, 3);
           this.ctx.pickups.spawnCapsule(e.x, e.y);
@@ -798,7 +800,7 @@ export class EncounterSystem {
       }
 
       if (e.x < -115 || (e.stage === "LOOT" && e.holdTimer <= 0 && e.x > GAME_W + 60)) {
-        this.registerFormationMemberGone(e.formationId, false);
+        this.registerFormationMemberGone(e.formationId, !!(e.kevin || e.nope));
         enemies.splice(i, 1);
       }
     }
