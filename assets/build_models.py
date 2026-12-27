@@ -1391,7 +1391,8 @@ if "--" in sys.argv:
     sys.exit()
 roots = bake()
 FACES = ["rex_cluck", "dj_mirror", "mecha_rooster", "perfect_circle"]
-export("models.glb", full=["hero"], skip=set(ICONS) - {"heart", "shield", "bolt", "clock"}, big=["gunship", *FACES])
+export("models.glb", full=["hero"], skip=set(ICONS) - {"heart", "shield", "bolt", "clock"}, big=["gunship", *FACES],
+       far=["mesa", "volcano", "palm", "pine", "house"])
 
 # ---------------------------------------------------------------- renders
 cam = studio()
