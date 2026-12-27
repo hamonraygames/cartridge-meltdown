@@ -1,4 +1,5 @@
 // Everything the hero can wear. Looks only: nothing in the game rules may read this.
+// season: can only be won in the holidays.
 // need: [what to count, how many]. The id is also the name of the model and the icon.
 export const SLOTS = [
   { id: "body", name: "CHARACTERS", icon: "toast" },
@@ -51,7 +52,8 @@ export const ITEMS = [
     { id: "hair_curls", name: "BIG CURLS", need: ["capsule", 1], lift: 0.8 },
     { id: "hair_swirl", name: "SOFT SERVE", need: ["chef", 1], lift: 0.8 },
     { id: "hair_rollers", name: "ROLLERS", need: ["nap", 1], lift: 0.4 },
-    { id: "hair_onehair", name: "ONE HAIR", need: ["dizzy", 10], lift: 0.1, rare: true }
+    { id: "hair_onehair", name: "ONE HAIR", need: ["dizzy", 10], lift: 0.1, rare: true },
+    { id: "hair_tree", name: "FIR TREE", need: ["presents", 1], lift: 1.1, season: true }
   ]),
   ...slot("eyes", [
     { id: "eyes_specs", name: "BIG SPECS", need: ["runs", 1] },
@@ -79,7 +81,8 @@ export const ITEMS = [
     { id: "wear_swimring", name: "SWIM RING", need: ["soap", 20], fit: "belt" },
     { id: "wear_box", name: "MOVING BOX", need: ["hoo_door", 1], fit: "belt" },
     { id: "wear_tutu", name: "TUTU", need: ["capsule", 1], fit: "belt" },
-    { id: "wear_medal", name: "GOLD MEDAL", need: ["daily", 7], fit: "chest", rare: true }
+    { id: "wear_medal", name: "GOLD MEDAL", need: ["daily", 7], fit: "chest", rare: true },
+    { id: "wear_lights", name: "FAIRY LIGHTS", need: ["sleighs", 3], fit: "belt", season: true }
   ]),
   ...slot("trail", [
     { id: "trail_bubbles", name: "BUBBLES", need: ["kills", 60], color: "#8fe4ff" },
@@ -90,7 +93,8 @@ export const ITEMS = [
     { id: "trail_flowers", name: "DAISIES", need: ["fruit", 1600], color: "#fff0b0" },
     { id: "trail_pixels", name: "PIXELS", need: ["capsule", 1], color: "#5ff0d0" },
     { id: "trail_confetti", name: "CONFETTI", need: ["goals", 8], color: "#ffe14a" },
-    { id: "trail_snow", name: "SNOW", need: ["sneeze", 1], color: "#d8f4ff" }
+    { id: "trail_snow", name: "SNOW", need: ["sneeze", 1], color: "#d8f4ff" },
+    { id: "trail_canes", name: "PEPPERMINTS", need: ["presents", 5], color: "#ff8f9f", season: true }
   ]),
   // at: beside the hero, in hero sizes. string: tied to the hero. held: put away while a costume needs the hands
   ...slot("pal", [
@@ -126,6 +130,8 @@ export const NEEDS = {
   stickers: ["capsule", "Stickers"],
   pages: ["capsule", "Full album pages"],
   daily: ["clock", "Daily runs"],
+  presents: ["present", "December presents"],
+  sleighs: ["present", "Empty the December sleigh"],
   capsule: ["capsule", "In the capsule machine"],
   dizzy: [null, "Too many taps..."],
   nap: [null, "Zzz..."],

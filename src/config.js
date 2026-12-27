@@ -56,7 +56,7 @@ export const MAX_PLAYER_BEAMS = 6;
 // Palette & persistence
 // ---------------------------------------------------------------------------
 export const JUICE_COLORS = ["#72ff47", "#ff47c2", "#ff9f1c", "#00f5d4", "#ffe600"];
-export const JELLY_COLORS = ["#ff9f1c", "#ff5a6e", "#ffd23f"];
+export const JELLY_COLORS = ["#ff8ac8", "#ff5a6e", "#b57bff"];
 
 // Stable release key for the personal best. The old "_v9" score is migrated
 // on first load (see ui/ShareCard.js).
@@ -92,7 +92,20 @@ export function seedRandom(seed) {
   };
 }
 
-export const FRUITS = [
+// The holiday season switches itself on. "?holiday=0" and "?holiday=1" try the other one.
+const now = new Date();
+const wish = new URLSearchParams(window.location?.search).get("holiday");
+export const HOLIDAY = wish ? wish !== "0" : now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+export const NEW_YEAR = HOLIDAY && (now.getMonth() === 11 ? now.getDate() === 31 : now.getDate() === 1);
+export const START_WORLD = HOLIDAY ? 2 : 0;
+
+export const FRUITS = HOLIDAY ? [
+  { model: "treat_cane", color: "#ff4a5f" },
+  { model: "treat_bauble", color: "#4f8bff" },
+  { model: "treat_ginger", color: "#e39a4f" },
+  { model: "treat_star", color: "#ffc02e" },
+  { model: "treat_pudding", color: "#ff7a6a" }
+] : [
   { model: "fruit_cherry", color: "#ff2f55" },
   { model: "fruit_orange", color: "#ff9417" },
   { model: "fruit_melon", color: "#ff4a5f" },

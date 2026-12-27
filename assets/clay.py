@@ -234,6 +234,14 @@ def jet(root):
         plate(root, mat("#3b2a63", 0.4), [(-0.6, sz * 0.18), (-1.02, sz * 0.26), (-1.3, sz * 0.62), (-0.86, sz * 0.56)][::sz], 0.16)
 
 
+def santa_hat(parent, x, z, size, lean=-0.35):
+    red, white = mat("#e8323c", 0.6), mat("#fffaf0", 0.8)
+    tube(parent, red, [(x, 0, z), (x + lean * 0.35 * size, 0, z + 0.5 * size), (x + lean * 1.1 * size, 0, z + 0.85 * size),
+                       (x + lean * 2.0 * size, 0, z + 0.7 * size)], [0.48 * size, 0.34 * size, 0.18 * size, 0.07 * size], 16)
+    ring(parent, white, (x, 0, z), 0.46 * size, 0.13 * size, rot=(math.pi / 2, 0, 0))
+    ball(parent, white, (x + lean * 2.1 * size, 0, z + 0.66 * size), (0.17 * size,) * 3, 0.02)
+
+
 # ---------------------------------------------------------------- shading and export
 def bake_shade(root):
     """Paints soft contact shadows and a ground-to-sky gradient into the vertex colours."""

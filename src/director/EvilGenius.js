@@ -11,7 +11,7 @@
  * imports it from there. No more window.GAME_ERAS global.
  * ---------------------------------------------------------------------------
  */
-import { ERAS, STAGES, random, seedRandom } from "../config.js";
+import { ERAS, STAGES, HOLIDAY, START_WORLD, random, seedRandom } from "../config.js";
 
 // One list per world, in the order of ERAS. Each adds one thing at a time, then builds up to its boss.
 // The worlds in the middle of a run are written for the second stage; LATER makes them harder in the third.
@@ -111,7 +111,7 @@ const BOSS_HP = [190, 330, 440, 620];
 
 // Every run starts and ends in the same world and has two others in between.
 const FINALE = 3;
-const middle = ERAS.filter(({ id }) => id !== 0 && id !== FINALE);
+const middle = ERAS.filter(({ id }) => id !== START_WORLD && id !== FINALE);
 
 function harder(wave) {
   const copy = { ...wave };
@@ -139,7 +139,7 @@ export class EvilGenius {
   constructor(width, height) {
     this.W = width;
     this.H = height;
-    this.route = [0]; // the worlds of this round, up to the one you are in
+    this.route = [START_WORLD]; // the worlds of this round, up to the one you are in
     this.topBound = 66;
     this.bottomBound = height - 38;
     this.reset();
@@ -175,7 +175,7 @@ export class EvilGenius {
 
   // The worlds behind the next two doors. New ones come first: `visits` counts how often you saw each.
   nextWorlds(visits) {
-    if (this.stage === STAGES - 1) return [0, 0];
+    if (this.stage === STAGES - 1) return [START_WORLD, START_WORLD];
     if (this.stage === STAGES - 2) return [FINALE, FINALE];
     const daily = this.seed !== null;
     // A world you were just in only comes back if the others did not load.
@@ -197,6 +197,7 @@ export class EvilGenius {
   // A clean wave drops a fruit trail and one more thing.
   rewardWave(pickups) {
     pickups.spawnTrail(Math.round((6 + this.stage + Math.min(4, this.loopCount * 2)) * (this.twist.fruit || 1)));
+    if (HOLIDAY && this.beatIndex % 3 === 1) pickups.spawnSleigh();
     const dice = random();
     if (this.wave?.star || this.twist.stars) pickups.spawnStar();
     else if (dice < 0.2) pickups.spawnCostume();

@@ -1,5 +1,5 @@
 // Everything that outlives a run: lifetime fruit, the wardrobe, the daily run and settings.
-import { GOALS, STICKERS, DAILY_TWISTS } from "../config.js";
+import { HOLIDAY, GOALS, STICKERS, DAILY_TWISTS } from "../config.js";
 import { ITEMS, NEEDS, RUN_COUNTS } from "../wardrobe.js";
 
 const KEY = "lastCorner_meta";
@@ -99,7 +99,7 @@ export class Meta {
   // The locked item you are closest to. Secrets and machine prizes stay a surprise.
   get nextItem() {
     const share = (item) => { const { now, need } = this.progress(item); return now / need; };
-    return ITEMS.filter((item) => !this.data.got[item.id] && NEEDS[item.need[0]]?.[0] !== null && item.need[0] !== "capsule")
+    return ITEMS.filter((item) => !this.data.got[item.id] && NEEDS[item.need[0]]?.[0] !== null && item.need[0] !== "capsule" && (HOLIDAY || !item.season))
       .sort((a, b) => share(b) - share(a))[0] || null;
   }
 

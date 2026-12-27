@@ -46,6 +46,14 @@ function holdInput(e) {
 window.addEventListener("pointerdown", holdInput);
 window.addEventListener("keydown", holdInput);
 
+// Models that may come after the first frame.
+function fetchLater(load) {
+  load().catch((err) => {
+    console.warn("Some models did not load, trying again:", err);
+    setTimeout(fetchLater, 5000, load);
+  });
+}
+
 async function boot() {
   const canvas = document.getElementById("game");
   if (!canvas || !(canvas instanceof HTMLCanvasElement)) {
@@ -83,8 +91,8 @@ async function boot() {
   try {
     game = new Game(canvas, { copyCardBtn });
     game.renderer.render(game.state); // the slow first frame happens behind the logo
-    loadWardrobe().catch((err) => console.warn("The wardrobe did not load:", err));
-    loadWorlds().catch((err) => console.warn("The other worlds did not load:", err));
+    fetchLater(loadWardrobe);
+    fetchLater(loadWorlds);
   } catch (err) {
     showStartupError(String(err && err.message ? err.message : err));
     return;

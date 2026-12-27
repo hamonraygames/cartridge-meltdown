@@ -338,7 +338,7 @@ html, body {
 .sheet > small { font-size: calc(13 * var(--u)); text-align: center; color: #c9b6ff; }
 
 .album .sheet { width: calc(800 * var(--u)); padding: calc(10 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u)); gap: calc(6 * var(--u)); }
-#pages { display: grid; grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)); }
+#pages { display: grid; grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)); max-height: calc(420 * var(--u)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-color: #8f6bff transparent; }
 .page { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(6 * var(--u)); padding: calc(8 * var(--u)); background: #fff4e0; border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(18 * var(--u)); }
 .page.full { background: linear-gradient(#ffe98a, #ffc93a); }
 .page p { grid-column: 1 / -1; display: flex; justify-content: space-between; font: 400 calc(17 * var(--u)) "Lilita One", sans-serif; color: var(--ink); }
@@ -352,7 +352,8 @@ html, body {
 .page figure b { position: absolute; right: calc(5 * var(--u)); top: calc(2 * var(--u)); font: 400 calc(13 * var(--u)) "Lilita One", sans-serif; color: var(--pink); }
 
 /* ---------- wardrobe: the hero stands on the left, in the 3D scene ---------- */
-#ui[data-panel="wardrobe"] :is(.screen, #goals, .corner) { visibility: hidden; transition: none; }
+#ui[data-panel="wardrobe"] .screen { opacity: 0; } /* not hidden, so its buttons work at once when this closes */
+#ui[data-panel="wardrobe"] :is(#goals, .corner) { visibility: hidden; }
 .panel.wardrobe { background: linear-gradient(90deg, #1a0a3500 calc(50% - 120 * var(--u)), #1a0a35cc calc(50% + 60 * var(--u))); }
 .wardrobe .sheet { width: calc(530 * var(--u)); margin-left: calc(400 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); gap: calc(10 * var(--u)); }
 #mannequin { position: absolute; left: calc(50% - 440 * var(--u)); top: calc(50% - 170 * var(--u)); width: calc(350 * var(--u)); height: calc(330 * var(--u)); cursor: grab; touch-action: none; }

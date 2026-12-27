@@ -27,6 +27,7 @@ import {
   SIM_DT,
   MAX_FRAME_DT,
   ERAS,
+  START_WORLD,
   DEBUG,
   seedRandom
 } from "./config.js";
@@ -129,7 +130,7 @@ function createGameState() {
       maxNoHitMult: 1,
       peakTier: 1,
       beaten: {}, // enemy or boss -> how many
-      route: [0], // the director's list of worlds, this one last
+      route: [START_WORLD], // the director's list of worlds, this one last
       highestStage: 0,
       loop: 0,
       daily: null, // the day number of a daily run
@@ -190,7 +191,7 @@ function createGameState() {
     tutorial: null, // set while the practice opening runs
     funny: createFunny(),
 
-    era: ERAS[0], // mirror of the director's current era
+    era: ERAS[START_WORLD], // mirror of the director's current era
 
     background: {
       stars: createStars(),
@@ -595,12 +596,13 @@ export class Game {
     this.toasted = new Set();
     this.sfx.setCalm(false);
 
-    s.era = ERAS[0];
+    s.era = ERAS[START_WORLD];
     s.tutorial = daily || tutorialDone() ? null : createTutorial();
     s.player.hasBubble = !s.tutorial;
     if (!s.tutorial) this.showCard();
     s.phase = "PLAYING";
     if (!daily && !s.tutorial) this.machine.giveHeadStart();
+    if (!s.tutorial) this.pickups.spawnPresent();
   }
 
   // The same run goes on where it ended.
@@ -627,7 +629,7 @@ export class Game {
     this.state.ui.paused = false;
     this.state.feedback.roll = 0;
     this.sfx.setCalm(false);
-    this.state.era = ERAS[0];
+    this.state.era = ERAS[START_WORLD];
     this.state.ui.newItems.length = 0; // the badge on the wardrobe button takes over
     this.shareCard.showCopyButton(false);
   }

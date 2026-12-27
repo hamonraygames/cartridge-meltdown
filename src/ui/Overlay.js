@@ -122,6 +122,7 @@ export class Overlay {
     $("wardrobeHand").classList.toggle("show", fresh > 0 && !counts.fittings);
     const { streak } = meta;
     const best = daily[today()];
+    $("dailyBtn").disabled = ERAS.some((era) => era.loading); // its doors must be the same for everyone
     html($("dailyNote"), `${best ? best.toLocaleString() : meta.twist.name}${streak ? ` · ${img("flame")}${streak}` : ""}`);
   }
 

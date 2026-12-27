@@ -16,10 +16,12 @@ The world is being rounded off. You are the last thing with corners. A one-butto
 - **Doors.** After every gunship and boss, two doors fly in. The one you fly through upgrades you for the rest of the run: buddies, lightning, wall booms and more. The flock gets a little tougher with each one.
 - Three goals at a time pay out bonus fruit.
 - **Pick your route.** A run is four worlds, each with a gunship to take apart and a boss. It starts in the stone age and ends in the meltdown; after a boss, the doors also choose the world in between: disco, Poultry Claus, bath time, the spooky roost, the valley of the wings or the bad bakery. How hard it gets depends on how far you are, not on the world.
-- **Dress up.** The wardrobe on the title has characters, hats, hair, glasses, clothes, trails and pals. Playing unlocks them all, and they only change how you look.
+- **Dress up.** The wardrobe on the title has characters, hats, hair, glasses, clothes, trails and pals. Playing unlocks them all, and they only change how you look. Three can only be won in the holiday season.
 - Every boss gives your one button a new job: bat an egg back, play upside down, don't tap at all, tap like mad, pump up a rubber duck without popping it, knock back in rhythm, keep your eye on the golden egg, or stack pancakes on a goose.
 - Daily run: the same doors and waves for everyone, with a new twist each day.
 - P or Esc pauses, S mutes. Settings: music, sound, vibration, screen shake, reset progress.
+
+- Holiday season: from 1 December to 6 January everyone wears a hat, runs start in the snow, a sleigh drops treats, and there is a present a day. `?holiday=1` and `?holiday=0` turn it on and off.
 
 Run locally: `python3 -m http.server`, then open http://localhost:8000.
 

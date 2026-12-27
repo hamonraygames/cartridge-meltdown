@@ -11,7 +11,7 @@ import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { GANG } from "../systems/Funny.js";
 import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
-import { DEBUG, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
+import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
 // Dark toy outline: the back faces, pushed out 2 units along their normals.
@@ -267,19 +267,38 @@ function merge(group) {
   }
 }
 
+// In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
+const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle"];
+function dressUp(root) {
+  const eyes = root.getObjectByName(`${root.name}__eyes`);
+  if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
+  const box = new THREE.Box3().setFromObject(root);
+  const size = Math.min(0.75, (box.max.x - box.min.x) * 0.36);
+  const at = new THREE.Matrix4().compose(new THREE.Vector3(eyes.position.x, Math.min(box.max.y - size * 0.3, eyes.position.y + size * 0.9), 0),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.15), new THREE.Vector3(size, size, size));
+  for (const part of library.get("hat_santa").children) {
+    const mesh = new THREE.Mesh(part.geometry, part.material);
+    part.updateMatrix();
+    mesh.applyMatrix4(at.clone().multiply(part.matrix));
+    root.add(mesh);
+  }
+}
+
 async function readModels(file) {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../../assets/${file}.glb`, import.meta.url).href);
   return [...gltf.scene.children];
 }
 
 function addModel(root) {
+  if (HOLIDAY) dressUp(root);
   for (const group of [root, ...root.children.filter((c) => !c.isMesh)]) merge(group);
   library.set(root.name, root);
 }
 
 // Must finish before a Scene3D is created, so nothing is ever invisible.
 export async function loadModels() {
-  (await readModels("models")).forEach(addModel);
+  const [models, holiday] = await Promise.all([readModels("models"), HOLIDAY ? readModels("holiday") : []]);
+  [...holiday, ...models].forEach(addModel);
 }
 
 // Joins what someone wears into one model, so an outfit costs hardly any extra draw calls.
@@ -625,10 +644,24 @@ export class Scene3D {
       const y = ((((st.y + drift) % GAME_H) + GAME_H) % GAME_H / GAME_H) * (GAME_H + this.over * 2) - this.over;
       this.batch.disc.add(color, x, y, -300, st.s * size);
     }
+    if (NEW_YEAR) this.fireworks();
     for (const sp of effects.splatters) {
       const fade = Math.min(1, sp.life / sp.maxLife + 0.2);
       this.batch.splats.add(sp.color, sp.x, sp.y, -90, 30 * fade);
       for (const b of sp.blobs) this.batch.splats.add(sp.color, sp.x + b.dx, sp.y + b.dy, -90, b.r * fade);
+    }
+  }
+
+  fireworks() {
+    for (let i = 0; i < 3; i++) {
+      const turn = this.time * 0.55 + i / 3;
+      const k = turn % 1, nth = Math.floor(turn) * 3 + i;
+      const x = 80 + ((nth * 337) % 800), y = 70 + ((nth * 71) % 130);
+      for (let j = 0; j < 18; j++) {
+        const reach = (j % 2 ? 150 : 95) * (1 - (1 - k) ** 3);
+        const a = (j / 18) * Math.PI * 2;
+        this.batch.disc.add(["#ffd23f", "#ff5c9a", "#5fe0ff", "#8dff7a"][nth % 4], x + Math.cos(a) * reach, y + Math.sin(a) * reach + k * k * 40, -310, 8 * (1 - k));
+      }
     }
   }
 
@@ -761,6 +794,22 @@ export class Scene3D {
     if (k.type === "capsule") {
       halo.add("#ff7ab8", k.x, k.y, -10, 64 + Math.sin(this.time * 6) * 8);
       this.model("capsule", k.x, k.y, 20, 23, { sx, sy, rot: tilt + Math.sin(this.time * 7) * 0.25, yaw: Math.sin(this.time * 2) * 0.4 });
+      return;
+    }
+    if (k.type === "sleigh") {
+      const trot = Math.sin(this.time * 9);
+      halo.add("#ffd76a", k.x, k.y, -40, 130);
+      this.foe("sleigh", k.x, k.y, 10, 44 * (1 + Math.max(0, k.hitTimer) * 0.8), 0, { rot: trot * 0.04 });
+      for (const i of [0, 1]) {
+        const x = k.x - 104 - i * 62, y = k.y - 6 + Math.sin(this.time * 9 + i * 2) * 5;
+        this.batch.bolt.add("#ffc02e", x + 36, y + 8, 6, 26, 3);
+        this.foe("santa_chicken", x, y, 14, 24, 0, { rot: trot * 0.08, blink: i }).wings.forEach((w) => { w.scale.y = 0.3 + Math.sin(this.time * 18 + i) * 0.8; });
+      }
+      return;
+    }
+    if (k.type === "present") {
+      halo.add("#ffd76a", k.x, k.y, -10, 80 + Math.sin(this.time * 6) * 10);
+      this.model("present", k.x, k.y, 20, 27, { sx, sy, rot: tilt + Math.sin(this.time * 9) * 0.12, yaw: Math.sin(this.time * 2) * 0.4 });
       return;
     }
     if (k.type === "token") {
@@ -1224,6 +1273,7 @@ export class Scene3D {
   hero(sides, x, y, z, scale, outfit, options = {}) {
     const { dizzy, sick, hatHop, sneeze, asleep } = this.funny;
     const { costume, idle } = options;
+    if (HOLIDAY && !outfit.hat) outfit = { ...outfit, hat: "hat_santa" };
     const body = this.looks.ready ? outfit.body : null;
     const { hop: jump = 0, rot: lean = 0, squash = 0, wave = 0 } = FIDGETS[body]?.(this.time) || {};
     if (idle && !asleep) {
@@ -1473,7 +1523,7 @@ export class Scene3D {
       return locked[n % locked.length];
     };
     const t = this.time;
-    const hat = pick("hat", Math.floor(t / 8));
+    const hat = !HOLIDAY && pick("hat", Math.floor(t / 8)); // in the holidays it has a hat already
     const [x, y, r] = GANG.clay_dodo;
     if (hat) this.model(hat.id, x - r * 0.1, y + bob - this.poked("clay_dodo").hop - r * 0.95, 40, r * 0.75, { rot: 0.1, yaw: -0.3 });
 
