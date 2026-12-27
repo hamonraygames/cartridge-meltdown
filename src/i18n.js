@@ -53,7 +53,9 @@ export async function setLanguage(lang) {
 // Our own font only has western letters. "Letters" holds what the others need, and only that: see test/i18n.mjs.
 async function loadFont(lang) {
   if (!OWN_FONT.includes(lang)) return null;
-  return new FontFace("Letters", `url("${new URL(`../assets/fonts/${lang}.woff2`, import.meta.url).href}")`).load();
+  return new FontFace("Letters", `url("${new URL(`../assets/fonts/${lang}.woff2`, import.meta.url).href}")`, {
+    unicodeRange: lang === "zh" ? "U+80-FFFF" : "U+0-FFFF" // its zero looks like a missing letter
+  }).load();
 }
 
 /** For the canvas. */
