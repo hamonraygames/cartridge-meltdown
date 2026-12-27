@@ -5,22 +5,6 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay import *
 
-
-def eyes(root, loc, pair, lid=None, iris="#4a35b8", frown=0.1, brow_up=1.5):
-    """Two blinking eyes, (dx, radius) each, with angry brows."""
-    group = empty(f"{root.name}__eyes", root, loc)
-    for i, (dx, r) in enumerate(pair):
-        eye(group, (dx, 0.02, 0), r, lid=lid, iris=iris)
-        if frown:
-            brow(root, loc[0] + dx, loc[1] - r * 0.75, loc[2] + r * brow_up, r * 0.82, frown if i else -frown)
-
-
-def wings(root, x, y, z, outline, color, thick=0.18):
-    for side, sy in (("L", -y), ("R", y)):
-        wing(f"{root.name}__wing{side}", root, (x, sy, z), outline, color, thick)
-
-
-FEATHERS = [(0.28, 0.14), (-0.2, 0.34), (-0.8, 0.24), (-0.6, 0.02), (-0.86, -0.18), (-0.36, -0.32), (0.16, -0.2)]
 cream, ink, white = mat("#ffe9c2"), mat("#2b1650", 0.4), mat("#fffdf6", 0.3)
 brass, chrome = metal("#ffc93a", 0.25), metal("#cfd9ea", 0.2)
 
@@ -596,28 +580,4 @@ ball(sweets, mat("#e85a6a", 0.4), (0, 0, 1.22), (0.55, 0.55, 0.05), sub=2)
 
 BAKERY = "muffin donut popcorn dough chef layer_cake"
 
-# ---------------------------------------------------------------- export
-PREVIEW = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-if PREVIEW[1:]:
-    for o in [o for o in bpy.context.scene.collection.objects if not o.parent and o.name not in PREVIEW[1:]]:
-        for part in [*o.children_recursive, o]:
-            bpy.data.objects.remove(part)
-roots = bake()
-if not PREVIEW:
-    export("worlds.glb", full=["admiral", "hoo_door", "pharaoh", "chef"])
-
-# ---------------------------------------------------------------- icons
-cam = studio()
-if PREVIEW:
-    bpy.context.scene.render.film_transparent = False
-    cols = 6
-    for i, o in enumerate(roots):
-        o.location = ((i % cols) * 3.6, 0, -(i // cols) * 3.8)
-    rows = (len(roots) + cols - 1) // cols
-    cam.data.ortho_scale = cols * 3.6
-    cam.location = ((cols - 1) * 1.8, -30, -(rows - 1) * 1.9 + 0.5)
-    render(PREVIEW[0], 1500, int(1500 * rows * 3.8 / (cols * 3.6)))
-else:
-    for o in roots:
-        o.location = (0, 0, 500)
-    framed_icons(cam, " ".join((BATH, ROOST, NILE, BAKERY)).split())
+finish("worlds.glb", full=["admiral", "hoo_door", "pharaoh", "chef"], icons=" ".join((BATH, ROOST, NILE, BAKERY)).split())

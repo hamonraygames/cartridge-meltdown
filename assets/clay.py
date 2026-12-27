@@ -1,4 +1,4 @@
-# Shared by build_models.py and build_worlds.py: shapes, materials, baked shading, export and icons.
+# Shared by the build scripts: shapes, materials, baked shading, export and icons.
 # Blender is Z-up: models face +X, and -Y is toward the game camera.
 import bpy, bmesh, math, os, random, sys
 from mathutils import Vector, noise
@@ -214,6 +214,23 @@ def flat_ring(parent, material, loc, r, thick):
     return ring(parent, material, loc, r, thick, rot=(math.pi / 2, 0, 0))
 
 
+def eyes(root, loc, pair, lid=None, iris="#4a35b8", frown=0.1, brow_up=1.5):
+    """Two blinking eyes, (dx, radius) each, with angry brows."""
+    group = empty(f"{root.name}__eyes", root, loc)
+    for i, (dx, r) in enumerate(pair):
+        eye(group, (dx, 0.02, 0), r, lid=lid, iris=iris)
+        if frown:
+            brow(root, loc[0] + dx, loc[1] - r * 0.75, loc[2] + r * brow_up, r * 0.82, frown if i else -frown)
+
+
+def wings(root, x, y, z, outline, color, thick=0.18):
+    for side, sy in (("L", -y), ("R", y)):
+        wing(f"{root.name}__wing{side}", root, (x, sy, z), outline, color, thick)
+
+
+FEATHERS = [(0.28, 0.14), (-0.2, 0.34), (-0.8, 0.24), (-0.6, 0.02), (-0.86, -0.18), (-0.36, -0.32), (0.16, -0.2)]
+
+
 # The hero's shapes by number of corners: colour, light colour, outline.
 HEROES = {
     1: ("#ff5c77", "#ff9bae", [(1.35, 0), (-0.9, 0.9), (-0.45, 0), (-0.9, -0.9)]),
@@ -382,3 +399,29 @@ def framed_icons(cam, names):
         cam.data.ortho_scale = max(right - left, high - low) * 1.12
         render(os.path.join(here, "icons", f"{name}.png"), 160, 160)
         o.location = (0, 0, 500)
+
+
+def finish(glb, full, icons):
+    """Exports and draws the icons. With "-- preview.png name name ..." it only draws a contact sheet of those models."""
+    preview = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if preview[1:]:
+        for o in [o for o in bpy.context.scene.collection.objects if not o.parent and o.name not in preview[1:]]:
+            for part in [*o.children_recursive, o]:
+                bpy.data.objects.remove(part)
+    roots = bake()
+    if not preview:
+        export(glb, full)
+    cam = studio()
+    if not preview:
+        for o in roots:
+            o.location = (0, 0, 500)
+        framed_icons(cam, icons)
+        return
+    bpy.context.scene.render.film_transparent = False
+    cols = 6
+    for i, o in enumerate(roots):
+        o.location = ((i % cols) * 3.6, 0, -(i // cols) * 3.8)
+    rows = (len(roots) + cols - 1) // cols
+    cam.data.ortho_scale = cols * 3.6
+    cam.location = ((cols - 1) * 1.8, -30, -(rows - 1) * 1.9 + 0.5)
+    render(preview[0], 1500, int(1500 * rows * 3.8 / (cols * 3.6)))
