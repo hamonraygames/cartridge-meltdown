@@ -68,11 +68,11 @@ def eyes_beard(root):
         row = 8 - i // 2
         for k in range(row):
             x = (k - (row - 1) / 2) * 0.155
-            if i > 1 or abs(x) > 0.3:
-                ball(root, night, (FACE[0] + x, -0.8 - 0.08 * math.cos(x * 2), -0.1 - i * 0.14), (0.1, 0.1, 0.09), sub=2)
+            if i > 1 or abs(x) > 0.44:  # room for a smile
+                ball(root, night, (FACE[0] + x, -0.8 - 0.08 * math.cos(x * 2), -0.18 - i * 0.14), (0.1, 0.1, 0.09), sub=2)
     for s in (-1, 1):
-        noodle(root, night, [(FACE[0], -0.9, -0.16), (FACE[0] + s * 0.24, -0.92, -0.21), (FACE[0] + s * 0.46, -0.84, -0.1)], [0.08, 0.09, 0.03], 8)
-        ball(root, GOLD, (FACE[0] + s * 0.14, -0.9, -0.84), (0.07, 0.07, 0.07), sub=2)
+        noodle(root, night, [(FACE[0], -0.9, 0.06), (FACE[0] + s * 0.24, -0.92, 0.0), (FACE[0] + s * 0.46, -0.84, 0.12)], [0.08, 0.09, 0.03], 8)
+        ball(root, GOLD, (FACE[0] + s * 0.14, -0.9, -0.92), (0.07, 0.07, 0.07), sub=2)
 
 
 def wear_dastmal(root):

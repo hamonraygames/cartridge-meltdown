@@ -1419,7 +1419,7 @@ export class Scene3D {
   hero(sides, x, y, z, scale, outfit, options = {}) {
     const { dizzy, sick, hatHop, sneeze, asleep } = this.funny;
     const { costume, idle } = options;
-    if (HOLIDAY && !outfit.hat) outfit = { ...outfit, hat: "hat_santa" };
+    if (HOLIDAY && !outfit.hat && outfit.body !== "king") outfit = { ...outfit, hat: "hat_santa" };
     const body = this.looks.ready ? outfit.body : null;
     const { hop: jump = 0, rot: lean = 0, squash = 0, wave = 0 } = FIDGETS[body]?.(this.time) || {};
     if (idle && !asleep) {
