@@ -24,6 +24,7 @@
 import { startDeath, updateDeath } from "./BossDeaths.js";
 import { LAST_WORDS, lob, MOVES, noodle, spawnBat, spawnMinion } from "./Specials.js";
 import {
+  MEAL_EVERY,
   GAME_W,
   GAME_H,
   BOSS_TARGET_X,
@@ -673,7 +674,7 @@ export class EncounterSystem {
             fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
             combat.explode(b, e);
             if (!b.pierce) pBullets.splice(j, 1);
-            else if (b.kind !== "sonic" && b.kind !== "boomerang") b.pierce = false;
+            else if (!["sonic", "boomerang", "longship"].includes(b.kind)) b.pierce = false;
             if (e.hp <= 0) {
               e.launch ||= { vx: 330 + b.dmg * 14, vy: (e.y - b.y) * 13 - 130 };
               break;
@@ -752,12 +753,14 @@ export class EncounterSystem {
           }
         }
 
-        if (!e.isBloater && s.entities.tumblers.length < 26) {
+        if (s.run.kills % MEAL_EVERY === 0 && !e.isBloater && !e.roped) {
+          this.ctx.pickups.spawnMeal(e.x, e.y);
+        } else if (!e.isBloater && s.entities.tumblers.length < 26) {
           const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
           // The samurai leaves two halves.
           for (const half of e.cut ? [1, -1] : [0]) {
             const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
-              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
+              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : e.slipped ? 5 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
             if (e.roped && s.player.weapon?.id === "cowboy") s.player.roped = t;
             else s.entities.tumblers.push(t);
           }

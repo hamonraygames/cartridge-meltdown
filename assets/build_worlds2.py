@@ -310,21 +310,21 @@ for i in range(10):
     ball(lamp, mat("#ffcf5a" if i % 2 else "#ff6a5a", 0.3), (math.cos(a) * 0.74, math.sin(a) * 0.74, 0.17), (0.12, 0.12, 0.09), sub=2)
 ball(lamp, glow("#fff0b0"), (0, 0, -0.04), (0.2, 0.2, 0.2), sub=2)
 
-piano = empty("piano")
+upright = empty("upright")
 black = mat("#4a3a6a", 0.25)
-slab(piano, black, 2.0, 1.5, 0.6, (0, 0.2, 0.86))
-slab(piano, black, 2.1, 0.12, 0.8, (0, 0.14, 1.64))
-slab(piano, black, 2.1, 0.2, 0.6, (0, -0.36, 0.72))
-slab(piano, white, 1.8, 0.07, 0.34, (0, -0.44, 0.86))
+slab(upright, black, 2.0, 1.5, 0.6, (0, 0.2, 0.86))
+slab(upright, black, 2.1, 0.12, 0.8, (0, 0.14, 1.64))
+slab(upright, black, 2.1, 0.2, 0.6, (0, -0.36, 0.72))
+slab(upright, white, 1.8, 0.07, 0.34, (0, -0.44, 0.86))
 for i in range(12):
     if i % 7 not in (2, 6):
-        slab(piano, ink, 0.07, 0.07, 0.2, (-0.8 + i * 0.145, -0.36, 0.91))
+        slab(upright, ink, 0.07, 0.07, 0.2, (-0.8 + i * 0.145, -0.36, 0.91))
 for x in (-0.92, 0.92):
-    cylinder(piano, black, (x, -0.52, 0), 0.07, 0.68, sides=10)
-slab(piano, shirt, 0.6, 0.42, 0.05, (0, -0.16, 1.2))
-tube(piano, chrome, [(0.62, 0, 1.7), (0.62, 0, 1.95)], [0.09, 0.14], 12, caps=False)  # tips
+    cylinder(upright, black, (x, -0.52, 0), 0.07, 0.68, sides=10)
+slab(upright, shirt, 0.6, 0.42, 0.05, (0, -0.16, 1.2))
+tube(upright, chrome, [(0.62, 0, 1.7), (0.62, 0, 1.95)], [0.09, 0.14], 12, caps=False)  # tips
 for a in (-0.3, 0.2):
-    turn([slab(piano, mat("#6fc46a", 0.7), 0.1, 0.3, 0.03, (0.62, 0, 2.02))], (0.62, 0, 1.9), (0, a, 0))
+    turn([slab(upright, mat("#6fc46a", 0.7), 0.1, 0.3, 0.03, (0.62, 0, 2.02))], (0.62, 0, 1.9), (0, a, 0))
 
 rack = empty("coat_rack")
 cylinder(rack, wood, (0, 0, 0), 0.07, 2.3, sides=10)

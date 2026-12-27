@@ -128,7 +128,7 @@ for s in (-1, 1):
 tree = empty("hair_tree")
 for z, r, h in ((-0.1, 0.72, 0.5), (0.22, 0.56, 0.46), (0.52, 0.4, 0.46)):
     cylinder(tree, mat("#1f9d57", 0.8), (0, 0, z), r, h, 0.08, sides=14)
-    ring(tree, mat("#fffaf0", 0.8), (0, 0, z + 0.02), r * 0.94, 0.06, rot=(math.pi / 2, 0, 0))
+    ring(tree, mat("#fffaf0", 0.8), (0, 0, z + 0.07), r * 0.8, 0.045, rot=(math.pi / 2, 0, 0))
 for x, z, c in ((-0.36, 0.1, "#ff4a5f"), (0.14, 0.12, "#ffd23f"), (-0.1, 0.42, "#5fc8ff"), (0.26, 0.4, "#ff4a5f"), (0.02, 0.72, "#ffd23f")):
     ball(tree, mat(c, 0.2), (x, -0.62 + z * 0.5, z), (0.1, 0.1, 0.1), sub=2)
 plate(tree, gold, move(five(0.26), 0, 1.06), 0.12)
@@ -241,11 +241,11 @@ swim = empty("wear_swimring")
 for i in range(12):
     a0, a1 = i / 12 * math.tau, (i + 1) / 12 * math.tau
     tube(swim, mat("#ffcf2e" if i % 2 else "#fffaf0", 0.25), [(math.cos(a) * 1.1, math.sin(a) * 0.86, 0) for a in (a0, (a0 + a1) / 2, a1)], [0.26] * 3, 10, caps=False)
-neck = [(1.24, -0.2, 0.1), (1.36, -0.2, 0.46), (1.3, -0.2, 0.7)]
+neck = [(1.2, -0.72, 0.1), (1.32, -0.76, 0.3), (1.28, -0.76, 0.48)]
 noodle(swim, mat("#ff8fc4", 0.3), neck, [0.2, 0.15, 0.17], 10)  # a tiny flamingo looks ahead
-ball(swim, mat("#ff8fc4", 0.3), (1.34, -0.2, 0.78), (0.23, 0.2, 0.2), sub=2)
-tube(swim, ink, [(1.5, -0.2, 0.76), (1.72, -0.2, 0.6)], [0.09, 0.03], 8)
-ball(swim, ink, (1.38, -0.4, 0.84), (0.05, 0.03, 0.06), sub=1)
+ball(swim, mat("#ff8fc4", 0.3), (1.32, -0.76, 0.54), (0.23, 0.2, 0.2), sub=2)
+tube(swim, ink, [(1.48, -0.76, 0.52), (1.7, -0.76, 0.36)], [0.09, 0.03], 8)
+ball(swim, ink, (1.36, -0.96, 0.6), (0.05, 0.03, 0.06), sub=1)
 tutu = empty("wear_tutu")
 for k, (z, r, c) in enumerate(((0.1, 1.12, "#ffd0ea"), (-0.02, 1.28, "#ff9cd2"), (-0.14, 1.12, "#ffd0ea"))):
     bm = bmesh.new()
@@ -275,82 +275,10 @@ disc(medal, gold, 0.36, 0.16, (0.16, -0.8, -0.3))
 plate(medal, mat("#fff0a0", 0.3, 0.2), five(0.22), 0.08, (0.16, -0.91, -0.3))
 cape = empty("wear_cape")
 cloth = part(cape, "flapA", (0, 0.62, 0))
-plate(cloth, mat("#22b8a0", 0.6), [(0.5, 0.1), (-0.5, 0.16), (-1.1, 0.06), (-1.7, 0.2), (-2.1, 0.02), (-1.95, -0.34), (-2.1, -0.72), (-1.6, -0.84), (-1.0, -1.06), (-0.3, -1.1), (0.4, -0.9)], 0.12)
-plate(cloth, yellow, [(-1.72, 0.2), (-2.12, 0.02), (-1.97, -0.34), (-2.12, -0.72), (-1.64, -0.84), (-1.8, -0.36)], 0.15)
+plate(cloth, mat("#22b8a0", 0.6), [(0.5, 0.2), (-0.5, 0.34), (-1.1, 0.3), (-1.8, 0.5), (-2.4, 0.3), (-2.2, -0.2), (-2.42, -0.8), (-1.8, -1.0), (-1.0, -1.34), (-0.3, -1.4), (0.4, -1.1)], 0.12)
+plate(cloth, yellow, [(-1.96, 0.48), (-2.42, 0.3), (-2.22, -0.2), (-2.44, -0.8), (-1.98, -0.98), (-1.98, -0.24)], 0.15)
 for i in range(3):
-    plate(cloth, yellow, five(0.16), 0.15, (-0.95 - (i % 2) * 0.34, 0, -0.18 - i * 0.28))
-
-# ---------------------------------------------------------------- clothes cut from the hero's own shapes
-OUTLINES = {**{n: h[2] for n, h in HEROES.items()}, "x": [(0.88, 0.86), (-0.88, 0.86), (-0.88, -0.88), (0.88, -0.88)]}
-
-
-def panel(parent, material, outline, grow, thick, cuts, y=0.0):
-    """The shape, a bit larger, keeping only what is on the inner side of every (point, direction) cut."""
-    bm = bmesh.new()
-    face = bm.faces.new([bm.verts.new((x * grow, -thick / 2, z * grow)) for x, z in outline])
-    top = bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
-    bmesh.ops.translate(bm, vec=(0, thick, 0), verts=[g for g in top if isinstance(g, bmesh.types.BMVert)])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for (x, z), (dx, dz) in cuts:
-        made = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, z), plane_no=(dx, 0, dz), clear_outer=True)
-        edges = [e for e in made["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-        if edges:
-            bmesh.ops.holes_fill(bm, edges=edges)
-    if not bm.faces:
-        return bm.free()
-    o = obj(bm, parent, material, (0, y, 0))
-    bev = o.modifiers.new("bevel", "BEVEL")
-    bev.width, bev.segments, bev.limit_method = 0.05, 2, "ANGLE"
-    return o
-
-
-def inside(outline, x, z):
-    hit = False
-    for (x0, z0), (x1, z1) in zip(outline, outline[1:] + outline[:1]):
-        if (z0 > z) != (z1 > z) and x < (x1 - x0) * (z - z0) / (z1 - z0) + x0:
-            hit = not hit
-    return hit
-
-
-below, above, left, right = (lambda z: ((0, z), (0, 1))), (lambda z: ((0, z), (0, -1))), (lambda x: ((x, 0), (1, 0))), (lambda x: ((x, 0), (-1, 0)))
-denim, denim2, rain, rain2 = mat("#3f6fd9", 0.7), mat("#2c4fa8", 0.7), mat("#ffc91f", 0.3), mat("#ffe27a", 0.3)
-for n, outline in OUTLINES.items():
-    front = -0.7 if n == "x" else -0.62
-    deep = -front * 2
-    low = [below(0.3)] if n == "x" else []  # characters have round shoulders
-    pants = empty(f"wear_pants_{n}")
-    panel(pants, denim, outline, 1.06, deep, [below(-0.46)])
-    panel(pants, denim2, outline, 1.08, deep + 0.06, [below(-0.42), above(-0.54)])
-    for x in (-0.46, 0.4):
-        if inside(outline, x, -0.48):
-            ball(pants, gold, (x, front - 0.06, -0.48), (0.09, 0.05, 0.09), sub=2)
-    if inside(outline, 0.0, -0.8):
-        slab(pants, denim2, 0.32, 0.26, 0.08, (0.02, front - 0.02, -0.74))
-    panel(pants, denim, outline, 1.05, deep, [left(-0.42), right(-0.66), above(-0.5), *low])
-
-    coat = empty(f"wear_raincoat_{n}")
-    panel(coat, rain, outline, 1.07, deep, [below(-0.5)])
-    panel(coat, rain, outline, 1.07, deep, [left(-0.42), above(-0.52), *low])
-    panel(coat, rain, outline, 1.07, deep, [right(0.82), above(-0.52), *low])
-    panel(coat, rain2, outline, 1.09, deep + 0.05, [left(-0.4), right(-0.5), *low])
-    panel(coat, rain2, outline, 1.09, deep + 0.05, [below(-0.46), above(-0.56), right(-0.5)])
-    for x in (-0.24, 0.12, 0.48):
-        if inside(outline, x, -0.7):
-            ball(coat, mat("#f0762e", 0.4), (x, front - 0.04, -0.7), (0.08, 0.05, 0.08), sub=2)
-
-    pyjamas = empty(f"wear_pyjamas_{n}")
-    for sides in ([left(-0.42), above(-0.5), *low], [right(0.82), above(-0.5), *low], [below(-0.48)]):
-        panel(pyjamas, mat("#fff6e0", 0.8), outline, 1.06, deep, sides)
-        for i in range(5):
-            z = -1.28 + i * 0.52
-            panel(pyjamas, mat("#5fb8ff", 0.8), outline, 1.08, deep + 0.06, [*sides, below(z + 0.24), above(z)])
-
-    dots = empty(f"wear_dots_{n}")
-    k = 0.26 if n == 1 else 0.36
-    for i, (x, z) in enumerate(((q + (row % 2) / 2) * k, row * k * 0.86) for row in range(-5, 6) for q in range(-5, 6)):
-        on_face = (-0.24 < x < 0.62 and -0.4 < z < 0.42) if n == 1 else (-0.36 < x < 0.74 and -0.44 < z < 0.56)
-        if not on_face and all(inside(outline, x + dx * k, z + dz * k) for dx in (-0.2, 0.2) for dz in (-0.2, 0.2)):
-            disc(dots, mat(("#ff3f98", "#2f8fff", "#fffaf0")[i % 3], 0.4), k * 0.38, 0.1, (x, front + 0.02, z))
+    plate(cloth, yellow, five(0.16), 0.15, (-1.3 - (i % 2) * 0.3, 0, 0.08 - i * 0.38))
 
 # ---------------------------------------------------------------- characters: they stand in front of their corners
 for sides, (color, light, outline) in HEROES.items():
@@ -564,6 +492,130 @@ fuse(foam, mat("#e6fbff", 0.3), [((x, y, z), (r, r * 0.8, r)) for x, y, z, r in 
 sock = part(washer, "hurt")
 noodle(sock, mat("#ff8a2e", 0.7), [(0.3, -0.66, -0.5), (0.42, -0.72, -0.78), (0.44, -0.72, -0.98), (0.66, -0.72, -1.06)], [0.12, 0.12, 0.13, 0.11], 8)
 
+# ---------------------------------------------------------------- clothes cut from the surface of each body
+CHARACTERS = ["toast", "dice", "cactus", "gloomy", "washer", "teapot", "robot", "mummy", "sandwich"]
+
+
+def solid(o):
+    """The mesh of an object with its modifiers applied."""
+    return bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+
+
+def body_of(n):
+    """One closed mesh around everything big on this body."""
+    bpy.context.view_layer.update()
+    parts = [o for o in bpy.data.objects[n].children if o.type == "MESH"] if n in CHARACTERS else bodies[n]
+    space = [o.dimensions.x * o.dimensions.y * o.dimensions.z for o in parts]
+    bm = bmesh.new()
+    for o, size in zip(parts, space):
+        if size > max(space) * 0.15:
+            me = solid(o)
+            me.transform(o.matrix_basis)
+            bm.from_mesh(me)
+    if n in CHARACTERS:
+        hull = bmesh.ops.convex_hull(bm, input=bm.verts)
+        bmesh.ops.delete(bm, geom=[g for g in {*hull["geom_interior"], *hull["geom_unused"]} if isinstance(g, bmesh.types.BMVert)], context="VERTS")
+    return bm
+
+
+def cloth(root, material, body, grow, cuts=(), hole=None, only=None):
+    """A layer over the body. Keeps the inner side of every (point, direction) cut, without the hole, and only what is inside `only`."""
+    o = obj(body.copy(), None, material)
+    remesh = o.modifiers.new("even", "REMESH")
+    remesh.mode, remesh.voxel_size = "VOXEL", 0.08
+    o.modifiers.new("smooth", "SMOOTH").iterations = 2
+    o.modifiers.new("grow", "DISPLACE").strength = grow
+    o.modifiers["grow"].mid_level = 0
+    o.modifiers.new("fewer", "DECIMATE").ratio = 0.3
+    bm = bmesh.new()
+    bm.from_mesh(solid(o))
+    bpy.data.objects.remove(o)
+    for (x, z), (dx, dz) in cuts:
+        made = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, z), plane_no=(dx, 0, dz), clear_outer=True)
+        edges = [e for e in made["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+        if edges:
+            bmesh.ops.holes_fill(bm, edges=edges)
+    if not bm.faces:
+        return bm.free()
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    o = obj(bm, root, material)
+    for outline, how in ((hole, "DIFFERENCE"), (only, "INTERSECT")):
+        if not outline:
+            continue
+        tool = plate(None, material, outline, 3, (0, -1.8, 0))  # from far in front to just inside the body
+        tool.modifiers.clear()
+        cut = o.modifiers.new("cut", "BOOLEAN")
+        cut.operation, cut.object, cut.solver = how, tool, "EXACT"
+        me = solid(o)
+        o.modifiers.clear()
+        o.data = me
+        bpy.data.objects.remove(tool)
+    if not o.data.polygons:
+        bpy.data.objects.remove(o)
+        return None
+    for q in o.data.polygons:
+        q.use_smooth = True
+    o.data.set_sharp_from_angle(angle=0.8)
+    return o
+
+
+def face_hole(k=1.0, x=0.17, z=0.06, w=0.72, h=0.54):
+    return [(x + w * k * math.copysign(abs(math.cos(a)) ** 0.7, math.cos(a)), z + h * k * math.copysign(abs(math.sin(a)) ** 0.7, math.sin(a))) for a in (i / 28 * math.tau for i in range(28))]
+
+
+bodies = {}
+for n, (_, _, outline) in HEROES.items():
+    bodies[n] = [plate(None, white, outline, 1.0), plate(None, white, [(x * 0.68 + 0.04, z * 0.68) for x, z in outline], 0.3, (0, -0.44, 0))]
+
+below, above, left, right = (lambda z: ((0, z), (0, 1))), (lambda z: ((0, z), (0, -1))), (lambda x: ((x, 0), (1, 0))), (lambda x: ((x, 0), (-1, 0)))
+denim, denim2, rain, rain2 = mat("#3f6fd9", 0.7), mat("#2c4fa8", 0.7), mat("#ffc91f", 0.3), mat("#ffe89a", 0.3)
+for n in [*HEROES, *CHARACTERS]:
+    body = body_of(n)
+    front = BVHTree.FromBMesh(body)
+    hole = face_hole(0.82) if n == 1 else face_hole()
+    bare = [left(0.62)] if n in (1, 3) else []  # their nose stays out
+
+    def on(x, z):
+        """The spot on the front of the body, if it is flat enough there."""
+        at, normal, _, _ = front.ray_cast(Vector((x, -5, z)), Vector((0, 1, 0)))
+        return at.y if at and normal.y < -0.7 else None
+
+    pants = empty(f"wear_pants_{n}")
+    cloth(pants, denim, body, 0.06, [below(-0.46)])
+    cloth(pants, denim2, body, 0.085, [below(-0.44), above(-0.54)])
+    for x0, x1 in ((-0.54, -0.36), (0.78, 0.94)):
+        cloth(pants, denim, body, 0.05, [right(x0), left(x1), above(-0.5)])
+        x = (x0 + x1) / 2
+        if on(x, -0.48) is not None:
+            ball(pants, gold, (x, on(x, -0.48) - 0.1, -0.48), (0.09, 0.05, 0.09), sub=2)
+    if on(0.18, -0.72) is not None:
+        slab(pants, denim2, 0.34, 0.24, 0.08, (0.18, on(0.18, -0.72) - 0.06, -0.72))
+
+    coat = empty(f"wear_raincoat_{n}")
+    cloth(coat, rain, body, 0.09, bare, hole)
+    cloth(coat, rain2, body, 0.12, bare, hole, face_hole(0.95) if n == 1 else face_hole(1.13))
+    for x in (-0.1, 0.18, 0.46):
+        if on(x, -0.72) is not None:
+            ball(coat, mat("#f0762e", 0.4), (x, on(x, -0.72) - 0.1, -0.72), (0.08, 0.05, 0.08), sub=2)
+
+    pyjamas = empty(f"wear_pyjamas_{n}")
+    cloth(pyjamas, mat("#fff6e0", 0.8), body, 0.08, bare, hole)
+    for i in range(6):
+        z = -1.24 + i * 0.46
+        cloth(pyjamas, mat("#5fb8ff", 0.8), body, 0.1, [*bare, below(z + 0.22), above(z)], hole)
+
+    dots = empty(f"wear_dots_{n}")
+    k = 0.26 if n == 1 else 0.36
+    for i, (x, z) in enumerate(((q + (row % 2) / 2) * k, row * k * 0.86) for row in range(-5, 6) for q in range(-5, 6)):
+        on_face = ((x - 0.17) / 0.74) ** 2 + ((z - 0.06) / 0.58) ** 2 < (0.7 if n == 1 else 1)
+        at, normal, _, _ = front.ray_cast(Vector((x, -5, z)), Vector((0, 1, 0)))
+        if at and normal.y < -0.4 and not on_face:
+            disc(dots, mat(("#ff3f98", "#2f8fff", "#fffaf0")[i % 3], 0.4), k * 0.36, 0.1, at).rotation_euler = Vector((0, -1, 0)).rotation_difference(normal).to_euler()
+    body.free()
+for plates in bodies.values():
+    for o in plates:
+        bpy.data.objects.remove(o)
+
 # ---------------------------------------------------------------- trails: small, drawn many at a time
 charm = {name: empty(f"trail_{name}") for name in ("bubbles", "hearts", "stars", "flowers", "notes", "pixels", "crumbs", "confetti", "snow", "canes")}
 ball(charm["bubbles"], mat("#8fe4ff", 0.1), (0, 0, 0), (0.8, 0.5, 0.8), sub=2)
@@ -691,4 +743,4 @@ else:
                 piece.hide_render = True
     for o in roots:
         o.location = (0, 0, 500)
-    framed_icons(cam, [o.name for o in roots if not o.name.startswith("corners_") and (o.name.endswith("_6") or o.name[-2] != "_")])
+    framed_icons(cam, [o.name for o in roots if not o.name.startswith("corners_") and (o.name.endswith("_6") or not o.name.startswith(("wear_pants", "wear_raincoat", "wear_pyjamas", "wear_dots")))])

@@ -82,6 +82,10 @@ export function createPlayer() {
     armRest: 0,
     armFlash: 0,
     slash: null, // { left, from, y } while a cut is on screen
+    full: 0, // meals eaten
+    pianos: [], // on their way down
+    pianosDropped: 0,
+    rainbow: null, // { left, x, arc }
     kunai: [], // stuck in someone, about to burst
     roped: null, // the enemy on the cowboy's rope
     ropeEnd: null, // { x, y, left } a rope that caught nobody
@@ -614,6 +618,22 @@ export class CombatSystem {
     fx.spawnParticles(p.x, p.y, "#ffe047", 60, 520);
   }
 
+  // Everything in front of you goes flying.
+  burp() {
+    const { state: s, fx, sfx, encounters, costumes, game } = this.ctx;
+    const p = s.player;
+    costumes.takeSpikes((b) => b.x > p.x);
+    for (const { e } of this.hitAll((x) => x > p.x, 22 + p.tier * 4, "#b8f08a")) {
+      if (e?.hp <= 0) encounters.launch(e, 700 + Math.random() * 300, (e.y - p.y) * 3);
+    }
+    p.recoilX = 60;
+    sfx.burp();
+    game.addScore(3000);
+    fx.triggerShake(0.6, 13);
+    fx.triggerEdgeFlash("#b8f08a", 0.4);
+    for (const [r, life] of [[240, 0.35], [520, 0.55], [900, 0.8]]) fx.spawnRing(p.x + 40, p.y, 20, r, "#b8f08a", life);
+  }
+
   failRescue() {
     this.ctx.state.combat.rescue = null;
     this.damagePlayer();
@@ -927,7 +947,7 @@ export class CombatSystem {
       let consumed = false;
       for (let k = eBullets.length - 1; k >= 0; k--) {
         const eb = eBullets[k];
-        if (!eb.shootable && b.kind !== "sonic") continue;
+        if (!eb.shootable && b.kind !== "sonic" && b.kind !== "longship") continue;
         if (Math.hypot(b.x - eb.x, b.y - eb.y) < eb.r + b.r + 3) {
           if (!eb.shootable) {
             if (eb.isParryOrb) continue;
@@ -963,7 +983,7 @@ export class CombatSystem {
 
   // Rockets hurt everything around the hit; kunai stick to what they hit.
   explode(b, target = null) {
-    if (b.kind === "kunai" && target) this.ctx.costumes.stick(b, target);
+    if (target) this.ctx.costumes.onHit(b, target);
     if (b.midas && Math.random() < 0.3) this.ctx.pickups.spawnBurst(b.x, b.y, 1);
     if (!b.blast) return;
     const { fx, sfx, state: s } = this.ctx;

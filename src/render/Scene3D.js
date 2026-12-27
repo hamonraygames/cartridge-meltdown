@@ -129,6 +129,9 @@ const GEO = {
 
 // Where things go on each hero shape and character, in model units: the top of the head,
 // and the belt's middle, height and half its width. lean: how far behind the middle hair grows.
+// How big what the joke costumes throw is, and how fast it spins.
+const THROWN = { slipper: [26, 17], pie: [19, 9], banana: [19, 14], longship: [38, 0] };
+
 const FIT = {
   1: { head: 0.5, lean: -0.25, belt: [-0.15, -0.44, 0.52] },
   3: { head: 0.76, lean: -0.24, belt: [-0.24, -0.62, 0.58] },
@@ -300,8 +303,8 @@ function addModel(root) {
 
 // Must finish before a Scene3D is created, so nothing is ever invisible.
 export async function loadModels() {
-  const [models, holiday] = await Promise.all([readModels("models"), HOLIDAY ? readModels("holiday") : []]);
-  [...holiday, ...models].forEach(addModel);
+  const [models, silly, holiday] = await Promise.all([readModels("models"), readModels("silly"), HOLIDAY ? readModels("holiday") : []]);
+  [...holiday, ...models, ...silly].forEach(addModel);
   for (const era of ERAS) era.loading = !library.has(era.bossType);
 }
 
@@ -621,6 +624,7 @@ export class Scene3D {
       if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
       this.jokes(state);
       if (state.phase === "PLAYING") this.player(state);
+      for (const k of state.player.pianos) this.model("piano", k.x, k.y, 60, 42, { rot: Math.sin(k.y * 0.03) * 0.25 });
       for (const k of state.player.kunai) this.model("kunai", k.x - Math.cos(k.rot) * 12, k.y - Math.sin(k.rot) * 12, 34, 15, { rot: k.rot, mode: k.fuse < 0.14 ? "flash" : "" });
       this.effects(state.effects, state.player);
       if (state.phase === "GAMEOVER" && (state.ui.bonus?.stage ?? "done") === "done") this.afterwards(state);
@@ -1055,6 +1059,12 @@ export class Scene3D {
       this.model("kunai", b.x, b.y, 14, 15, { rot: ang });
       return;
     }
+    if (THROWN[b.kind]) {
+      const [size, spin] = THROWN[b.kind];
+      halo.add(b.color, b.x, b.y, 6, size * 1.9);
+      this.model(b.kind, b.x, b.y, 14, size, { rot: spin ? this.time * spin : Math.sin(this.time * 7) * 0.12, pitch: spin ? 0.5 : 0 });
+      return;
+    }
     if (b.kind === "egg") {
       halo.add("#ffcf3f", b.x, b.y, 6, 32);
       this.model("fried_egg", b.x, b.y, 14, 17, { rot: this.time * 14 });
@@ -1121,7 +1131,7 @@ export class Scene3D {
     const pop = 1 + p.flipAnim * 0.14;
     this.hero(sides, px, p.y, 5, r * 1.25, outfit, {
       costume: p.weapon?.head, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
-      sx: pop * (1 - p.squash), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
+      sx: pop * (1 - p.squash) * (1 + p.full * 0.1), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
       mode: state.feedback.rgbGlitchTimer > 0 ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
@@ -1171,14 +1181,27 @@ export class Scene3D {
       this.model(held, x, y, z, size * 0.95, { rot: -1.1 + Math.min(1, p.armFlash) * 1.5, yaw: 0.12 });
       return;
     }
+    if (p.rainbow) this.rainbow(p.rainbow);
     const swing = p.slash ? 1 - p.slash.left * 4 : 0;
-    this.model(held, x, y, z, size * (held === "kunai" ? 0.7 : 0.95), { rot: p.slash ? -1.7 + swing * 2.6 : held === "kunai" ? -0.6 + p.armFlash : -0.95, yaw: 0.12 });
+    this.model(held, x, y, z, size * (held === "katana" ? 0.95 : 0.7), { rot: p.slash ? -1.7 + swing * 2.6 : held === "katana" ? -0.95 : -0.6 + p.armFlash, yaw: 0.12 });
     if (!p.slash) return;
     const { from, left } = p.slash;
     const fade = Math.min(1, left * 9);
     const tip = Math.max(from, px);
     for (const [color, wide] of [["#4fc4ff", 46], ["#ffffff", 20]]) this.batch.halo.add(color, (from + tip) / 2, p.slash.y, 8, (tip - from) * 0.75, wide * fade);
     this.model("slash", px + 4, p.slash.y, 60, 74, { sx: fade, rot: -0.5 + swing * 0.8 });
+  }
+
+  rainbow({ x, arc, left }) {
+    const wide = 9 * Math.min(1, left * 7);
+    const step = (GAME_W + this.side - x) / 22;
+    ["#ff4a5f", "#ff9a2e", "#ffe14a", "#4fe07a", "#3fb8ff", "#a45cff"].forEach((color, band) => {
+      for (let i = 0; i < 22; i++) {
+        const ax = x + 24 + i * step, bx = ax + step;
+        const ay = arc(ax), by = arc(bx);
+        this.batch.bolt.add(color, (ax + bx) / 2, (ay + by) / 2 + (band - 2.5) * wide, 20, Math.hypot(bx - ax, by - ay) / 2 + 3, wide * 0.62, Math.atan2(by - ay, bx - ax));
+      }
+    });
   }
 
   rope(x, y, end) {
@@ -1281,7 +1304,7 @@ export class Scene3D {
     if (hair && !costume) pieces.push([hair, [FIT[body || sides].lean || 0, FIT[body || sides].head, 0], [small, small, small]]);
     if (eyes) pieces.push([eyes, [0.16 * (1 - small), 0.12 * (1 - small), small < 1 ? 0.14 : 0], [small, small, small]]);
     const { fit } = itemById(wear) || {};
-    if (fit === "shape") pieces.push([`${wear}_${body ? "x" : sides}`, [0, 0, 0], [1, 1, 1]]);
+    if (fit === "shape") pieces.push([`${wear}_${body || sides}`, [0, 0, 0], [1, 1, 1]]);
     if (fit === "belt") pieces.push([wear, [x, up, 0], [wide, 1, 1]]);
     if (fit === "chest") pieces.push([wear, [0, up, 0], [1, 1, 1]]);
     if (fit === "back") pieces.push([wear, [0, 0.5, 0], [1, 1, 1]]);
@@ -1343,7 +1366,7 @@ export class Scene3D {
     const lift = costume || !this.looks.ready ? 0 : (itemById(outfit.hair)?.lift || 0) * wornSize(sides, body);
     const up = cloth ? 0 : ((FIT[body || sides].head + lift + (hatSize - 1) * 0.5) * sy + Math.max(-0.06, lag)) * scale;
     const hop = Math.min(1, hatHop);
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, cloth ? scale * (hat === "hood" && body ? 1.25 : 1) : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, hat === "hat_halo" ? z + scale * 0.7 : z, cloth ? scale * (hat === "hood" && body ? 1.25 : 1) : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
     if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }

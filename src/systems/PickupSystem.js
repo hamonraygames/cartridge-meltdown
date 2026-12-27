@@ -1,5 +1,5 @@
 // Fruit trails, power stars and the weapons they give.
-import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, COMBOS, COMBO_PRIZE, comboOf, mirrorY, random } from "../config.js";
+import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, MEALS, MEAL_WORDS, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, COMBOS, COMBO_PRIZE, comboOf, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 import { today } from "./Meta.js";
 
@@ -51,6 +51,14 @@ export class PickupSystem {
       this.list.push({ type: "fruit", kind: i < gems ? GEM : FRUITS[Math.floor(Math.random() * FRUITS.length)], x, y,
         vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 13, phase: Math.random() * 6, homing: 0.35 + Math.random() * 0.25 });
     }
+  }
+
+  // Dinner is served.
+  spawnMeal(x, y) {
+    const kind = MEALS[Math.floor(Math.random() * MEALS.length)];
+    this.list.push({ type: "fruit", kind, x, y, vx: 60, vy: -260, r: 20, phase: 0, homing: 0.55 });
+    this.ctx.fx.spawnParticles(x, y, "#ffffff", 16, 200);
+    this.ctx.sfx.plop();
   }
 
   spawnStar() {
@@ -260,6 +268,7 @@ export class PickupSystem {
     const { state: s, fx, sfx, game } = this.ctx;
     s.run.fruit += (fruit.kind.worth || 1) + this.ctx.combat.perk("fruity");
     s.player.squashV = -8; // gulp
+    if (fruit.kind.meal) this.chew();
     const chain = ++s.combat.fruitChain;
     const points = 40 * Math.min(25, chain) * (fruit.kind.worth || 1);
     const won = game.addScore(points);
@@ -274,6 +283,16 @@ export class PickupSystem {
       fx.spawnRing(s.player.x, s.player.y, 16, 170, fruit.kind.color, 0.4);
       fx.spawnPopup(s.player.x + 110, s.player.y, "JUICY!", fruit.kind.color, 34);
     }
+  }
+
+  chew() {
+    const { state: s, combat, fx, sfx } = this.ctx;
+    const p = s.player;
+    const last = p.full === MEAL_WORDS.length - 1;
+    fx.spawnPopup(last ? 480 : p.x + 100, p.y - 40, MEAL_WORDS[p.full], last ? "#b8f08a" : "#ffcf8a", last ? 88 : 30);
+    p.full = last ? 0 : p.full + 1;
+    if (last) combat.burp();
+    else sfx.chew();
   }
 
   takeItem(kind) {

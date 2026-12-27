@@ -24,6 +24,20 @@ const LOOSE = ["speaker", "crt", "chip", "hat_party", "cartridge", "speaker", "h
 
 const ONE_MORE = { 3: "JUST ONE MORE", 6: "OK, LAST ONE", 10: "REALLY THE LAST", 15: "ONE MORE AFTER", 20: "DRINK SOME WATER" };
 
+const REVIEWS = [
+  ["ABSOLUTE CINEMA", "a pigeon, both wings up"],
+  ["I laughed. I cried. I laid an egg.", "The Daily Cluck"],
+  ["It has corners. It has drama.", "a circle, bitterly"],
+  ["The boss did all the stunts", "the boss's mum"],
+  ["The worm was better in the book", "a worm"],
+  ["My wife has left me. Ten out of ten.", "a rooster"],
+  ["Needed more piano", "a piano"],
+  ["I came for the seeds. I stayed for the seeds.", "Beak Weekly"],
+  ["Bring tissues", "The Weeping Onion"]
+];
+let reviews = 0;
+export const nextReview = () => REVIEWS[reviews++ % REVIEWS.length];
+
 export function createFunny() {
   return {
     dizzy: 0, // each of these is seconds left

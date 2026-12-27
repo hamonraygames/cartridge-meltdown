@@ -184,6 +184,7 @@ function createGameState() {
       bonus: null, // { stage, left, prize } of the capsule machine
       goals: null, // how the goals stood when the run ended
       panel: null, // "settings", "album" or "wardrobe" while one is open
+      cinema: null, // { left, review } black bars and a review when a boss falls
       toasts: [], // { icon, text, fruit, left } shown one at a time
       muted: false
     },
@@ -592,6 +593,7 @@ export class Game {
     s.ui.goals = null;
     s.ui.bonus = null;
     s.ui.toasts.length = 0;
+    s.ui.cinema = null;
     s.ui.cardTimer = 0;
     this.toasted = new Set();
     this.sfx.setCalm(false);
@@ -702,7 +704,9 @@ export class Game {
   }
 
   updateToast(realDt) {
-    const { ui: { toasts }, run, tutorial } = this.state;
+    const { ui, run, tutorial } = this.state;
+    const { toasts } = ui;
+    if (ui.cinema && (ui.cinema.left -= realDt) <= 0) ui.cinema = null;
     if (toasts.length && (toasts[0].left -= realDt) <= 0) toasts.shift();
     if (tutorial) return;
     const fresh = this.meta.goals(run).find((g) => g.done && !this.toasted.has(g.goal.id));
