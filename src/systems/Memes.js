@@ -1,5 +1,6 @@
 // Running gags. Like Funny.js they never make the game harder.
 import { GAME_W, GAME_H, SHAPE_TIERS, isEnemyVulnerable } from "../config.js";
+import { t } from "../i18n.js";
 import { CALM } from "./springs.js";
 
 const STORIES = [
@@ -177,7 +178,7 @@ export class Memes {
         sfx.sadViolin();
         this.kevin = null;
       } else if (!s.entities.enemies.includes(kevin)) {
-        fx.spawnPopup(GAME_W / 2, 150, `${kevin.kevin} MADE IT?!`, "#52ff9c", 46);
+        fx.spawnPopup(GAME_W / 2, 150, t("{} MADE IT?!", kevin.kevin), "#52ff9c", 46);
         pickups.spawnBurst(430, kevin.y, 5);
         sfx.whee();
         this.kevin = null;
@@ -192,7 +193,7 @@ export class Memes {
     this.kevinWorld = s.era.id;
     this.kevin = flock[0];
     Object.assign(this.kevin, { kevin: KEVINS[this.kevins++ % KEVINS.length], stage: "SWOOP", slotY: this.kevin.y, exitVx: 170, waveAmp: 0, waveFreq: 0 });
-    fx.spawnPopup(GAME_W / 2, 150, `${this.kevin.kevin}, NO!`, "#ffd23f", 58);
+    fx.spawnPopup(GAME_W / 2, 150, t("{}, NO!", this.kevin.kevin), "#ffd23f", 58);
     sfx.gasp();
     for (const e of flock) e.squash = 1;
   }
@@ -212,7 +213,7 @@ export class Memes {
     this.now.grave = null;
     if (grave.taps < RESPECTS) return;
     this.ctx.pickups.spawnBurst(grave.x, 330, 6, 1);
-    this.ctx.fx.spawnPopup(grave.x, 330, `THANK YOU. — ${grave.name}`, "#fff3b0", 30);
+    this.ctx.fx.spawnPopup(grave.x, 330, t("THANK YOU. — {}", grave.name), "#fff3b0", 30);
     this.ctx.sfx.power();
   }
 

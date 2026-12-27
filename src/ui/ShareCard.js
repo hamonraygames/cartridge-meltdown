@@ -11,6 +11,7 @@
  *    copy reports failure instead of claiming "COPIED!".
  * ---------------------------------------------------------------------------
  */
+import { t } from "../i18n.js";
 import {
   STAGES,
   formatTime,
@@ -70,10 +71,10 @@ export class ShareCard {
     const s = this.getStats();
     const worlds = Array.from({ length: STAGES }, (_, i) => (i < s.highestStage || s.bossesCracked > i ? "🟩" : i === s.highestStage ? "🟨" : "⬛")).join("");
     return [
-      s.twist ? `LAST CORNER · DAILY ${s.twist} · 🔥${s.streak}` : "LAST CORNER: SHAPE UP!",
+      s.twist ? `LAST CORNER · ${t("DAILY")} ${t(s.twist)} · 🔥${s.streak}` : "LAST CORNER: SHAPE UP!",
       `${worlds} ${Math.floor(s.score).toLocaleString()}`,
-      `⏱️ ${formatTime(s.runTime).slice(0, 5)}  🪙 ${s.perfectFlips}  🍒 ${s.fruit}${s.rescues ? `  💥 ${s.rescues} last-corner save${s.rescues > 1 ? "s" : ""}` : ""}`,
-      ...(s.outfit.length ? [`👒 ${s.outfit.join(" + ")}`] : []),
+      `⏱️ ${formatTime(s.runTime).slice(0, 5)}  🪙 ${s.perfectFlips}  🍒 ${s.fruit}${s.rescues ? `  💥 ${t("Last corners survived")}: ${s.rescues}` : ""}`,
+      ...(s.outfit.length ? [`👒 ${s.outfit.map((name) => t(name)).join(" + ")}`] : []),
       "https://hamonraygames.github.io/cartridge-meltdown/"
     ].join("\n");
   }
@@ -86,7 +87,7 @@ export class ShareCard {
     if (!btn) return;
     btn.style.display = visible ? "block" : "none";
     if (!visible) {
-      btn.textContent = "SHARE SCORE";
+      btn.textContent = t("SHARE SCORE");
       btn.classList.remove("copied", "failed");
     }
   }
@@ -94,11 +95,11 @@ export class ShareCard {
   _markCopied() {
     const btn = this.button;
     if (!btn) return;
-    btn.textContent = "COPIED!";
+    btn.textContent = t("COPIED!");
     btn.classList.add("copied");
     btn.classList.remove("failed");
     setTimeout(() => {
-      btn.textContent = "SHARE SCORE";
+      btn.textContent = t("SHARE SCORE");
       btn.classList.remove("copied");
     }, 2000);
   }
@@ -106,11 +107,11 @@ export class ShareCard {
   _markFailed() {
     const btn = this.button;
     if (!btn) return;
-    btn.textContent = "COPY FAILED — SELECT & COPY";
+    btn.textContent = t("COPY FAILED");
     btn.classList.add("failed");
     btn.classList.remove("copied");
     setTimeout(() => {
-      btn.textContent = "SHARE SCORE";
+      btn.textContent = t("SHARE SCORE");
       btn.classList.remove("failed");
     }, 2600);
   }

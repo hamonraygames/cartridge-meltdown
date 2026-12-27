@@ -1,5 +1,6 @@
 // The wardrobe screen: tabs, tiles and a live hero to dress. The hero itself is drawn by Scene3D.fitting().
 import { SLOTS, ITEMS, NEEDS, itemById } from "../wardrobe.js";
+import { t } from "../i18n.js";
 import { img, html } from "./Overlay.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,7 +11,7 @@ export class Wardrobe {
     this.game = game;
     this.view = game.state.ui.fitting;
     if (!$("wardrobe")) return;
-    html($("tabs"), SLOTS.map(({ id, name, icon }) => `<button type="button" data-slot="${id}" aria-label="${name}">${img(icon)}<b></b></button>`).join(""));
+    html($("tabs"), SLOTS.map(({ id, name, icon }) => `<button type="button" data-slot="${id}" aria-label="${t(name)}">${img(icon)}<b></b></button>`).join(""));
     $("tabs").addEventListener("click", (e) => {
       const tab = e.target.closest("button");
       if (tab) this.show(tab.dataset.slot);
@@ -52,11 +53,11 @@ export class Wardrobe {
     this.view.slot = slot;
     this.view.locked = null;
     const items = this.items();
-    $("tiles").innerHTML = `<button type="button" data-id="" aria-label="Nothing">${slot === "body" ? img("hero_4") : "✕"}</button>` + items.map((item) => {
+    $("tiles").innerHTML = `<button type="button" data-id="" aria-label="${t("Nothing")}">${slot === "body" ? img("hero_4") : "✕"}</button>` + items.map((item) => {
       const got = this.meta.data.got[item.id];
       const { now, need } = this.meta.progress(item);
-      return `<button type="button" data-id="${item.id}" class="${got ? "got" : ""} ${item.rare ? "rare" : ""}" aria-label="${got ? item.name : "Locked"}">
-        ${img(item.icon)}${got ? "" : `<span class="bar"><i style="width:${Math.round((now / need) * 100)}%"></i></span>`}${this.meta.isNew(item) ? "<b>NEW</b>" : ""}</button>`;
+      return `<button type="button" data-id="${item.id}" class="${got ? "got" : ""} ${item.rare ? "rare" : ""}" aria-label="${got ? t(item.name) : "Locked"}">
+        ${img(item.icon)}${got ? "" : `<span class="bar"><i style="width:${Math.round((now / need) * 100)}%"></i></span>`}${this.meta.isNew(item) ? `<b>${t("NEW")}</b>` : ""}</button>`;
     }).join("");
     this.refresh();
     this.explain(itemById(this.meta.data.outfit[slot]));
@@ -98,12 +99,12 @@ export class Wardrobe {
 
   // Name, and how to unlock it.
   explain(item) {
-    if (!item) return html($("how"), `<strong>${SLOTS.find((s) => s.id === this.view.slot).name}</strong><em>${this.items().filter((i) => this.meta.data.got[i.id]).length}/${this.items().length}</em>`);
-    if (this.meta.data.got[item.id]) return html($("how"), `<strong>${item.name}</strong>`);
+    if (!item) return html($("how"), `<strong>${t(SLOTS.find((s) => s.id === this.view.slot).name)}</strong><em>${this.items().filter((i) => this.meta.data.got[i.id]).length}/${this.items().length}</em>`);
+    if (this.meta.data.got[item.id]) return html($("how"), `<strong>${t(item.name)}</strong>`);
     const { now, need } = this.meta.progress(item);
     const [what] = item.need;
-    const [icon, text] = NEEDS[what] || [what, "Beat"];
-    html($("how"), `${icon ? img(icon) : "<strong>?</strong>"}<p>${text}</p>${icon && what !== "capsule" ? `<em>${now}/${need}</em>` : ""}`);
+    const [icon, text] = NEEDS[what] || [what, t("Beat")];
+    html($("how"), `${icon ? img(icon) : "<strong>?</strong>"}<p>${t(text)}</p>${icon && what !== "capsule" ? `<em>${now}/${need}</em>` : ""}`);
   }
 
   surprise() {

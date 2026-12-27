@@ -64,7 +64,8 @@ export const MIDS = {
     r: 62,
     wings: () => Array.from({ length: EGGS }, () => ({ dx: 0, dy: 0, model: "egg", out: "chick", hp: 0.55 })),
     move(boss, dt) {
-      boss.y = GAME_H / 2 + Math.sin(boss.phase * 0.8) * 60;
+      boss.sway = (boss.sway || 0) + dt * 0.8;
+      boss.y = GAME_H / 2 + Math.sin(boss.sway) * 60;
       boss.turn = (boss.turn || 0) + dt * (boss.phaseBroken ? 2 : 1.4);
       boss.wings.forEach((egg, i) => {
         const a = boss.turn + (i / EGGS) * Math.PI * 2;
@@ -97,9 +98,11 @@ export const MIDS = {
     wings: () => [-88, 88].map((dy) => ({ dx: 4, dy, hidden: true, out: "coat_hen", hp: 1 })),
     // How much of the coat is still filled.
     tall: (boss) => 1 - boss.wings.filter((w) => w.destroyed).length * 0.24,
-    move(boss) {
+    move(boss, dt) {
       const left = boss.wings.filter((w) => !w.destroyed).length;
-      boss.y = GAME_H / 2 + Math.sin(boss.phase * (1.7 - left * 0.4)) * (130 - left * 38);
+      boss.sway = (boss.sway || 0) + dt * (1.7 - left * 0.4);
+      boss.reach = (boss.reach || 0) + (130 - left * 38 - (boss.reach || 0)) * Math.min(1, dt * 3);
+      boss.y = GAME_H / 2 + Math.sin(boss.sway) * boss.reach;
     },
     onWing(ctx, boss) {
       ctx.sfx.gasp();
@@ -130,8 +133,9 @@ export const MIDS = {
     name: "POGO PETE",
     r: 56,
     move(boss, dt, ctx) {
-      boss.hop = (boss.hop || 0) + dt * (boss.phaseBroken ? 0.82 : 0.66);
       const high = POGO_LOW - POGO_HIGH;
+      boss.hop ??= 1 - Math.asin((POGO_LOW - boss.y) / high) / Math.PI; // starts by falling from where he came in
+      boss.hop += dt * (boss.phaseBroken ? 0.82 : 0.66);
       boss.y = POGO_LOW - Math.abs(Math.sin(boss.hop * Math.PI)) * high;
       const landing = Math.floor(boss.hop);
       if (landing === (boss.landings || 0)) return;

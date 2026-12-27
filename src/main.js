@@ -10,6 +10,7 @@
  */
 import { Game } from "./Game.js";
 import { loadModels, loadWorlds, loadWardrobe } from "./render/Scene3D.js";
+import { setLanguage, pickLanguage } from "./i18n.js";
 import { GAME_W, GAME_H, DEBUG } from "./config.js";
 
 function showStartupError(message) {
@@ -91,6 +92,7 @@ async function boot() {
   try {
     game = new Game(canvas, { copyCardBtn });
     game.renderer.render(game.state); // the slow first frame happens behind the logo
+    fetchLater(() => setLanguage(pickLanguage(game.meta.data.lang)));
     fetchLater(loadWardrobe);
     fetchLater(() => loadWorlds("worlds"));
     fetchLater(() => loadWorlds("worlds2"));

@@ -42,6 +42,7 @@ import { BossTricks } from "./systems/BossTricks.js";
 import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
+import { t, setLanguage, pickLanguage, LANGUAGES } from "./i18n.js";
 import { Memes, createMemes } from "./systems/Memes.js";
 import { CALM, createSway } from "./systems/springs.js";
 import { Meta, today } from "./systems/Meta.js";
@@ -411,7 +412,7 @@ export class Game {
     const won = this.meta.collect();
     ui.newItems.push(...won);
     ui.newItems.sort((a, b) => (b.slot === "body") - (a.slot === "body") || !!b.rare - !!a.rare);
-    if (phase === "PLAYING") for (const { icon, name } of won) this.toast(icon, `NEW: ${name}`, 0);
+    if (phase === "PLAYING") for (const { icon, name } of won) this.toast(icon, t("NEW: {}", name), 0);
   }
 
   wear({ slot, id }) {
@@ -477,6 +478,17 @@ export class Game {
         this.meta.save();
         this.buzz(40);
       });
+    }
+    const select = document.getElementById("language");
+    if (select) {
+      select.innerHTML = Object.entries(LANGUAGES).map(([id, name]) => `<option value="${id}">${name}</option>`).join("");
+      select.addEventListener("change", () => {
+        data.lang = select.value;
+        this.meta.save();
+        select.blur();
+        setLanguage(data.lang).catch(() => this.fx.spawnPopup(GAME_W / 2, 120, "NO SIGNAL", "#ff5c77", 40));
+      });
+      select.value = pickLanguage(data.lang);
     }
     const reset = document.getElementById("resetBtn");
     reset?.addEventListener("click", () => {

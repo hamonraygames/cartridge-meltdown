@@ -1,4 +1,5 @@
 // Fruit trails, power stars and the weapons they give.
+import { t } from "../i18n.js";
 import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, MEALS, MEAL_WORDS, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, COMBOS, COMBO_PRIZE, comboOf, mirrorY, random } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 import { today } from "./Meta.js";
@@ -334,7 +335,7 @@ export class PickupSystem {
     const { state: s } = this.ctx;
     const { id, name, fresh, pageDone } = s.meta.drawSticker(world, boss);
     this.celebrate({ name: fresh ? "NEW STICKER!" : "STICKER!", color: "#ff7ab8" });
-    this.award(id, `${fresh ? "NEW STICKER: " : ""}${name.toUpperCase()}`, fresh ? 0 : DOUBLE_PRIZE);
+    this.award(id, fresh ? t("NEW STICKER: {}", name) : name, fresh ? 0 : DOUBLE_PRIZE);
     if (!pageDone) return;
     // Saved at once, like the sticker, so closing the app cannot lose it.
     this.ctx.game.bankFruit(PAGE_PRIZE);
@@ -377,7 +378,7 @@ export class PickupSystem {
     if (combos[combo.id]) return true;
     combos[combo.id] = 1;
     s.meta.save();
-    this.award("trophy", `NEW COMBO! ${Object.keys(combos).length}/${Object.keys(COMBOS).length}`, COMBO_PRIZE);
+    this.award("trophy", `${t("NEW COMBO!")} ${Object.keys(combos).length}/${Object.keys(COMBOS).length}`, COMBO_PRIZE);
     return true;
   }
 }

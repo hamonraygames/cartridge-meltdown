@@ -4,6 +4,7 @@ import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, TOKEN_FRUIT, forma
 import { GIANT_TIME } from "../systems/CombatSystem.js";
 import { CALM } from "../systems/springs.js";
 import { today } from "../systems/Meta.js";
+import { t } from "../i18n.js";
 import { WAVES } from "../director/EvilGenius.js";
 
 const $ = (id) => document.getElementById(id);
@@ -14,6 +15,7 @@ const TOKEN = `<svg class="token"><use href="#token" /></svg>`;
 
 // Writes to the DOM only when a value changes.
 function text(el, value) {
+  value = t(value);
   if (el.textContent !== value) el.textContent = value;
 }
 function style(el, prop, value) {
@@ -84,12 +86,12 @@ export class Overlay {
     if (prize) source($("prizeIcon"), prize.icon); // loads while the capsule still rolls
     if (stage !== "open") return;
     text($("prizeName"), prize.name);
-    html($("prizeNote"), prize.note + (prize.fruit ? ` <b>+${prize.fruit}</b>${img("fruit_cherry")}` : ""));
+    html($("prizeNote"), t(prize.note) + (prize.fruit ? ` <b>+${prize.fruit}</b>${img("fruit_cherry")}` : ""));
     text($("bonusPlay"), prize.id === "revive" ? "KEEP GOING" : tokens ? "TURN AGAIN" : "OK!");
   }
 
   goals(goals) {
-    html($("goals"), `<strong>GOALS</strong>${goals.map(({ goal, now, done }) => `<div class="${done ? "done" : ""}">${img(goal.icon)}<p>${goal.text}
+    html($("goals"), `<strong>${t("GOALS")}</strong>${goals.map(({ goal, now, done }) => `<div class="${done ? "done" : ""}">${img(goal.icon)}<p>${t(goal.text)}
       <span class="bar"><i style="width:${Math.round((now / goal.need) * 100)}%"></i></span></p><b>${img("fruit_cherry")}${goal.fruit}</b></div>`).join("")}`);
     $("goals").hidden = !goals.length;
   }
@@ -107,9 +109,9 @@ export class Overlay {
   album({ data: { stickers } }) {
     html($("pages"), STICKERS.map((page, i) => {
       const got = page.filter(([id]) => stickers[id]).length;
-      return `<div class="page ${got === page.length ? "full" : ""}"><p>${ERAS[i].name}<b>${got}/${page.length}</b></p>${page.map(([id, name]) => {
+      return `<div class="page ${got === page.length ? "full" : ""}"><p>${t(ERAS[i].name)}<b>${got}/${page.length}</b></p>${page.map(([id, name]) => {
         const n = stickers[id];
-        return `<figure class="${n ? "got" : ""}">${img(id)}<figcaption>${n ? name : "???"}</figcaption>${n > 1 ? `<b>x${n}</b>` : ""}</figure>`;
+        return `<figure class="${n ? "got" : ""}">${img(id)}<figcaption>${n ? t(name) : "???"}</figcaption>${n > 1 ? `<b>x${n}</b>` : ""}</figure>`;
       }).join("")}</div>`;
     }).join(""));
   }
@@ -123,7 +125,7 @@ export class Overlay {
     const { streak } = meta;
     const best = daily[today()];
     $("dailyBtn").disabled = ERAS.some((era) => era.loading); // its doors must be the same for everyone
-    html($("dailyNote"), `${best ? best.toLocaleString() : meta.twist.name}${streak ? ` · ${img("flame")}${streak}` : ""}`);
+    html($("dailyNote"), `${best ? best.toLocaleString() : t(meta.twist.name)}${streak ? ` · ${img("flame")}${streak}` : ""}`);
   }
 
   hud(state) {
@@ -165,7 +167,8 @@ export class Overlay {
     html($("letters"), run.letters ? LETTERS.map((l, i) => img(l.model, i < run.letters ? "on" : "")).join("") : "");
     style($("mult"), "scale", (1 + Math.max(0, fb.multPopTimer) * 0.6).toFixed(2));
 
-    if (String(run.fruit) !== $("fruit").textContent) bump($("fruit").parentElement);
+    if (run.fruit !== this.fruit) bump($("fruit").parentElement);
+    this.fruit = run.fruit;
     text($("fruit"), String(run.fruit));
     html($("tokens"), TOKEN.repeat(run.tokens));
 
@@ -173,12 +176,12 @@ export class Overlay {
     $("cinema").classList.toggle("show", !!ui.cinema);
     if (ui.cinema) {
       const [quote, critic] = ui.cinema.review;
-      text($("quote"), `“${quote}”`);
+      text($("quote"), `“${t(quote)}”`);
       text($("critic"), critic);
     }
     const [toast] = ui.toasts;
     $("toast").classList.toggle("show", !!toast);
-    if (toast) html($("toast"), `${img(toast.icon)}<span>${toast.text}</span>${toast.fruit ? `<b>+${toast.fruit}</b>${img("fruit_cherry")}` : ""}`);
+    if (toast) html($("toast"), `${img(toast.icon)}<span>${t(toast.text)}</span>${toast.fruit ? `<b>+${toast.fruit}</b>${img("fruit_cherry")}` : ""}`);
 
     // Waves as dots on a road that ends at the boss.
     const boss = state.encounter.boss;
@@ -198,8 +201,8 @@ export class Overlay {
 
     $("card").classList.toggle("show", ui.cardTimer > 0);
     $("card").classList.toggle("foe", ui.cardBoss);
-    const day = run.daily === null ? "" : `DAILY ${state.meta.twist.name} · `;
-    text($("cardNumber"), ui.cardBoss ? "BOSS" : `${day}${run.loop ? `ROUND ${run.loop + 1} · ` : ""}WORLD ${run.route.length}`);
+    const day = run.daily === null ? "" : `${t("DAILY")} ${t(state.meta.twist.name)} · `;
+    text($("cardNumber"), ui.cardBoss ? "BOSS" : `${day}${run.loop ? `${t(`ROUND ${run.loop + 1}`)} · ` : ""}${t(`WORLD ${run.route.length}`)}`);
     text($("cardName"), ui.cardBoss ? era.bossName : era.name);
   }
 

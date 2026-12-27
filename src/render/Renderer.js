@@ -22,6 +22,7 @@ import {
 import { PUMP } from "../systems/BossTricks.js";
 import { RESCUE_WINDOW } from "../systems/CombatSystem.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
+import { t as say, FONT, isRightToLeft } from "../i18n.js";
 import { Scene3D } from "./Scene3D.js";
 import { Overlay } from "../ui/Overlay.js";
 
@@ -212,12 +213,12 @@ export class Renderer {
       for (const [{ perk, world }, y] of [[doors.top, DOOR_SPLIT - 109], [doors.bottom, DOOR_SPLIT + 109]]) {
         const x = doors.x + this.scene3d.outward(doors).dx;
         if (world === undefined) {
-          this.word(perk.name, x, y + 50, Math.min(30, 210 / perk.name.length), "#ffffff");
-          this.word(perk.hint, x, y + 74, 14, "#fff4e0");
+          this.word(perk.name, x, y + 50, Math.min(30, 210 / perk.name.length), "#ffffff", 150);
+          this.word(perk.hint, x, y + 74, 14, "#fff4e0", 165);
         } else {
           const { name } = ERAS[world];
-          this.word(name, x, y + 30, Math.min(26, 230 / name.length), "#ffffff");
-          this.word(perk.name, x + 14, y + 72, Math.min(18, 130 / perk.name.length), perk.color);
+          this.word(name, x, y + 30, Math.min(26, 230 / name.length), "#ffffff", 165);
+          this.word(perk.name, x + 14, y + 72, Math.min(18, 130 / perk.name.length), perk.color, 110);
         }
       }
     }
@@ -401,9 +402,14 @@ export class Renderer {
     this.word(hint, p.x + 10, p.y - 74, good ? 40 : 46, good ? "#52ff9c" : t.air > PUMP.to ? "#ff5c77" : "#ffffff");
   }
 
-  word(text, x, y, size, color) {
+  // `room`: how wide it may get. Other languages need more of it.
+  word(text, x, y, size, color, room = GAME_W * 0.94) {
     const ctx = this.ctx;
-    ctx.font = `${size}px "Lilita One", sans-serif`;
+    text = say(text);
+    ctx.direction = isRightToLeft(text) ? "rtl" : "ltr";
+    ctx.font = `${size}px ${FONT}`;
+    const wide = ctx.measureText(text).width;
+    if (wide > room) ctx.font = `${(size *= room / wide)}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -440,9 +446,9 @@ export class Renderer {
     if (cut) {
       const [x, y] = spot(this.cutFocus(cut, p, boss));
       const side = x < GAME_W / 2 ? 1 : -1;
-      if (cut.kind === "drama") return this.word(cut.text, x + side * 150, y, 36, "#ffffff");
-      this.word(cut.lines[0], x + side * 185, y - 14, 28, "#ffcf3f");
-      return this.word(cut.lines[1], x + side * 185, y + 16, 17, "#ffffff");
+      if (cut.kind === "drama") return this.word(cut.text, x + side * 150, y, 36, "#ffffff", 180);
+      this.word(cut.lines[0], x + side * 185, y - 14, 28, "#ffcf3f", 260);
+      return this.word(cut.lines[1], x + side * 185, y + 16, 17, "#ffffff", 260);
     }
     for (const e of entities.enemies) {
       if (!e.kevin) continue;
@@ -450,7 +456,7 @@ export class Renderer {
       this.word(e.kevin, x, y - e.r - 20, 20, "#ffd23f");
     }
     if (grave) {
-      this.word(`TAP FOR ${grave.name}`, grave.x, 352, 24, "#ffffff");
+      this.word(say("TAP FOR {}", grave.name), grave.x, 352, 24, "#ffffff");
       this.word("R.I.P.", grave.x, 376, 15, "#d8cfff");
     }
     if (stonks) this.drawStonks(stonks);

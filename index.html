@@ -34,12 +34,12 @@
     </div>
 
     <section class="screen title">
-      <h1 class="logo"><span>LAST</span> <span>CORNER</span><em>SHAPE UP!</em></h1>
+      <h1 class="logo"><span>LAST</span> <span>CORNER</span><em data-t>SHAPE UP!</em></h1>
       <div class="best"><img src="./assets/icons/trophy.png" alt="Best score" /><strong id="best"></strong></div>
       <div class="menu">
         <button class="side" id="wardrobeBtn" type="button" aria-label="Wardrobe"><svg viewBox="0 0 64 56"><path d="M32 17c0-6 8-5 8-10 0-9-15-8-14 1" fill="none" stroke-width="5"/><path d="M32 18 7 34h50z" fill="none" stroke-width="5"/><path d="M18 29 5 42l8 7 6-5v10h26V44l6 5 8-7-13-13c-8 8-20 8-28 0z"/></svg><small id="wardrobeNote"></small><b id="newItems"></b><img id="wardrobeHand" src="./assets/icons/hand.png" alt="" /></button>
-        <div class="play">PLAY</div>
-        <button class="side" id="dailyBtn" type="button" aria-label="Daily run"><strong>DAILY</strong><small id="dailyNote"></small></button>
+        <div class="play" data-t>PLAY</div>
+        <button class="side" id="dailyBtn" type="button" aria-label="Daily"><strong data-t>DAILY</strong><small id="dailyNote"></small></button>
       </div>
     </section>
 
@@ -69,29 +69,30 @@
     </section>
 
     <section class="paused">
-      <strong>PAUSED</strong>
-      <div class="play">KEEP GOING</div>
-      <button id="quitBtn" type="button">QUIT RUN</button>
+      <strong data-t>PAUSED</strong>
+      <div class="play" data-t>KEEP GOING</div>
+      <button id="quitBtn" type="button" data-t>QUIT RUN</button>
     </section>
 
     <aside id="goals"></aside>
 
     <section class="panel settings" id="settings">
       <div class="sheet">
-        <h2>SETTINGS</h2>
+        <h2 data-t>SETTINGS</h2>
         <button class="round close" id="closeSettings" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="4"/></svg></button>
-        <label>Music<input id="musicRange" type="range" min="0" max="10" /></label>
-        <label>Sound<input id="soundRange" type="range" min="0" max="10" /></label>
-        <label>Vibration<button class="switch" id="buzzToggle" type="button" aria-label="Vibration"></button></label>
-        <label>Screen shake<button class="switch" id="shakeToggle" type="button" aria-label="Screen shake"></button></label>
-        <button id="resetBtn" type="button"><span>Reset progress</span><span>Erase everything? Tap again</span></button>
-        <small>Made by Hamonray Games · <a href="https://hamonraygames.github.io/cartridge-meltdown/privacy.html" target="_blank" rel="noopener">Privacy policy</a></small>
+        <label><span data-t>Music</span><input id="musicRange" type="range" min="0" max="10" /></label>
+        <label><span data-t>Sound</span><input id="soundRange" type="range" min="0" max="10" /></label>
+        <label><span data-t>Vibration</span><button class="switch" id="buzzToggle" type="button" aria-label="Vibration"></button></label>
+        <label><span data-t>Screen shake</span><button class="switch" id="shakeToggle" type="button" aria-label="Screen shake"></button></label>
+        <label><svg class="globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-6 6-6 13 0 19 6-6 6-13 0-19z"/></svg><select id="language" aria-label="Language"></select></label>
+        <button id="resetBtn" type="button"><span data-t>Reset progress</span><span data-t>Erase everything? Tap again</span></button>
+        <small><span data-t>Made by Hamonray Games</span> · <a href="https://hamonraygames.github.io/cartridge-meltdown/privacy.html" target="_blank" rel="noopener" data-t>Privacy policy</a></small>
       </div>
     </section>
 
     <section class="panel album" id="album">
       <div class="sheet">
-        <h2>STICKER ALBUM</h2>
+        <h2 data-t>STICKER ALBUM</h2>
         <button class="round close" id="closeAlbum" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="4"/></svg></button>
         <div id="pages"></div>
       </div>
@@ -108,7 +109,7 @@
       </div>
     </section>
 
-    <section class="rotate"><div class="phone"><img src="./assets/icons/penguin.png" alt="" /><img src="./assets/icons/hero_4.png" alt="" /><img src="./assets/icons/clay_dodo.png" alt="" /></div><strong>TURN YOUR PHONE</strong></section>
+    <section class="rotate"><div class="phone"><img src="./assets/icons/penguin.png" alt="" /><img src="./assets/icons/hero_4.png" alt="" /><img src="./assets/icons/clay_dodo.png" alt="" /></div><strong data-t>TURN YOUR PHONE</strong></section>
 
     <section class="screen machine">
       <div class="stand">
@@ -149,9 +150,9 @@
         <dl id="stats"></dl>
         <button class="prizeRow" id="prizeRow" type="button" aria-label="Next item"><img id="prizeShadow" alt="" /><div class="bar"><i id="prizeFill"></i></div><b id="prizeLeft"></b></button>
         <div class="play" id="again">PLAY AGAIN</div>
-        <button id="copyCardBtn" type="button">SHARE SCORE</button>
+        <button id="copyCardBtn" type="button" data-t>SHARE SCORE</button>
       </div>
-      <div class="unlock" id="unlock" hidden><strong>NEW!<b id="unlockMore"></b></strong><img id="unlockIcon" alt="" /><p id="unlockName"></p><button class="play" id="wearBtn" type="button">WEAR</button></div>
+      <div class="unlock" id="unlock" hidden><strong><span data-t>NEW!</span><b id="unlockMore"></b></strong><img id="unlockIcon" alt="" /><p id="unlockName"></p><button class="play" id="wearBtn" type="button" data-t>WEAR</button></div>
     </section>
   </div>
 
