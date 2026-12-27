@@ -42,7 +42,7 @@ function kick(el, name) {
 export class Overlay {
   constructor() {
     this.root = $("ui");
-    html($("hearts"), img("heart").repeat(SHAPE_TIERS.length));
+    html($("hearts"), SHAPE_TIERS.map(({ sides }) => img(`hero_${sides}`)).join(""));
     this.hearts = [...$("hearts").children];
     this.tier = 1;
     this.count = 0;
@@ -133,12 +133,13 @@ export class Overlay {
     this.root.toggleAttribute("data-tutorial", !!tutorial);
     if (tutorial) this.practice(tutorial, p);
 
-    // One heart per hit you can still take.
+    // The shapes you still have, one per hit you can take.
     if (p.tier !== this.tier) {
       kick($("hearts"), p.tier > this.tier ? "gain" : "lose");
       this.tier = p.tier;
     }
     this.hearts.forEach((heart, i) => heart.classList.toggle("on", i <= p.tier));
+    this.hearts.forEach((heart, i) => heart.classList.toggle("now", i === p.tier));
     $("hearts").classList.toggle("danger", p.tier === 0 && !p.hasBubble);
 
     if (p.tierKills > this.kills) bump($("nextShape"));

@@ -181,6 +181,13 @@ export class EffectsSystem {
     }
   }
 
+  // The corner a hit has cost you.
+  spawnLostCorner(x, y) {
+    const shards = this.ctx.state.effects.brokenShards;
+    if (shards.length >= MAX_BROKEN_SHARDS) shards.shift();
+    shards.push({ x, y, vx: -40, vy: -460, rot: 0, vRot: -11, size: 26, corner: true, life: 1.5, maxLife: 1.5 });
+  }
+
   // An empty case, thrown out of the commando's gun.
   spawnShell(x, y) {
     const shards = this.ctx.state.effects.brokenShards;

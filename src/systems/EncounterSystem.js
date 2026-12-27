@@ -657,7 +657,7 @@ export class EncounterSystem {
       if (isEnemyVulnerable(e)) {
         for (let j = pBullets.length - 1; j >= 0; j--) {
           const b = pBullets[j];
-          if (b.from === e) continue;
+          if (b.from === e || b.met?.has(e)) continue;
           const ex = e.x + e.knockX;
           if (Math.hypot(b.x - ex, b.y - e.y) < e.r + b.r) {
             if (e.closed && b.kind !== "longship") {
@@ -683,7 +683,8 @@ export class EncounterSystem {
             fx.jiggle(e, b);
             fx.spawnParticles(b.x, b.y, b.color, 4, 170, 100);
             combat.explode(b, e);
-            if (!b.pierce) pBullets.splice(j, 1);
+            if (b.met) b.met.add(e);
+            else if (!b.pierce) pBullets.splice(j, 1);
             else if (!["sonic", "boomerang", "longship"].includes(b.kind)) b.pierce = false;
             if (e.hp <= 0) {
               e.launch ||= { vx: 330 + b.dmg * 14, vy: (e.y - b.y) * 13 - 130 };

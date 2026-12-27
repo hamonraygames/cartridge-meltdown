@@ -198,9 +198,10 @@ html, body {
 /* Stays left of the ship, which flies at x = 197..233. */
 .life { position: absolute; left: calc(10 * var(--u)); top: calc(8 * var(--u)); width: calc(172 * var(--u)); }
 #hearts { display: flex; }
-#hearts img { width: calc(31 * var(--u)); margin-right: calc(-3 * var(--u)); filter: brightness(0) opacity(0.28); transition: filter 0.2s; }
+#hearts img { width: calc(31 * var(--u)); height: calc(36 * var(--u)); object-fit: cover; object-position: 100%; margin-right: calc(-3 * var(--u)); filter: brightness(0) opacity(0.28); transition: filter 0.2s; }
 #hearts img.on { filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
-#hearts.gain img.on { animation: pop 0.5s; }
+#hearts img.now { scale: 1.32; z-index: 1; }
+#hearts.gain img.now { animation: pop 0.5s; }
 #hearts.lose { animation: shake 0.4s; }
 #hearts.danger img.on { animation: pulse 0.45s ease-in-out infinite; }
 .power { display: flex; align-items: center; margin-top: calc(1 * var(--u)); }

@@ -807,6 +807,7 @@ export class Game {
     const fb = s.feedback;
     this.funny.update(realDt);
     if (s.ui.paused) return;
+    s.player.grown = Math.max(0, s.player.grown - realDt * 1.7);
     const mood = this.musicMood();
     this.sfx.updateMusic(mood);
     const still = mood.energy < 0 || CALM || !this.meta.data.shake;

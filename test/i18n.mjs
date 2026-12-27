@@ -11,6 +11,7 @@ const { LANGUAGES, keyOf } = await import("../src/i18n.js");
 const { ERAS, GOALS, PERKS, PRIZES, WEAPONS, COMBOS, COSTUMES, DAILY_TWISTS, MEAL_WORDS } = config;
 const texts = [
   "BEST 1", "WORLD 1", "ROUND 1", "SKIP: +1 FRUIT", "Album page done!", // put together in the code
+  ...config.SHAPE_TIERS.slice(1).flatMap((shape) => [shape.name, shape.blast]),
   ...ERAS.flatMap((e) => [e.name, e.bossName]), ...GOALS.map((g) => g.text), ...PERKS.flatMap((p) => [p.name, p.hint]),
   ...PRIZES.flatMap((p) => [p.name, p.note]), ...config.ITEMS.map((i) => i.name), ...WEAPONS.map((w) => w.name), ...Object.values(COMBOS).map((c) => c.name),
   ...COSTUMES.flatMap((c) => [c.name, c.hint]), ...DAILY_TWISTS.map((d) => d.name), ...MEAL_WORDS, ...config.STYLE_RANKS.map((r) => r.name),

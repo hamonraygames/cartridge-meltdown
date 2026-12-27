@@ -335,12 +335,12 @@ export const STYLE_RANKS = [
 // Shape tiers (each pip = 1 hit of Shape Armor)
 // ---------------------------------------------------------------------------
 export const SHAPE_TIERS = [
-  { name: "LAST CORNER", blast: "WIDE SPARK", sides: 1, killsToNext: 8, color: "#ff5c77" },
-  { name: "TRIANGLE", blast: "4-WAY SHOT", sides: 3, killsToNext: 16, color: "#4ef2ff" },
-  { name: "SQUARE", blast: "TWIN RAIL", sides: 4, killsToNext: 24, color: "#52ff9c" },
-  { name: "PENTAGON", blast: "WIDE WAVE", sides: 5, killsToNext: 32, color: "#ffe047" },
-  { name: "HEXAGON", blast: "PRISM FAN", sides: 6, killsToNext: 42, color: "#b678ff" },
-  { name: "RADIANT STAR", blast: "STAR NOVA", sides: 8, killsToNext: 99, color: "#ffffff" }
+  { name: "LAST CORNER", blast: "SPARKS!", sides: 1, killsToNext: 8, color: "#ff5c77" },
+  { name: "TRIANGLE", blast: "DARTS!", sides: 3, killsToNext: 16, color: "#4ef2ff" },
+  { name: "SQUARE", blast: "BIG BLOCKS!", sides: 4, killsToNext: 24, color: "#52ff9c" },
+  { name: "PENTAGON", blast: "SHOCKWAVE!", sides: 5, killsToNext: 32, color: "#ffe047" },
+  { name: "HEXAGON", blast: "BUZZSAWS!", sides: 6, killsToNext: 42, color: "#b678ff" },
+  { name: "STAR", blast: "STARFALL!", sides: 8, killsToNext: 99, color: "#ffffff" }
 ];
 
 // ---------------------------------------------------------------------------

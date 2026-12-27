@@ -56,6 +56,7 @@ export function createPlayer() {
     dir: -1,
     hurtR: 9.5,
     visualR: 18,
+    grown: 0, // 1 when it has just grown a corner, then down to 0
     tier: 1,
     tierKills: 0,
     momentum: 0,
@@ -505,6 +506,8 @@ export class CombatSystem {
     if (sfx.hero) fx.spawnParticles(p.x, p.y, sfx.hero.crumbs, 16, 240);
 
     if (p.tier > 0) {
+      fx.spawnLostCorner(p.x, p.y);
+      fx.spawnPopup(p.x + 80, p.y - 46, "-1 CORNER!", "#ff5c77", 34);
       p.tier -= 1;
       p.tierKills = 0;
       p.momentum = Math.max(0, p.momentum - 45);
@@ -687,11 +690,18 @@ export class CombatSystem {
     p.tierKills = 0;
     p.tier++;
     s.run.peakTier = Math.max(s.run.peakTier, p.tier);
-    sfx.shapeUp();
-    fx.triggerShake(0.18, 5);
-    fx.triggerEdgeFlash(SHAPE_TIERS[p.tier].color, 0.25);
-    fx.spawnRing(p.x, p.y, 12, 95, SHAPE_TIERS[p.tier].color, 0.35);
-    fx.spawnParticles(p.x, p.y, SHAPE_TIERS[p.tier].color, 18, 220);
+    p.grown = 1;
+    const { name, blast, color } = SHAPE_TIERS[p.tier];
+    const y = Math.max(130, Math.min(GAME_H - 120, p.y));
+    s.feedback.hitstop = 0.16;
+    sfx.grow(p.tier);
+    fx.triggerSlowMo(0.45, 0.35);
+    fx.triggerShake(0.3, 9);
+    fx.triggerEdgeFlash(color, 0.35);
+    fx.spawnPopup(p.x + 210, y - 14, name, color, 58);
+    fx.spawnPopup(p.x + 210, y + 32, blast, "#ffffff", 34);
+    for (const [size, life] of [[110, 0.3], [230, 0.5]]) fx.spawnRing(p.x, p.y, 14, size, color, life);
+    fx.spawnParticles(p.x, p.y, color, 26, 320);
   }
 
   awardKillProgress(isHeavy = false) {
@@ -809,59 +819,26 @@ export class CombatSystem {
       return;
     }
 
-    const fireFan = (angles, speed, dmg, r, color, kind, pierceCenter, edgeHoming) => {
-      for (let i = 0; i < angles.length; i++) {
-        const a = angles[i] + tilt;
-        const isEdge = i === 0 || i === angles.length - 1;
-        const isCenter = Math.abs(angles[i]) < 0.08;
-        this.addPlayerBullet(
-          bx,
-          by,
-          Math.cos(a) * speed,
-          Math.sin(a) * speed,
-          dmg,
-          r,
-          color,
-          kind,
-          pierceCenter && isCenter,
-          isEdge ? edgeHoming : 0,
-          1.0
-        );
-      }
-    };
-
+    // Every shape has its own shot, see drawShapeShot() in Scene3D.js for the looks.
+    const { color } = SHAPE_TIERS[t];
+    const fire = (angle, speed, dmg, r, kind, pierce = false, homing = 0, knock = 1) =>
+      this.addPlayerBullet(bx, by, Math.cos(angle + tilt) * speed, Math.sin(angle + tilt) * speed, dmg, r, color, kind, pierce, homing, knock);
     if (t === 0) {
-      fireFan([-0.3, 0, 0.3], 900, 1.9, 5.5, "#ff7a90", "blast", false, 1.6);
+      for (const a of [-0.3, 0, 0.3]) fire(a, 900, 1.9, 5.5, "spark", false, a && 1.6);
     } else if (t === 1) {
-      fireFan([-0.36, -0.12, 0.12, 0.36], 900, 2.0, 6.0, "#ffe047", "blast", false, 1.6);
+      for (const a of [-0.33, -0.11, 0.11, 0.33]) fire(a, 1250, 2, 6, "dart", false, 1.8);
     } else if (t === 2) {
-      for (const a of [-0.07, 0.07]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(bx + 4, by, Math.cos(ang) * 980, Math.sin(ang) * 980, 2.4, 6.2, "#52ff9c", "lance", true, 0);
-      }
-      fireFan([-0.44, -0.22, 0.22, 0.44], 880, 1.7, 5.4, "#ffe047", "blast", false, 1.8);
+      fire(0, 660, 6.5, 17, "block", true, 0, 3).met = new Set();
+      for (const a of [-0.27, 0.27]) fire(a, 800, 2.4, 9, "block", false, 1.8, 2);
     } else if (t === 3) {
-      fireFan([-0.5, -0.32, -0.16, 0, 0.16, 0.32, 0.5], 910, 1.95, 6.2, "#ffe047", "blast", true, 1.8);
+      for (let i = -3; i <= 3; i++) fire(i * 0.17, 860, 2, 8, "wave", i === 0);
     } else if (t === 4) {
-      this.addPlayerBullet(bx + 8, by, Math.cos(tilt) * 1060, Math.sin(tilt) * 1060, 4.8, 8.2, "#d8b4ff", "lance", true, 0);
-      fireFan([-0.54, -0.34, -0.16, 0.16, 0.34, 0.54], 920, 1.95, 6.0, "#ffe047", "blast", false, 2.0);
+      for (const a of [-0.2, 0.2]) fire(a, 1200, 3.4, 13, "saw", true).met = new Set();
+      fire(0, 1060, 4.4, 8, "saw", true);
+      for (const a of [-0.5, 0.5]) fire(a, 920, 2, 7, "saw", false, 2);
     } else {
-      for (const a of [-0.18, 0, 0.18]) {
-        const ang = a + tilt;
-        this.addPlayerBullet(
-          bx + 10,
-          by,
-          Math.cos(ang) * 1080,
-          Math.sin(ang) * 1080,
-          3.6,
-          7.8,
-          a === 0 ? "#ffe047" : "#ffffff",
-          "lance",
-          true,
-          0
-        );
-      }
-      fireFan([-0.6, -0.42, -0.26, 0.26, 0.42, 0.6], 940, 1.85, 5.8, "#4ef2ff", "blast", false, 2.2);
+      for (const a of [-0.18, 0, 0.18]) fire(a, 1080, 3.6, 9, "nova", true);
+      for (const a of [-0.6, -0.42, -0.26, 0.26, 0.42, 0.6]) fire(a, 940, 1.85, 6, "nova", false, 2.6);
     }
   }
 
@@ -968,6 +945,11 @@ export class CombatSystem {
         }
       }
       if (b.kind === "boomerang") b.vx -= 1350 * dt; // comes back
+      if (b.met && b.kind === "saw") {
+        const out = b.vx > 0;
+        b.vx -= 1080 * dt;
+        if (out && b.vx <= 0) b.met.clear(); // cuts them again on its way home
+      }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.bounces && (b.y - TOP_BOUND) * (b.y - BOTTOM_BOUND) > 0) {

@@ -285,9 +285,29 @@ export class SoundFX {
 
   // ---------------------------------------------------------------- effects
   flipBlast(tier, superheated = false) {
-    this.tone(superheated ? 420 : 300 + tier * 22, 0.1, "sawtooth", superheated ? 0.13 : 0.09, 80);
-    this.tone(880 + tier * 40, 0.05, "square", 0.035, 300);
-    this.noise(0.07, superheated ? 0.2 : 0.12, 3800, "bandpass", 900);
+    if (superheated) {
+      this.tone(420, 0.1, "sawtooth", 0.13, 80);
+      this.noise(0.07, 0.2, 3800, "bandpass", 900);
+    } else if (tier === 0) { // a cough
+      this.tone(240, 0.09, "sawtooth", 0.08, 90);
+      this.noise(0.07, 0.12, 2200, "bandpass", 700);
+    } else if (tier === 1) { // pfft-pfft
+      for (const at of [0, 0.03]) this.noise(0.05, 0.16, 6200, "bandpass", 2600, at);
+      this.tone(1300, 0.06, "triangle", 0.07, 520);
+    } else if (tier === 2) { // a heavy thud
+      this.tone(170, 0.16, "square", 0.12, 62);
+      this.noise(0.09, 0.22, 700, "lowpass", 200);
+    } else if (tier === 3) { // whoomp
+      this.noise(0.2, 0.2, 500, "bandpass", 2600);
+      this.tone(210, 0.18, "sine", 0.2, 440);
+    } else if (tier === 4) { // a blade
+      this.tone(720, 0.16, "sawtooth", 0.05, 1240);
+      this.tone(731, 0.16, "sawtooth", 0.05, 1262);
+      this.noise(0.1, 0.12, 7000, "highpass");
+    } else { // twinkle
+      [7, 9, 11].forEach((n, i) => this.tone(this.note(n), 0.13, "triangle", 0.08, null, i * 0.025));
+      this.tone(320, 0.1, "sawtooth", 0.07, 90);
+    }
   }
 
   dodgeSnap() {
@@ -409,6 +429,13 @@ export class SoundFX {
 
   wallBounce() {
     this.tone(170, 0.08, "sine", 0.13, 320);
+  }
+
+  // Higher with every corner.
+  grow(tier) {
+    this.bigBoom(tier);
+    [0, 2, 4, 7].forEach((n, i) => this.tone(this.note(n + tier), 0.2, "square", 0.09, null, 0.08 + i * 0.06));
+    this.voice(this.note(4 + tier, 12), 0.45, "ah", 0.16, this.note(7 + tier, 12), 0.2);
   }
 
   shapeUp() {

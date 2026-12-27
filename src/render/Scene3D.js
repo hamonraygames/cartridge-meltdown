@@ -16,7 +16,7 @@ import { GANG } from "../systems/Funny.js";
 import { MODELS } from "../regions.js";
 import { drawProps } from "./props.js";
 import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
-import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, COMBOS, comboOf, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
+import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, PLAYER_X, ERAS, SHAPE_TIERS, WEAPONS, COINS, COMBOS, comboOf, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
 
 const FOV = 35;
 // Dark toy outline: the back faces, pushed out 2 units along their normals.
@@ -60,6 +60,7 @@ function polygon(sides, inner = 1) {
 }
 
 // Shapes drawn many at a time, one draw call per batch.
+const RAINBOW = ["#ffe047", "#ff8ad8", "#6fe6ff", "#8dff8a"];
 const FLAT = {
   disc: new THREE.CircleGeometry(1, 20),
   ring: new THREE.RingGeometry(0.86, 1, 40),
@@ -129,6 +130,7 @@ const GEO = {
   disc: new THREE.CircleGeometry(1, 24),
   beam: new THREE.CylinderGeometry(1, 1, 1, 12).rotateZ(Math.PI / 2),
   3: polygon(3),
+  saw: polygon(9, 0.66),
   star: polygon(5, 0.5)
 };
 
@@ -422,7 +424,9 @@ export class Scene3D {
       bolt: new Batch(this.scene, FLAT.capsule, 1200),
       spike: new Batch(this.scene, spike, 200, { material: CLAY, shell: shells.get(spike) }),
       bits: new Batch(this.scene, GEO.box, 320),
-      shards: new Batch(this.scene, GEO[3], 60)
+      shards: new Batch(this.scene, GEO[3], 240),
+      saw: new Batch(this.scene, GEO.saw, 200),
+      star: new Batch(this.scene, GEO.star, 200)
     };
     this.warmUp();
   }
@@ -1173,6 +1177,7 @@ export class Scene3D {
       shot.add("#fff6c8", b.x, b.y, 16, 20, 3, ang);
       return;
     }
+    if (this.shapeShot(b, ang)) return;
     const [edge, core] = b.bounces !== undefined ? [b.color, "#ffffff"] : b.kind === "spread" ? ["#ff9d1a", "#fff3c4"] : ["#1fa8f0", "#e6fbff"];
     const long = b.kind === "lance" || b.kind === "parry" ? 19 : 14;
     const { charm } = this.batch;
@@ -1186,6 +1191,49 @@ export class Scene3D {
     shot.add(core, b.x, b.y, 16, long * 0.7, b.r, ang);
   }
 
+  // One look for each shape's shot.
+  shapeShot({ kind, x, y, r, color }, ang) {
+    const { shot, halo, bits, shards, saw, star, charm } = this.batch;
+    const t = this.time;
+    const back = (d) => [x - Math.cos(ang) * d, y - Math.sin(ang) * d];
+    // Dark, colour, light.
+    const layers = (batch, size, rot, wide = 1) => {
+      batch.add("#2b1650", x, y, 8, (size + 3.5) * wide, size + 3.5, rot);
+      batch.add(color, x, y, 12, size * wide, size, rot);
+      batch.add("#ffffff", x, y, 16 + size / 2, size * wide * 0.5, size * 0.5, rot);
+    };
+    if (kind === "spark") {
+      halo.add("#ff9a5c", x, y, 6, 20);
+      shot.add("#ff9a5c", x, y, 10, 13, r * 2, ang);
+      shot.add("#fff3e0", x, y, 16, 9, r, ang);
+    } else if (kind === "dart") {
+      shot.add(color, ...back(22), 6, 26, 4, ang);
+      layers(shards, r * 1.35, ang, 1.7);
+    } else if (kind === "block") {
+      halo.add(color, x, y, 4, r * 3);
+      layers(bits, r * 2, t * 7);
+    } else if (kind === "wave") {
+      const long = 12 + Math.max(0, x - PLAYER_X) * 0.1;
+      halo.add(color, x, y, 4, 24);
+      shot.add("#2b1650", x, y, 8, long + 5, 13, ang + Math.PI / 2);
+      shot.add(color, x, y, 12, long, 9, ang + Math.PI / 2);
+      shot.add("#fffbe0", x + 2, y, 16, long * 0.8, 4, ang + Math.PI / 2);
+    } else if (kind === "saw") {
+      halo.add(color, x, y, 4, r * 2.6);
+      layers(saw, r * 1.35, t * 26);
+    } else if (kind === "nova") {
+      const tint = RAINBOW[Math.floor(t * 14 + y * 0.03) % RAINBOW.length];
+      halo.add(tint, x, y, 4, r * 4);
+      star.add("#2b1650", x, y, 8, r * 1.7 + 4, r * 1.7 + 4, t * 9);
+      star.add(tint, x, y, 12, r * 1.7, r * 1.7, t * 9);
+      star.add("#ffffff", x, y, 16, r, r, t * 9);
+    } else {
+      return false;
+    }
+    if (charm) charm.add("#ffffff", ...back(r + 14), 4, r * 0.6 + 5, undefined, t * 5 + y);
+    return true;
+  }
+
   player(state) {
     const p = state.player;
     const { sides, color } = SHAPE_TIERS[p.tier];
@@ -1193,7 +1241,7 @@ export class Scene3D {
     const aim = getEdgeAimTilt(p);
     // A costume is worth a closer look.
     const punch = p.dash ? this.punch(p, px) : { size: 1 + p.charge * 0.35 };
-    const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1) * punch.size;
+    const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1) * punch.size * (1 + 1.8 * p.grown ** 3);
     const boost = p.overdriveTimer > 0;
     const outfit = outfitOf(state);
     const trail = this.trail(outfit);
@@ -1223,6 +1271,14 @@ export class Scene3D {
       for (let i = 0; i < 7; i++) {
         const k = (this.time * 1.9 + i / 7) % 1;
         this.batch.shot.add("#fff0b0", px - r - k * 330, p.y + Math.sin(i * 2.4) * r, -30, 60 * (1 - k), 5);
+      }
+    }
+    if (p.grown > 0) { // a sunburst behind the new shape
+      this.batch.halo.add(color, px, p.y, -50, 250 * p.grown);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + this.time;
+        const d = 60 + (1 - p.grown) * 150;
+        this.batch.shot.add(i % 2 ? "#ffffff" : color, px + Math.cos(a) * d, p.y + Math.sin(a) * d, -40, 70 * p.grown, 9 * p.grown, a);
       }
     }
     if (p.muzzleFlash > 0 && !state.memes.cut) this.batch.halo.add("#8fe8ff", px + 32, p.y, 12, 34 * p.muzzleFlash);
@@ -1681,6 +1737,10 @@ export class Scene3D {
       const size = s.size * Math.min(1, (s.life / s.maxLife) * 2);
       if (s.shell) {
         this.batch.shot.add(s.color, s.x, s.y, 45, size, 5, s.rot);
+        continue;
+      }
+      if (s.corner) {
+        this.model("hero_1", s.x, s.y, 60, size, { rot: s.rot });
         continue;
       }
       this.batch.shards.add(s.color, s.x, s.y, 25, size, size, s.rot, s.rot * 1.7);
