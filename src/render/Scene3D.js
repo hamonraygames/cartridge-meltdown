@@ -839,6 +839,15 @@ export class Scene3D {
       }
       return;
     }
+    if (k.type === "cart") {
+      const rot = Math.sin(this.time * 5) * 0.2, yaw = Math.sin(this.time * 2.4) * 0.5;
+      halo.add("#c0b2ff", k.x, k.y, -10, 84 + Math.sin(this.time * 6) * 10);
+      this.put(GEO.box, "#2a1c4a", k.x, k.y, 10, 50, 56, 10, { rot, yaw });
+      this.put(GEO.box, "#a9a3c4", k.x, k.y, 14, 44, 50, 12, { rot, yaw });
+      this.put(GEO.box, "#ff6f91", k.x, k.y - 4, 21, 32, 26, 5, { rot, yaw });
+      this.put(GEO.star, "#ffe14a", k.x, k.y - 4, 26, 10, 10, 3, { rot: rot + Math.PI / 2, yaw, glow: 0.4 });
+      return;
+    }
     if (k.type === "present") {
       halo.add("#ffd76a", k.x, k.y, -10, 80 + Math.sin(this.time * 6) * 10);
       this.model("present", k.x, k.y, 20, 27, { sx, sy, rot: tilt + Math.sin(this.time * 9) * 0.12, yaw: Math.sin(this.time * 2) * 0.4 });
