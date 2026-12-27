@@ -11,6 +11,7 @@ import { buddySpot } from "../systems/CombatSystem.js";
 import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { CLOWNS, clownAt } from "../systems/BossTricks.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
+import { MIDS } from "../systems/MidBosses.js";
 import { GANG } from "../systems/Funny.js";
 import { ITEMS, itemById, outfitOf } from "../wardrobe.js";
 import { DEBUG, HOLIDAY, NEW_YEAR, GAME_W, GAME_H, ERAS, SHAPE_TIERS, WEAPONS, COINS, COMBOS, comboOf, mirrorY, isEnemyVulnerable, getEdgeAimTilt } from "../config.js";
@@ -276,7 +277,7 @@ function merge(group) {
 }
 
 // In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
-const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze"];
+const BAREHEADED = ["telly", "coat", "pogo", "santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze"];
 function dressUp(root) {
   const eyes = root.getObjectByName(`${root.name}__eyes`);
   if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
@@ -305,8 +306,8 @@ function addModel(root) {
 
 // Must finish before a Scene3D is created, so nothing is ever invisible.
 export async function loadModels() {
-  const [models, silly, holiday] = await Promise.all([readModels("models"), readModels("silly"), HOLIDAY ? readModels("holiday") : []]);
-  [...holiday, ...models, ...silly].forEach(addModel);
+  const [models, silly, mids, holiday] = await Promise.all([readModels("models"), readModels("silly"), readModels("mids"), HOLIDAY ? readModels("holiday") : []]);
+  [...holiday, ...models, ...silly, ...mids].forEach(addModel);
   for (const era of ERAS) era.loading = !library.has(era.bossType);
 }
 
@@ -905,6 +906,11 @@ export class Scene3D {
     for (const w of boss.dying ? [] : boss.wings || []) {
       const wx = x + w.dx;
       const wy = y + w.dy;
+      if (w.hidden || (w.model && w.destroyed)) continue;
+      if (w.model) {
+        this.foe(w.model, wx, wy, 6, w.r * 1.25, (w.squash || 0) * 0.22, { mode: w.hitFlash > 0 ? "flash" : "", rot: Math.sin(boss.phase * 3 + w.dx) * 0.12 });
+        continue;
+      }
       if (w.destroyed) {
         this.put(GEO.rock, "#4a3f66", wx, wy, -10, 9, 9, 9, { rot: boss.phase });
         continue;
@@ -921,7 +927,7 @@ export class Scene3D {
     const item = this.foe(boss.bossType, x, y, -10, r * 1.1 * (1 + boss.air * 0.55), boss.squash * 0.14 + sleepy * 0.22,
       { mode, yaw: 0.3 + yaw, rot: rot + lean + boss.spin ** 2 * 14 + (weak ? 0.22 + Math.sin(boss.phase * 9) * 0.04 : Math.sin(boss.phase * 2) * 0.05) + sleepy * 0.3 });
     item.root.scale.x *= sx;
-    item.root.scale.y *= sy;
+    item.root.scale.y *= sy * (MIDS[boss.bossType]?.tall?.(boss) ?? 1);
     item.root.scale.z *= sx;
     if (sleepy) {
       if (item.eyes) item.eyes.scale.y = 1 - sleepy * 0.9;
@@ -933,7 +939,7 @@ export class Scene3D {
       item.root.rotation.z += this.camera.rotation.z * hold * hold * Math.cos((1 - hold) * 9);
     }
     for (const [i, wing] of item.wings.entries()) {
-      if (boss.mid) wing.rotation.x = this.time * 14;
+      if (boss.bossType === "gunship") wing.rotation.x = this.time * 14;
       else wing.rotation.z = Math.sin(boss.phase * 5 + i * 2) * 0.35 + boss.squash * 0.5 - lean * 2;
     }
     // The knocker swings with every knock.
@@ -1307,8 +1313,23 @@ export class Scene3D {
     }
   }
 
+  // A hen has her tea while the place burns.
+  fine(left) {
+    const x = 330, y = GAME_H - 58 + 150 * Math.max(0, left - 4.6, 0.4 - left);
+    for (let i = 0; i < 9; i++) {
+      const at = x + (i - 4) * 21, high = 46 + Math.sin(this.time * 11 + i * 2.1) * 16 + (i % 2) * 16;
+      this.batch.halo.add("#ff7a1f", at, y + 20 - high * 0.3, -40, high * 0.9);
+      this.put(GEO.cone, i % 2 ? "#ffcf3f" : "#ff7a1f", at, y + 34 - high / 2, i % 2 ? -20 : -34, 13, high, 13, { glow: 1.2 });
+    }
+    const sip = Math.max(0, Math.sin(this.time * 1.6)) * 0.18;
+    this.model("coat_hen", x, y, 10, 27, { rot: -sip, blink: 2 });
+    this.put(GEO.beam, "#ffffff", x + 36, y - 2 - sip * 40, 34, 9, 13, 9, { rot: Math.PI / 2 - sip * 2 });
+    this.batch.ring.add("#ffffff", x + 47, y - 2 - sip * 40, 34, 6);
+  }
+
   // Things that only pass through.
-  jokes({ phase, funny: { loose, tortoise }, memes: { violin, grave } }) {
+  jokes({ phase, funny: { loose, tortoise }, memes: { violin, grave, fine } }) {
+    if (fine && phase === "PLAYING") this.fine(fine);
     if (violin && phase === "PLAYING") {
       const x = GAME_W - 235, y = GAME_H - 62 + 130 * Math.max(0, violin - 4.6, 0.4 - violin);
       const sway = Math.sin(this.time * 4) * 0.16;

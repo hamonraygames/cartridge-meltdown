@@ -433,7 +433,7 @@ export class Renderer {
 
   cutFocus = ({ focus }, player, boss) => (focus === "boss" ? boss : player);
 
-  drawMemes({ memes: { cut, violin, grave, cool }, player: p, entities, encounter: { boss }, feedback, phase }) {
+  drawMemes({ memes: { cut, violin, grave, cool, stonks, fine }, player: p, entities, encounter: { boss }, feedback, phase }) {
     if (phase !== "PLAYING") return;
     const flip = Math.cos(feedback.roll) < 0 ? -1 : 1;
     const spot = ({ x, y }) => [GAME_W / 2 + (x - GAME_W / 2) * flip, GAME_H / 2 + (y - GAME_H / 2) * flip];
@@ -453,8 +453,44 @@ export class Renderer {
       this.word(`TAP FOR ${grave.name}`, grave.x, 352, 24, "#ffffff");
       this.word("R.I.P.", grave.x, 376, 15, "#d8cfff");
     }
+    if (stonks) this.drawStonks(stonks);
+    if (fine) this.word("EVERYTHING IS FINE.", 330, GAME_H - 112, 18, "#ffffff");
     if (violin) this.word("THE WORLD'S SMALLEST VIOLIN", GAME_W - 235, GAME_H - 22, 14, "#fff3b0");
     if (cool && p.giant < 0.05) this.drawShades(...spot({ x: p.x - p.recoilX, y: p.y }), cool);
+  }
+
+  // The line that only goes up.
+  drawStonks(left) {
+    const ctx = this.ctx;
+    const line = [[250, 420], [370, 350], [430, 385], [560, 260], [620, 300], [790, 130]];
+    const along = Math.min(1, (2.6 - left) / 0.9) * (line.length - 1);
+    const points = line.slice(0, Math.floor(along) + 1);
+    const next = line[points.length];
+    if (next) {
+      const [x, y] = points.at(-1), k = along % 1;
+      points.push([x + (next[0] - x) * k, y + (next[1] - y) * k]);
+    }
+    if (points.length < 2) return;
+    const [[ax, ay], [bx, by]] = points.slice(-2);
+    const a = Math.atan2(by - ay, bx - ax);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / 0.4) * 0.5;
+    ctx.lineJoin = ctx.lineCap = "round";
+    for (const [color, width, head] of [["#2b1650", 30, 40], ["#52ff9c", 18, 32]]) {
+      ctx.strokeStyle = ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      points.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      for (const turn of [0, 2.3, -2.3]) ctx.lineTo(bx + Math.cos(a + turn) * head, by + Math.sin(a + turn) * head);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (left < 1.9) this.word("STONKS", 650, 390, 62, "#ffffff");
   }
 
   // Lowered onto the hero's nose in jerky steps, one big pixel at a time.

@@ -45,7 +45,7 @@ android {
 // The app is the web game itself, copied in on every build.
 def copyGame = tasks.register("copyGame", Sync) {
     from(rootProject.file("..")) {
-        include "index.html", "src/**", "lib/**", "assets/fonts/**", "assets/icons/**", "assets/models.glb", "assets/worlds.glb", "assets/worlds2.glb", "assets/wardrobe.glb", "assets/holiday.glb", "assets/silly.glb", "assets/studio.png"
+        include "index.html", "src/**", "lib/**", "assets/fonts/**", "assets/icons/**", "assets/models.glb", "assets/worlds.glb", "assets/worlds2.glb", "assets/wardrobe.glb", "assets/holiday.glb", "assets/silly.glb", "assets/mids.glb", "assets/studio.png"
     }
     into layout.buildDirectory.dir("game/www")
 }

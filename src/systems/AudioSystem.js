@@ -765,6 +765,20 @@ export class SoundFX {
     [0, 2, 4, 2, 5].forEach((n, i) => this.tone(this.note(n, 36), 0.5, "triangle", 0.09, null, i * 0.32));
   }
 
+  zapChannel() {
+    this.noise(0.16, 0.3, 5200, "highpass");
+    this.tone(1200, 0.05, "square", 0.08, 500, 0.12);
+  }
+
+  stonks() {
+    [0, 2, 4, 7, 9, 12].forEach((n, i) => this.tone(this.note(n), 0.22, "sawtooth", 0.07, this.note(n + 1), i * 0.16));
+  }
+
+  wow() {
+    this.voice(hz(4), 0.9, "ah", 0.3, hz(11));
+    this.voice(hz(11), 0.6, "oh", 0.24, hz(2), 0.5);
+  }
+
   scratch() {
     this.noise(0.12, 0.5, 900, "bandpass", 4200);
     this.noise(0.3, 0.5, 4600, "bandpass", 500, 0.12);

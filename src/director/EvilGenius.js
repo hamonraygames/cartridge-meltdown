@@ -12,6 +12,7 @@
  * ---------------------------------------------------------------------------
  */
 import { FLOCK_GAMES } from "../systems/FlockGames.js";
+import { nextMid } from "../systems/MidBosses.js";
 import { ERAS, STAGES, HOLIDAY, START_WORLD, random, seedRandom } from "../config.js";
 
 // One list per world, in the order of ERAS. Each adds one thing at a time, then builds up to its boss.
@@ -27,7 +28,7 @@ export const WAVES = [
     { pattern: "cast", cast: { tiki: 6 }, every: 1.9, bullet: 175, hold: 12, aimed: 0.6 },
     { pattern: "snake", count: 7, speed: 165 },
     { pattern: "v_wedge", count: 6, shooters: 4, bloaters: 1, gold: 1, every: 1.48, bullet: 190, hold: 12, aimed: 0.7, bandit: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { shelly: 3 }, every: 1.3, bullet: 190, hold: 13, aimed: 0.6 },
     { pattern: "swoop", count: 6, speed: 270, gap: 0.55, warn: 0.85 },
     { pattern: "firing_line", shooters: 6, bloaters: 1, gold: 1, every: 1.4, bullet: 205, hold: 11, aimed: 0.65, star: true }
@@ -37,7 +38,7 @@ export const WAVES = [
     { pattern: "cast", cast: { jelly: 3 }, hold: 11 },
     { pattern: "snake", count: 10, speed: 200 },
     { pattern: "orbit_wheel", shooters: 6, bloaters: 1, gold: 2, every: 1.4, bullet: 215, hold: 10, aimed: 0.7, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "swoop", count: 8, speed: 310, gap: 0.42, warn: 0.7 },
     { pattern: "line", count: 5, shooters: 3, bloaters: 0, gold: 1, every: 1.4, bullet: 215, hold: 11, aimed: 0.6, cast: { jelly: 1, shelly: 1 }, bandit: true },
     { pattern: "pincer_split", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 225, hold: 9, aimed: 0.6, star: true }
@@ -47,7 +48,7 @@ export const WAVES = [
     { pattern: "cast", cast: { penguin: 5 }, hold: 14 },
     { pattern: "swoop", count: 8, speed: 310, gap: 0.42, warn: 0.7 },
     { pattern: "firing_line", shooters: 6, bloaters: 2, gold: 2, every: 1.4, bullet: 215, hold: 9, aimed: 0.6, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { gift: 3, penguin: 2 }, every: 2.6, bullet: 205, hold: 12, aimed: 0.5, bandit: true },
     { pattern: "snake", count: 11, speed: 210 },
     { pattern: "orbit_wheel", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 225, hold: 9, aimed: 0.6, star: true }
@@ -57,7 +58,7 @@ export const WAVES = [
     { pattern: "cast", cast: { glitch: 5 }, every: 1.4, bullet: 240, hold: 11, aimed: 0.6 },
     { pattern: "snake", count: 15, speed: 255 },
     { pattern: "v_wedge", shooters: 8, bloaters: 2, gold: 2, every: 1.01, bullet: 250, hold: 7, aimed: 0.6, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { shelly: 1, jelly: 1, glitch: 2, penguin: 2 }, every: 1.6, bullet: 240, hold: 11, aimed: 0.6, bandit: true },
     { pattern: "swoop", count: 11, speed: 370, gap: 0.27, warn: 0.5 },
     { pattern: "orbit_wheel", shooters: 9, bloaters: 2, gold: 2, every: 0.9, bullet: 260, hold: 7, aimed: 0.6, star: true }
@@ -67,7 +68,7 @@ export const WAVES = [
     { pattern: "cast", cast: { soap: 4 }, every: 1.7, bullet: 205, hold: 12, aimed: 0.6 },
     { pattern: "swoop", count: 8, speed: 300, gap: 0.42, warn: 0.7 },
     { pattern: "cast", cast: { plunger: 5 }, bullet: 215, hold: 12, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "snake", count: 10, speed: 205 },
     { pattern: "line", count: 5, shooters: 4, bloaters: 0, gold: 1, every: 1.4, bullet: 215, hold: 11, aimed: 0.6, cast: { puffin: 2 }, bandit: true },
     { pattern: "pincer_split", shooters: 7, bloaters: 2, gold: 2, every: 1.25, bullet: 225, hold: 9, aimed: 0.6, star: true }
@@ -77,7 +78,7 @@ export const WAVES = [
     { pattern: "cast", cast: { bones: 4 }, every: 1.8, bullet: 205, hold: 12, aimed: 0.6 },
     { pattern: "snake", count: 10, speed: 200 },
     { pattern: "cast", cast: { spider: 4 }, bullet: 215, hold: 12, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
     { pattern: "cast", cast: { cauldron: 2, bones: 1 }, every: 1.8, bullet: 215, hold: 12, aimed: 0.6, bandit: true },
     { pattern: "firing_line", shooters: 6, bloaters: 2, gold: 2, every: 1.3, bullet: 220, hold: 9, aimed: 0.6, star: true }
@@ -87,7 +88,7 @@ export const WAVES = [
     { pattern: "cast", cast: { scarab: 5 } },
     { pattern: "cast", cast: { cobra: 3 }, bullet: 210, hold: 13, star: true },
     { pattern: "swoop", count: 8, speed: 305, gap: 0.42, warn: 0.7 },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { sphinx: 3 }, hold: 13, bandit: true },
     { pattern: "snake", count: 11, speed: 205 },
     { pattern: "v_wedge", count: 7, shooters: 6, bloaters: 2, gold: 2, every: 1.3, bullet: 220, hold: 9, aimed: 0.6, cast: { scarab: 1 }, star: true }
@@ -97,7 +98,7 @@ export const WAVES = [
     { pattern: "cast", cast: { donut: 4 }, hold: 13 },
     { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
     { pattern: "cast", cast: { popcorn: 3 }, hold: 12, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { dough: 3 }, hold: 14, bandit: true },
     { pattern: "snake", count: 11, speed: 205 },
     { pattern: "orbit_wheel", shooters: 7, bloaters: 1, gold: 2, every: 1.3, bullet: 220, hold: 9, aimed: 0.6, star: true }
@@ -107,7 +108,7 @@ export const WAVES = [
     { pattern: "cast", cast: { violin: 3 }, bullet: 215, hold: 13 },
     { pattern: "snake", count: 10, speed: 205 },
     { pattern: "cast", cast: { stool_pigeon: 3 }, hold: 12, star: true },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { al_dente: 2, meatball: 2 }, bullet: 210, hold: 13, bandit: true },
     { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
     { pattern: "firing_line", shooters: 6, bloaters: 2, gold: 2, every: 1.35, bullet: 215, hold: 9, aimed: 0.6, cast: { meatball: 1 }, star: true }
@@ -117,7 +118,7 @@ export const WAVES = [
     { pattern: "cast", cast: { twisty: 4 }, hold: 13 },
     { pattern: "cast", cast: { seal: 3 }, bullet: 205, hold: 12, star: true },
     { pattern: "snake", count: 11, speed: 205 },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { kaboomer: 2, twisty: 1 }, hold: 13, bandit: true },
     { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
     { pattern: "cast", cast: { pie_eyes: 3, seal: 1 }, bullet: 215, hold: 13, star: true }
@@ -127,15 +128,15 @@ export const WAVES = [
     { pattern: "cast", cast: { switcheroo: 1, snorer: 3 }, bullet: 225, hold: 13 },
     { pattern: "cast", cast: { moth: 6 }, hold: 14, star: true },
     { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
-    { pattern: "gunship" },
+    { pattern: "mid" },
     { pattern: "cast", cast: { cuckoo: 3, switcheroo: 1 }, bullet: 230, hold: 13, bandit: true },
     { pattern: "snake", count: 11, speed: 205 },
     { pattern: "v_wedge", count: 7, shooters: 6, bloaters: 2, gold: 2, every: 1.35, bullet: 215, hold: 10, aimed: 0.6, cast: { switcheroo: 1 }, star: true }
   ]
 ];
 
-// Every world also has one old game, right after the gunship.
-WAVES.forEach((waves, world) => waves.splice(waves.findIndex((w) => w.pattern === "gunship") + 1, 0, { pattern: FLOCK_GAMES[world % 3] }));
+// Every world also has one old game, right after its mid boss.
+WAVES.forEach((waves, world) => waves.splice(waves.findIndex((w) => w.pattern === "mid") + 1, 0, { pattern: FLOCK_GAMES[world % 3] }));
 
 const LATER = { every: 0.88, bullet: 1.07, hold: 0.88, count: 1.15, shooters: 1.15, speed: 1.12, gap: 0.86, warn: 0.86 };
 
@@ -193,6 +194,7 @@ export class EvilGenius {
     this.graceTimer = 0;
     this.activeLaserLocks = [];
     this.nextFormationId = 1;
+    this.metMids = [];
     this.wave = null;
     this.twist = {};
     this.seed = null; // set for a daily run
@@ -239,7 +241,7 @@ export class EvilGenius {
     else pickups.spawnTreasure();
   }
 
-  onGunshipDown() {
+  onMidBossDown() {
     this.waveDelayTimer = 1.6;
     this.laserTimer = 3;
   }
@@ -333,8 +335,8 @@ export class EvilGenius {
           const beat = this.stage === 2 ? harder(beats[this.beatIndex]) : beats[this.beatIndex];
           this.wave = beat;
           this.reseed(this.beatIndex);
-          if (beat.pattern === "gunship") {
-            commands.push(this._bossCommand("gunship", 90 + this.stage * 60 + weaponTier * 14, 20 + this.stage * 12 + weaponTier * 5, { mid: true }));
+          if (beat.pattern === "mid") {
+            commands.push(this._bossCommand(nextMid(this.metMids), 90 + this.stage * 60 + weaponTier * 14, 20 + this.stage * 12 + weaponTier * 5, { mid: true }));
           } else if (beat.pattern === "snake") {
             commands.push(this._buildSnakeCommand(beat, weaponTier));
           } else if (FLOCK_GAMES.includes(beat.pattern)) {

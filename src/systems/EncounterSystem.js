@@ -22,6 +22,7 @@
  * ---------------------------------------------------------------------------
  */
 import { startDeath, updateDeath } from "./BossDeaths.js";
+import { MIDS } from "./MidBosses.js";
 import { LAST_WORDS, lob, MOVES, noodle, spawnBat, spawnMinion } from "./Specials.js";
 import {
   MEAL_EVERY,
@@ -107,13 +108,13 @@ export class EncounterSystem {
       s.encounter.activeFormations.clear();
       game.clearEnemyThreats();
 
-      const r = { rex_cluck: 64, gunship: 74 }[cmd.bossType] || 68;
-      const slots = cmd.bossType === "gunship"
-        ? [[-58, -r - 8], [50, -r - 14], [-58, r + 8], [50, r + 14]]
-        : cmd.hasWings ? [[-16, -r - 14], [-16, r + 14]] : [];
-      const wings = slots.length
-        ? slots.map(([dx, dy]) => ({ dx, dy, r: 23, hp: cmd.wingHp, maxHp: cmd.wingHp, destroyed: false, hitFlash: 0 }))
-        : null;
+      const mid = cmd.mid && MIDS[cmd.bossType];
+      const r = mid?.r || (cmd.bossType === "rex_cluck" ? 64 : 68);
+      const slots = mid ? mid.wings?.(r) : cmd.hasWings ? [{ dx: -16, dy: -r - 14 }, { dx: -16, dy: r + 14 }] : null;
+      const wings = slots && slots.map((slot) => {
+        const hp = cmd.wingHp * (slot.hp || 1);
+        return { ...slot, r: 23, hp, maxHp: hp, destroyed: false, hitFlash: 0 };
+      });
 
       s.feedback.flipped = false;
       s.encounter.boss = {
@@ -150,7 +151,8 @@ export class EncounterSystem {
       fx.triggerShake(0.4, 9);
       sfx.cartridgeSlam();
       sfx.roar();
-      if (!cmd.mid) game.showCard(true);
+      if (mid) fx.spawnPopup(GAME_W / 2, GAME_H * 0.3, mid.name, "#ffe047", 62);
+      else game.showCard(true);
     }
   }
 
@@ -946,8 +948,9 @@ export class EncounterSystem {
       fx.spawnRing(wx, wy, 10, 125, "#ffe600", 0.38);
       fx.spawnParticles(wx, wy, "#ff9f1c", 28, 280);
       fx.spawnBrokenPolygonShards(wx, wy, "#ffe600", 9);
-      s.entities.tumblers.push({ archetype: "pod", x: wx, y: wy, vx: 60 + Math.random() * 120, vy: -330, r: wing.r, rot: 0, spin: 9, hits: 0, power: 0, chain: 0, age: 0 });
+      s.entities.tumblers.push({ archetype: wing.out || "pod", x: wx, y: wy, vx: 60 + Math.random() * 120, vy: -330, r: wing.r, rot: 0, spin: 9, hits: 0, power: 0, chain: 0, age: 0 });
       this.ctx.pickups.spawnBurst(wx, wy, 4);
+      if (boss.mid) MIDS[boss.bossType].onWing?.(this.ctx, boss);
 
       this.ctx.combat.addEnemyBullet({
         x: wx - 24,
@@ -977,7 +980,7 @@ export class EncounterSystem {
         s.player.rescues = 1;
         s.encounter.boss = null;
         if (boss.mid) {
-          this.ctx.director.onGunshipDown();
+          this.ctx.director.onMidBossDown();
           this.ctx.pickups.spawnStar();
           this.ctx.pickups.spawnDoors();
           this.ctx.pickups.spawnToken(boss.x, boss.y);
@@ -1018,9 +1021,13 @@ export class EncounterSystem {
     if (boss.x > boss.targetX) {
       boss.x -= 170 * dt;
     } else if (!busy || boss.trick?.kind === "egg") {
-      const moveSpeed = boss.beat === "RECOVERY" ? 0.35 : 0.9 * paceMult;
-      const amp = boss.wings ? 76 : 90;
-      boss.y = GAME_H * 0.5 + Math.sin(boss.phase * moveSpeed) * amp;
+      if (boss.mid && MIDS[boss.bossType].move) {
+        MIDS[boss.bossType].move(boss, dt, this.ctx);
+      } else {
+        const moveSpeed = boss.beat === "RECOVERY" ? 0.35 : 0.9 * paceMult;
+        const amp = boss.wings ? 76 : 90;
+        boss.y = GAME_H * 0.5 + Math.sin(boss.phase * moveSpeed) * amp;
+      }
     }
 
     if (!busy && boss.x <= boss.targetX + 20) {
@@ -1223,19 +1230,8 @@ export class EncounterSystem {
       combat.addEnemyBullet({ x: boss.x - 46, y: startY, vx: -speedBase * 0.82, vy: 0, r: 10.5, isParryOrb: true });
     };
 
-    if (t === "gunship") {
-      // Each gun left aims at you in turn. No guns: it spits everything it has.
-      const gun = liveWings[boss.attackTick % Math.max(1, liveWings.length)];
-      const x = boss.x + (gun ? gun.dx - 34 : -70);
-      const y = boss.y + (gun ? gun.dy : 0);
-      const gold = boss.attackTick % 5 === 3;
-      const speed = speedBase * (gold ? 0.85 : 1);
-      const aim = Math.atan2(p.y - y, p.x - x);
-      boss.attackStepTimer = (gun ? 0.62 : 0.85) / paceMult;
-      for (const spread of gun ? [0] : [-0.24, 0, 0.24]) {
-        const golden = gold && spread === 0;
-        combat.addEnemyBullet({ x, y, vx: Math.cos(aim + spread) * speed, vy: Math.sin(aim + spread) * speed, r: golden ? 10.5 : 8, isParryOrb: golden });
-      }
+    if (boss.mid) {
+      boss.attackStepTimer = MIDS[t].attack(this.ctx, boss, speedBase, boss.attackTick) / paceMult;
     } else if (t === "rex_cluck") {
       if (patternIdx % 2 === 0) {
         // First time you meet this boss: thinner walls, further apart, and no missiles.

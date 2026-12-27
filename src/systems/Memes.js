@@ -1,5 +1,5 @@
 // Running gags. Like Funny.js they never make the game harder.
-import { GAME_W, GAME_H, isEnemyVulnerable } from "../config.js";
+import { GAME_W, GAME_H, SHAPE_TIERS, isEnemyVulnerable } from "../config.js";
 import { CALM } from "./springs.js";
 
 const STORIES = [
@@ -19,12 +19,24 @@ const HORNS = ["OH MY CLUCK!", "GET PLUCKED!", "360 NO BEAK!", "OMELETTE COMBO!"
 const HORN_KILLS = 7; // within a second
 const COOL_TIME = 5.5;
 const VIOLIN_TIME = 5;
+const STONKS_TIME = 2.6;
+const FINE_TIME = 5;
+// Said once a run, when a number gets there.
+const NUMBERS = [
+  ["score", 9001, "IT'S OVER 9,000!", "#ffb12e"],
+  ["kills", 67, "SIX SEVEN!", "#7dff6a"],
+  ["fruit", 69, "NICE.", "#ff8fc4"]
+];
+const WOW = [["SUCH CORNER", 250, 130, "#ff8fc4"], ["MUCH TAP", 660, 170, "#8fe8ff"], ["VERY BIRD", 330, 400, "#ffd23f"], ["WOW", 720, 370, "#7dff6a"]];
+const NOT_A_PIGEON = ["tiki", "shelly", "jelly", "soap", "plunger", "cauldron", "cobra", "sphinx", "donut", "popcorn", "dough", "meatball", "cuckoo", "gift", "scarab"];
 
 export function createMemes() {
   return {
     cut: null, // the game stands still: { kind: "story" or "drama", left, lines or focus and text }
     cool: 0, // each of these is seconds left
     violin: 0,
+    stonks: 0,
+    fine: 0,
     grave: null // { x, name, left, taps }
   };
 }
@@ -99,13 +111,36 @@ export class Memes {
 
   update(dt) {
     const { state: s } = this.ctx;
-    for (const key of ["cool", "violin"]) this.now[key] = Math.max(0, this.now[key] - dt);
+    for (const key of ["cool", "violin", "stonks", "fine"]) this.now[key] = Math.max(0, this.now[key] - dt);
     this.watchBoss(s.encounter.boss);
     this.watchKevin(dt);
     this.watchGrave(dt);
+    this.watchNumbers(s, dt);
     const giant = s.player.overdriveTimer > 0;
     if (giant && !this.giant) this.nope();
     this.giant = giant;
+  }
+
+  watchNumbers({ run, player: p, entities, encounter }, dt) {
+    const { fx, sfx } = this.ctx;
+    for (const [what, need, text, color] of NUMBERS) {
+      if (run[what] < need || !this.once(text)) continue;
+      fx.spawnPopup(GAME_W / 2, 170, text, color, 64);
+      sfx.airHorn();
+    }
+    if (run.noHitMult >= 5 && this.once("stonks")) {
+      this.now.stonks = STONKS_TIME;
+      sfx.stonks();
+    }
+    if (p.tier === SHAPE_TIERS.length - 1 && this.once("wow")) {
+      for (const [text, x, y, color] of WOW) fx.spawnPopup(x, y, text, color, 40);
+      sfx.wow();
+    }
+    // One hit from the end, and quite calm about it.
+    this.worry = p.tier === 0 && !p.hasBubble ? (this.worry || 0) + dt : 0;
+    if (this.worry > 1.5 && this.once("fine")) this.now.fine = FINE_TIME;
+    const odd = !encounter.boss && entities.enemies.find((e) => e.stage === "HOLD" && NOT_A_PIGEON.includes(e.archetype) && e.x > 480 && isEnemyVulnerable(e));
+    if (odd && this.once("pigeon")) fx.spawnPopup(odd.x, odd.y - odd.r - 34, "IS THIS A PIGEON?", "#ffffff", 32);
   }
 
   onHurt(multiplier) {

@@ -451,6 +451,7 @@ export class CombatSystem {
       s.feedback.hitstop = 0.07;
       fx.triggerSlowMo(0.24, 0.42);
       sfx.bubblePop();
+      if (this.ctx.memes.once("bruh")) fx.spawnPopup(p.x + 90, p.y, "BRUH.", "#ffffff", 40);
       fx.triggerShake(0.24, 8);
       fx.triggerEdgeFlash("#38f9ff", 0.32);
       fx.spawnRing(p.x, p.y, 14, 240, "#38f9ff", 0.35);

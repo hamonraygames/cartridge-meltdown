@@ -4,6 +4,10 @@
 //   mecha_rooster   short-circuits and takes off, a firework over the snow
 //   perfect_circle  falls into itself, and corners fly out
 //   gunship         tips over and crashes
+//   mother          waves the chicks goodbye
+//   coat            owns up: there were three of them
+//   pogo            one last bounce, a big one
+//   telly           no signal
 //   admiral         springs a leak and zooms around the bath
 //   hoo_door        slams, slams, slams and falls flat
 //   pharaoh         wraps himself up and spins into a sandstorm
@@ -18,7 +22,63 @@ export const DEATH_TIME = 2.3;
 const AFTERMATH = 0.7;
 const FLOOR = GAME_H - 70;
 
+const line = ({ fx }, n, lines, color) => lines[n] && fx.spawnPopup(GAME_W / 2 - 170, 130 + n * 36, lines[n], color, 38);
+const fling = (s, archetype, { x, y }, n) =>
+  s.entities.tumblers.push({ archetype, x, y: y - 20, vx: (n % 2 ? -1 : 0.7) * (110 + n * 24), vy: -500, r: 24, rot: 0, spin: n % 2 ? -7 : 7, hits: 0, power: 0, chain: 0, age: 0 });
+
 const DEATHS = {
+  mother: {
+    beats: 7,
+    word: "EMPTY NEST!",
+    colors: ["#ffd84a", "#f2a7b8", "#ffffff"],
+    pose: (boss, k, beatAge) => ({ sx: 1 - Math.max(0, 1 - beatAge * 7) * 0.14, sy: 1 + Math.max(0, 1 - beatAge * 7) * 0.2, rot: Math.sin(k * 22) * 0.1 }),
+    beat(boss, n, ctx) {
+      line(ctx, n, { 1: "BYE, SWEETIE", 3: "WEAR A SCARF", 5: "CALL ME!" }, "#ffdbe2");
+      fling(ctx.state, "chick", spot(boss), n);
+      ctx.sfx.squeak();
+    }
+  },
+  coat: {
+    beats: 6,
+    word: "WE CAN EXPLAIN!",
+    colors: ["#c99a5b", "#fff3dc", "#5b4a7a"],
+    pose: (boss, k) => ({ sx: 1 + k * 0.25, sy: 1 - k * 0.6, dy: k * 60, rot: Math.sin(k * 44) * 0.16 * k }),
+    beat(boss, n, ctx) {
+      line(ctx, n, { 1: "OK. FINE.", 3: "THERE WERE", 5: "THREE OF US" }, "#ffe0a8");
+      if (n % 2 === 0) fling(ctx.state, "coat_hen", spot(boss), n);
+      ctx.sfx.mumble();
+    }
+  },
+  pogo: {
+    beats: 6,
+    word: "BOI-OI-OING!",
+    colors: ["#4fc2a4", "#ffcf3f", "#e8323c"],
+    pose(boss, k, beatAge) {
+      const fly = Math.max(0, (k - 0.8) / 0.2);
+      const press = Math.max(0, 1 - beatAge * 5) * 0.3 + Math.min(0.35, k * 0.4) * (1 - fly);
+      return { sx: 1 + press * 0.6, sy: 1 - press + fly * 0.5, dy: press * 50 - fly ** 2 * (boss.y + 60) };
+    },
+    beat(boss, n, { sfx, fx }) {
+      sfx.boing();
+      sfx.tone(180 + n * 70, 0.18, "triangle", 0.12, 320 + n * 110);
+      fx.spawnParticles(boss.x, boss.y + 60, "#8ff0c8", 10, 220);
+    }
+  },
+  telly: {
+    beats: 7,
+    word: "NO SIGNAL",
+    colors: ["#7fe8ff", "#a5602f", "#ffffff", "#ff5c77"],
+    // Goes out like an old one: a line, then a dot.
+    pose(boss, k) {
+      const flat = Math.min(1, Math.max(0, (k - 0.7) / 0.15)), dot = Math.max(0, (k - 0.86) / 0.14);
+      return { sx: (1 + flat * 0.5) * (1 - dot * 0.93), sy: 1 - flat * 0.93, dx: k < 0.7 ? Math.sin(k * 160) * 8 : 0 };
+    },
+    beat(boss, n, ctx) {
+      line(ctx, n, { 1: "PLEASE STAND BY", 3: "TRY HITTING IT", 5: "NOT LIKE THAT" }, "#8fe0ff");
+      ctx.sfx.zapChannel();
+      ctx.fx.spawnBrokenPolygonShards(boss.x, boss.y, n % 2 ? "#a5602f" : "#7fe8ff", 4);
+    }
+  },
   admiral: {
     beats: 8,
     word: "SQUEAK!",

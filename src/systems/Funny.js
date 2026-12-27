@@ -22,7 +22,7 @@ export const GANG = {
 
 const LOOSE = ["speaker", "crt", "chip", "hat_party", "cartridge", "speaker", "hat_cake", "hat_top"];
 
-const ONE_MORE = { 3: "JUST ONE MORE", 6: "OK, LAST ONE", 10: "REALLY THE LAST", 15: "ONE MORE AFTER", 20: "DRINK SOME WATER" };
+const ONE_MORE = { 1: "SKILL ISSUE?", 2: "IT WAS LAG", 4: "TOUCH GRASS? NAH", 3: "JUST ONE MORE", 6: "OK, LAST ONE", 10: "REALLY THE LAST", 15: "ONE MORE AFTER", 20: "DRINK SOME WATER" };
 
 const REVIEWS = [
   ["ABSOLUTE CINEMA", "a pigeon, both wings up"],
