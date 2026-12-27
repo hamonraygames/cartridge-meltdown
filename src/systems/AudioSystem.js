@@ -682,7 +682,7 @@ export class SoundFX {
     this.voice(150, 0.5, "eh", 0.3, 230);
   }
 
-  hiss() {
+  catHiss() {
     this.noise(0.45, 0.4, 5200, "highpass", 2600);
     this.voice(900, 0.25, "ah", 0.24, 1300);
   }

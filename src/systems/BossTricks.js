@@ -279,7 +279,7 @@ export class BossTricks {
       game.addScore(250);
       sfx.purr(t.pats / PATS);
     } else if (t.mood === "cross") {
-      sfx.hiss();
+      sfx.catHiss();
       fx.triggerShake(0.25, 9);
       fx.triggerEdgeFlash("#ff3b5c", 0.2);
       t.pats = Math.max(0, t.pats - 3);
