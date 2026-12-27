@@ -46,6 +46,13 @@ function holdInput(e) {
 window.addEventListener("pointerdown", holdInput);
 window.addEventListener("keydown", holdInput);
 
+function getWorlds() {
+  loadWorlds().catch((err) => {
+    console.warn("The other worlds did not load, trying again:", err);
+    setTimeout(getWorlds, 5000);
+  });
+}
+
 async function boot() {
   const canvas = document.getElementById("game");
   if (!canvas || !(canvas instanceof HTMLCanvasElement)) {
@@ -83,7 +90,7 @@ async function boot() {
   try {
     game = new Game(canvas, { copyCardBtn });
     game.renderer.render(game.state); // the slow first frame happens behind the logo
-    loadWorlds().catch((err) => console.warn("The other worlds did not load:", err));
+    getWorlds();
   } catch (err) {
     showStartupError(String(err && err.message ? err.message : err));
     return;

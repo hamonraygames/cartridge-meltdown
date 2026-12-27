@@ -121,6 +121,7 @@ export class Overlay {
     text($("hatNote"), next ? `${fruit}/${next.fruit}` : "ALL HATS!");
     const { streak } = meta;
     const best = daily[today()];
+    $("dailyBtn").disabled = ERAS.some((era) => era.loading); // its doors must be the same for everyone
     html($("dailyNote"), `${best ? best.toLocaleString() : meta.twist.name}${streak ? ` · ${img("flame")}${streak}` : ""}`);
   }
 

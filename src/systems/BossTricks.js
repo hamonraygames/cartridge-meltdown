@@ -91,9 +91,9 @@ export class BossTricks {
     this.shout("WATCH THE EGG!", "#ffcf4a", 64);
   }
 
-  // The next pancake swings from side to side (x) until you tap; then it falls (drop, 0 to 1).
+  // The next pancake swings in from the edge (x) until you tap; then it falls (drop, 0 to 1).
   startStack(boss) {
-    boss.trick = { kind: "stack", steers: true, tower: [], misses: 0, swing: 0, x: 0, drop: 0, left: 14 };
+    boss.trick = { kind: "stack", steers: true, tower: [], misses: 0, swing: -Math.PI / 2, x: -150, drop: 0, left: 14 };
     this.ctx.sfx.shapeUp();
     this.shout("DROP IT ON HIM!", "#ffd9a0", 60);
   }
@@ -415,6 +415,7 @@ export class BossTricks {
     t.drop += dt * 3;
     if (t.drop < 1) return;
     t.drop = 0;
+    t.swing = -Math.PI / 2;
     if (Math.abs(t.x) > STACK_SLACK) {
       sfx.shieldClink();
       if (++t.misses >= STACK_MISSES) this.lose(boss, "HE ATE THEM!");
