@@ -494,25 +494,6 @@ export class SoundFX {
     this.voice(this.note(3, 12), 0.22, "ee", 0.14, this.note(6, 12), 0.04);
   }
 
-  blow() {
-    this.noise(0.35, 0.4, 1400, "bandpass", 500);
-    this.voice(300, 0.2, "oh", 0.07, 200);
-  }
-
-  boot() {
-    [0, 0.12, 0.24, 0.42].forEach((t, i) => this.tone([262, 392, 330, 523][i], i === 3 ? 0.4 : 0.1, "square", 0.08, null, t));
-  }
-
-  // The sounds of the old machine.
-  chip(name, n = 0) {
-    if (name === "good") this.tone(this.note(n % 10, 24), 0.09, "square", 0.08);
-    else if (name === "bad") this.tone(180, 0.25, "square", 0.09, 60);
-    else if (name === "tick") this.tone(330, 0.03, "square", 0.05);
-    else if (name === "jump") this.tone(260, 0.16, "square", 0.07, 620);
-    else if (name === "won") [0, 2, 4, 7, 9].forEach((step, i) => this.tone(this.note(step, 24), 0.16, "square", 0.08, null, i * 0.1));
-    else if (name === "lost") [4, 3, 2, 0].forEach((step, i) => this.tone(this.note(step, 12), 0.2, "square", 0.08, null, i * 0.17));
-  }
-
   violin() {
     [0, 0.09, 0.18].forEach((t, i) => this.tone(this.note(4 + i, 12), 0.1, "sawtooth", 0.06, null, t));
   }

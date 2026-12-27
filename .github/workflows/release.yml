@@ -23,7 +23,6 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: node test/waves.mjs
-      - run: node test/cartridges.mjs
       - name: Continue after 1.0.4, the last release made by hand
         run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 4))" >> "$GITHUB_ENV"
       - name: Add the signing key

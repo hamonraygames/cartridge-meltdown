@@ -39,7 +39,6 @@ import { EncounterSystem } from "./systems/EncounterSystem.js";
 import { PickupSystem } from "./systems/PickupSystem.js";
 import { Costumes } from "./systems/Costumes.js";
 import { BossTricks } from "./systems/BossTricks.js";
-import { Cartridges } from "./systems/Cartridges.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
 import { CALM, createSway } from "./systems/springs.js";
@@ -109,8 +108,6 @@ function createGameState() {
     run: {
       score: 0,
       kills: 0,
-      carts: 0, // old cartridges played
-      cartWorld: null, // the world the last one came in
       perfectFlips: 0,
       fruit: 0,
       rescues: 0,
@@ -245,7 +242,6 @@ export class Game {
     this.encounters = new EncounterSystem(gameCtx);
     this.pickups = new PickupSystem(gameCtx);
     this.tricks = new BossTricks(gameCtx);
-    this.cartridges = new Cartridges(gameCtx);
     this.machine = new CapsuleMachine(gameCtx);
     this.costumes = new Costumes(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
@@ -255,7 +251,6 @@ export class Game {
     gameCtx.encounters = this.encounters;
     gameCtx.pickups = this.pickups;
     gameCtx.tricks = this.tricks;
-    gameCtx.cartridges = this.cartridges;
     gameCtx.costumes = this.costumes;
 
     // --- persistence + share button ---
@@ -372,10 +367,6 @@ export class Game {
       return;
     }
     this.buzz(8);
-    if (s.cart) {
-      this.cartridges.onTap();
-      return;
-    }
     if (this.tricks.onTap()) return;
     this.funny.onTap();
     if (s.tutorial) this.tutorial.onTap();
@@ -565,8 +556,6 @@ export class Game {
     s.run.letters = 0;
     s.run.words = 0;
     s.run.tokens = 0;
-    s.run.carts = 0;
-    s.run.cartWorld = null;
     s.run.revived = false;
     s.run.banked = 0;
     s.run.settled = {};
@@ -605,7 +594,6 @@ export class Game {
     s.ui.bonus = null;
     s.ui.toasts.length = 0;
     s.ui.cinema = null;
-    s.cart = null;
     s.ui.cardTimer = 0;
     this.toasted = new Set();
     this.sfx.setCalm(false);
@@ -788,11 +776,6 @@ export class Game {
       return;
     }
 
-    if (s.cart) {
-      this.cartridges.update(realDt);
-      return;
-    }
-
     if (s.combat.rescue) {
       this.combat.updateRescue(realDt);
       this.fx.update(realDt * 0.15);
@@ -884,9 +867,9 @@ export class Game {
 
   // What the band should play: which world, and how wild (0..3).
   musicMood() {
-    const { phase, era, player: p, encounter, combat, tutorial, cart } = this.state;
+    const { phase, era, player: p, encounter, combat, tutorial } = this.state;
     if (phase !== "PLAYING") return { world: era.id, energy: 0 };
-    if (cart || combat.rescue || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
+    if (combat.rescue || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
     let energy = tutorial || encounter.beatIndex < 2 ? 1 : 2;
     if (encounter.boss || p.overdriveTimer > 0) energy = 3;
     return { world: era.id, energy, giant: p.overdriveTimer > 0 };

@@ -74,8 +74,6 @@ function play(bot, limit, middle) {
     if (s.combat.rescue) {
       const skill = bot.rescue ?? 0;
       if (bot.every ? frames % bot.every === 0 : s.combat.rescue.left < RESCUE_WINDOW - 0.1 && Math.random() < skill * 0.12) game.onTap();
-    } else if (s.cart) {
-      if (frames % 20 === 0) game.onTap();
     } else if (bot.every) {
       if (frames % bot.every === 0) game.onTap();
     } else if (s.encounter.boss?.trick && !s.encounter.boss.dying) {

@@ -10,7 +10,6 @@
  * shake offsets) is generated during updates and simply replayed here.
  * ---------------------------------------------------------------------------
  */
-import { Pen, SCREEN_W, SCREEN_H } from "../cartridges.js";
 import {
   GAME_W,
   GAME_H,
@@ -66,7 +65,7 @@ export class Renderer {
     const ctx = this.ctx;
     const fb = state.feedback;
 
-    if (!state.cart) this.scene3d.render(state);
+    this.scene3d.render(state);
     // Set every frame: the browser forgets it when it resets a canvas.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -86,11 +85,6 @@ export class Renderer {
     }
 
     this.overlay.render(state);
-    if (state.cart) {
-      ctx.restore();
-      this.drawCartridge(state.cart);
-      return;
-    }
     if (state.phase === "TITLE" || state.ui.panel === "wardrobe") {
       ctx.restore();
       return;
@@ -261,66 +255,6 @@ export class Renderer {
   tint(color) {
     this.ctx.fillStyle = color;
     this.ctx.fillRect(-GAME_W, -GAME_H, GAME_W * 3, GAME_H * 3);
-  }
-
-  // An old television: a small sharp picture on a big round screen.
-  drawCartridge({ cart, stage, left, puffs, puffAt, game, retry }) {
-    const ctx = this.ctx;
-    this.tint("#120c22");
-    this.pen ||= new Pen(Object.assign(document.createElement("canvas"), { width: SCREEN_W, height: SCREEN_H }).getContext("2d"));
-    const { pen } = this;
-    const middle = SCREEN_W / 2;
-    if (stage === "blow") {
-      pen.box("#241a44", 0, 0, SCREEN_W, SCREEN_H);
-      const shake = puffAt < 0.25 ? Math.sin(puffAt * 90) * 2 : 0;
-      const x = middle - 27 + shake;
-      pen.box("#0f0a20", x - 1, 23, 56, 62);
-      pen.box("#a9a3c4", x, 24, 54, 60);
-      pen.box("#c9c4de", x, 24, 54, 3);
-      for (let i = 0; i < 4; i++) pen.box("#8781a6", x + 6 + i * 12, 78, 6, 6);
-      pen.box(cart.back, x + 6, 31, 42, 40);
-      pen.box(cart.color, x + 6, 31, 42, 2);
-      pen.sprite("hen", x + 15, 40, { size: 3 });
-      for (let i = puffs * 30; i < 90; i++) pen.box("#8f7f6a", x + ((i * 37) % 53), 24 + ((i * 23) % 58), 2 + (i % 2), 2);
-      if (puffAt < 0.7) for (let i = 0; i < 30; i++) {
-        const a = i * 2.4, far = 24 + puffAt * (60 + (i % 7) * 22);
-        pen.box("#8f7f6a", middle + Math.cos(a) * far, 54 + Math.sin(a) * far * 0.7 - puffAt * 20, 2, 2);
-      }
-      pen.text(puffs === 3 ? "GOOD AS NEW" : "DUSTY! TAP TO BLOW", 8, left % 0.4 < 0.28 ? "#ffe14a" : "#fff4e0", 1);
-      pen.text(["TAP TO BLOW", "MORE!", "ONE MORE!", "CLICK"][puffs], 91, "#ff8fb4", 2);
-    } else if (stage === "boot") {
-      pen.box(cart.back, 0, 0, SCREEN_W, SCREEN_H);
-      pen.text(cart.name, 34, cart.color, 3);
-      pen.text(cart.hint, 62, cart.color, 2);
-      pen.text(cart.boot, 88, cart.color);
-      // The picture jumps while it warms up.
-      if (left > 1.1) for (let y = 0; y < SCREEN_H; y += 3) pen.box(`hsl(${(y * 47 + Math.floor(left * 40) * 80) % 360} 70% 60%)`, 0, y, SCREEN_W, 1 + (y % 2));
-    } else {
-      pen.box(cart.back, 0, 0, SCREEN_W, SCREEN_H);
-      game.draw(pen);
-      pen.text(`${cart.name}  ${game.points}`, 3, cart.color);
-      if (stage === "end") {
-        const again = game.over === "lost" && retry;
-        pen.box("#120c22", 0, 40, SCREEN_W, 29);
-        pen.text(game.over === "won" ? "YOU WIN!" : again ? "CONTINUE?" : "GAME OVER", 44, game.over === "won" ? "#ffe14a" : "#ff6f91", 2);
-        pen.text(again ? `1 LEFT. ${Math.ceil(left * 5)}...` : cart[game.over], 59, "#fff4e0");
-      }
-    }
-    const w = GAME_W * 0.94, h = GAME_H * 0.94, x = (GAME_W - w) / 2, y = (GAME_H - h) / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 34);
-    ctx.clip();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(pen.ctx.canvas, x, y, w, h);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.13)";
-    for (let line = 0; line < SCREEN_H; line++) ctx.fillRect(x, y + ((line + 0.7) * h) / SCREEN_H, w, (h / SCREEN_H) * 0.3);
-    ctx.restore();
-    ctx.strokeStyle = "#3a2c66";
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 34);
-    ctx.stroke();
   }
 
   drawTrick(boss, p) {
