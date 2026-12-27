@@ -4,6 +4,12 @@
 //   ninja     a tap throws kunai that stick, then burst
 //   chef      a tap swings the pan: spikes in reach fly back as fried eggs
 //   cowboy    a tap ropes an enemy, which then swings around you; the next tap throws it
+//   don       a tap drops a piano on the nearest enemy
+//   grandma   a tap throws a slipper that goes from one enemy to the next
+//   viking    a tap launches a longship that ploughs through everything on the row
+//   clown     a tap throws pies that splash
+//   lucky     a tap casts a rainbow: spikes under it become fruit
+//   monkey    a tap throws bananas; who dies of one slides on and bowls the others over
 import { GAME_W, isEnemyVulnerable } from "../config.js";
 
 const GUN_REST = 0.09;
@@ -12,6 +18,10 @@ const SLASH_TIME = 0.24;
 const KUNAI_BURST = 66;
 const PAN = 125;
 const ROPE = 78;
+const PIANO = 105;
+const PIANO_WORDS = ["NOTHING PERSONAL", "B FLAT!", "SPECIAL DELIVERY", "FOR ELISE!"];
+const SLAPS = 4;
+const RAINBOW = { time: 0.45, high: 110, half: 42 };
 
 export class Costumes {
   constructor(ctx) {
@@ -52,6 +62,8 @@ export class Costumes {
     if (p.slash && (p.slash.left -= dt) <= 0) p.slash = null;
     if (p.weapon?.id === "commando") this.fireGun(dt);
     this.updateKunai(dt);
+    this.updatePianos(dt);
+    if (p.rainbow && (p.rainbow.left -= dt) <= 0) p.rainbow = null;
     if (p.ropeEnd && (p.ropeEnd.left -= dt) <= 0) p.ropeEnd = null;
     if (p.roped) this.swingRoped(dt);
   }
@@ -107,6 +119,118 @@ export class Costumes {
     }
     p.armFlash = 1;
     sfx.throwKunai();
+  }
+
+  // One of your shots reached someone.
+  onHit(b, target) {
+    const { state: s, fx, sfx } = this.ctx;
+    if (b.kind === "kunai") this.stick(b, target);
+    else if (b.kind === "slipper") this.slap(b, target);
+    else if (b.kind === "pie") {
+      sfx.splat();
+      fx.spawnJuiceSplatter(b.x, b.y, "#fff4e0");
+    } else if (b.kind === "banana" && target.archetype && target.hp <= 0) {
+      target.slipped = true;
+      target.launch = { vx: 760, vy: (s.player.y - target.y) * 0.4 - 160 };
+      sfx.slip();
+    }
+  }
+
+  dropPiano() {
+    const { state: s, combat, sfx } = this.ctx;
+    const p = s.player;
+    const target = combat.findNearestTargetAhead(p.x, p.y, 760) || { x: p.x + 280, y: p.y };
+    p.pianos.push({ target, x: target.x, y: -70, vy: 200 });
+    p.burstCooldown = 0.38;
+    p.armFlash = 1;
+    sfx.violin();
+  }
+
+  updatePianos(dt) {
+    const { state: s, combat, fx, sfx } = this.ctx;
+    const p = s.player;
+    for (let i = p.pianos.length - 1; i >= 0; i--) {
+      const k = p.pianos[i];
+      k.x += (k.target.x - k.x) * Math.min(1, dt * 20);
+      k.vy += 3200 * dt;
+      k.y += k.vy * dt;
+      if (k.y < k.target.y) continue;
+      p.pianos.splice(i, 1);
+      const near = (x, y, r) => Math.hypot(x - k.x, y - k.y) < PIANO + r * 0.5;
+      combat.hitAll(near, 17 + p.tier * 3, "#d9c8ff");
+      this.takeSpikes((b) => near(b.x, b.y, b.r));
+      s.entities.tumblers.push({ archetype: "piano", x: k.x, y: k.y, vx: 130, vy: -380, r: 34, rot: 0, spin: 5, hits: 2, power: 12, chain: 0, age: 0 });
+      sfx.piano();
+      fx.triggerShake(0.2, 9);
+      fx.spawnRing(k.x, k.y, 14, PIANO, "#d9c8ff", 0.3);
+      if (p.pianosDropped++ % 4 === 0) fx.spawnPopup(k.x, k.y - 70, PIANO_WORDS[(p.pianosDropped >> 2) % PIANO_WORDS.length], "#fff4e0", 28);
+    }
+  }
+
+  throwSlipper(tilt) {
+    const { state: s, combat, sfx } = this.ctx;
+    const p = s.player;
+    combat.addPlayerBullet(p.x + 26, p.y, Math.cos(tilt) * 980, Math.sin(tilt) * 980, 9 + p.tier * 2, 17, "#ff8fc4", "slipper", false, 11, 2).slaps = SLAPS;
+    p.armFlash = 1.4;
+    sfx.throwKunai();
+  }
+
+  // On to whoever is nearest. Nobody gets away from grandma.
+  slap(b, target) {
+    const { state: s, combat, fx, sfx } = this.ctx;
+    sfx.slap(SLAPS - b.slaps);
+    fx.spawnPopup(b.x, b.y - 24, "SLAP!", "#ffd0e4", 20 + (SLAPS - b.slaps) * 5);
+    if (!b.slaps) return;
+    const far = (e) => Math.hypot(e.x - b.x, e.y - b.y);
+    const [next] = s.entities.enemies.filter((e) => e !== target && e.hp > 0 && isEnemyVulnerable(e)).sort((a, c) => far(a) - far(c));
+    if (!next) return;
+    const k = 980 / (far(next) || 1);
+    combat.addPlayerBullet(b.x, b.y, (next.x - b.x) * k, (next.y - b.y) * k, b.dmg, b.r, b.color, "slipper", false, 11, 2).slaps = b.slaps - 1;
+  }
+
+  launchShip() {
+    const { state: s, combat, sfx } = this.ctx;
+    const p = s.player;
+    combat.addPlayerBullet(p.x + 40, p.y, 470, 0, 6 + p.tier, 40, "#ffcf7a", "longship", true, 0, 3);
+    p.burstCooldown = 0.5;
+    p.armFlash = 1.4;
+    sfx.horn();
+  }
+
+  throwPies(tilt) {
+    const { state: s, combat, sfx } = this.ctx;
+    const p = s.player;
+    for (const a of [-0.22, 0, 0.22]) {
+      combat.addPlayerBullet(p.x + 26, p.y, Math.cos(tilt + a) * 820, Math.sin(tilt + a) * 820, 4 + p.tier, 15, "#fff4e0", "pie", false, 3, 1.5).blast = 80;
+    }
+    p.armFlash = 1.2;
+    sfx.honk();
+  }
+
+  // An arc from you to the far side, bulging towards the middle.
+  castRainbow() {
+    const { state: s, combat, pickups, fx, sfx } = this.ctx;
+    const p = s.player;
+    const high = (p.y > 270 ? -1 : 1) * RAINBOW.high;
+    const arc = (x) => p.y + Math.sin(((x - p.x) / (GAME_W - p.x)) * Math.PI) * high;
+    const inside = (x, y, r) => x > p.x && Math.abs(y - arc(x)) < RAINBOW.half + r;
+    combat.hitAll(inside, 9 + p.tier * 2, "#fff0a0");
+    for (const b of this.takeSpikes((k) => inside(k.x, k.y, k.r))) pickups.spawnBurst(b.x, b.y, 1);
+    p.rainbow = { left: RAINBOW.time, x: p.x, arc };
+    p.burstCooldown = 0.36;
+    p.armFlash = 1;
+    sfx.rainbow();
+    fx.spawnRing(p.x + 20, p.y, 10, 60, "#fff0a0", 0.25);
+  }
+
+  throwBananas(tilt) {
+    const { state: s, combat, sfx } = this.ctx;
+    const p = s.player;
+    for (const a of [-0.2, 0, 0.2]) {
+      combat.addPlayerBullet(p.x + 24, p.y, Math.cos(tilt + a) * 880, Math.sin(tilt + a) * 880, 6 + p.tier * 1.4, 14, "#ffd92e", "banana", false, 3.5, 1.5);
+    }
+    p.armFlash = 1.4;
+    sfx.monkey();
   }
 
   stick(b, target) {

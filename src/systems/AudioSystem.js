@@ -482,6 +482,53 @@ export class SoundFX {
     this.voice(this.note(3, 12), 0.22, "ee", 0.14, this.note(6, 12), 0.04);
   }
 
+  violin() {
+    [0, 0.09, 0.18].forEach((t, i) => this.tone(this.note(4 + i, 12), 0.1, "sawtooth", 0.06, null, t));
+  }
+
+  piano() {
+    this.noise(0.3, 0.4, 1200, "lowpass", 120);
+    for (const f of [65, 98, 104, 185, 277, 294, 415, 622]) this.tone(f, 1 + Math.random() * 0.4, "triangle", 0.09, f * 0.99, Math.random() * 0.05);
+  }
+
+  slap(n) {
+    this.noise(0.07, 0.5, 2400, "bandpass", 900);
+    this.tone(300 + n * 90, 0.08, "square", 0.08, 120);
+  }
+
+  horn() {
+    this.tone(this.note(0, 0), 0.5, "sawtooth", 0.12, this.note(4, 0));
+    this.noise(0.4, 0.12, 700, "lowpass", 300, 0.1);
+  }
+
+  honk() {
+    this.tone(330, 0.09, "sawtooth", 0.12, 300);
+    this.tone(240, 0.13, "sawtooth", 0.12, 200, 0.1);
+  }
+
+  splat() {
+    this.noise(0.18, 0.4, 900, "lowpass", 200);
+  }
+
+  rainbow() {
+    [0, 1, 2, 3, 4, 5].forEach((n) => this.tone(this.note(n, 24), 0.25, "sine", 0.07, null, n * 0.035));
+  }
+
+  monkey() {
+    [0, 0.09, 0.18].forEach((t, i) => this.voice(420 + i * 130, 0.08, i % 2 ? "ah" : "oh", 0.16, 560 + i * 130, t));
+  }
+
+  chew() {
+    for (const t of [0, 0.1, 0.2]) this.noise(0.05, 0.3, 1700, "bandpass", 700, t);
+    this.voice(200, 0.2, "oh", 0.14, 260, 0.3);
+  }
+
+  burp() {
+    this.voice(105, 1.1, "ah", 0.45, 62);
+    this.tone(74, 1.1, "sawtooth", 0.2, 40);
+    this.noise(0.9, 0.22, 420, "lowpass", 140);
+  }
+
   costumeOff() {
     this.voice(this.note(4, 12), 0.35, "oh", 0.18, this.note(0, 12));
     this.noise(0.2, 0.16, 1800, "lowpass", 300);

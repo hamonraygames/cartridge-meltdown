@@ -8,6 +8,7 @@
 //   hoo_door        slams, slams, slams and falls flat
 //   pharaoh         wraps himself up and spins into a sandstorm
 //   chef            rises like a souffle, then sinks with a sigh
+import { nextReview } from "./Funny.js";
 import { GAME_W, GAME_H } from "../config.js";
 
 export const DEATH_TIME = 2.3;
@@ -156,6 +157,7 @@ const spot = ({ x, y, pose }) => ({ x: x + (pose.dx || 0), y: y + (pose.dy || 0)
 /** The last hit: everything stops for a moment. */
 export function startDeath(boss, { state: s, fx, sfx }) {
   boss.dying = true;
+  if (!boss.mid) s.ui.cinema = { left: DEATH_TIME + 0.8, review: nextReview() };
   boss.deathTimer = DEATH_TIME;
   boss.deathBeat = 0;
   boss.pose = {};

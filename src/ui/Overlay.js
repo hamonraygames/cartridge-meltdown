@@ -170,6 +170,12 @@ export class Overlay {
     html($("tokens"), TOKEN.repeat(run.tokens));
 
     html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
+    $("cinema").classList.toggle("show", !!ui.cinema);
+    if (ui.cinema) {
+      const [quote, critic] = ui.cinema.review;
+      text($("quote"), `“${quote}”`);
+      text($("critic"), critic);
+    }
     const [toast] = ui.toasts;
     $("toast").classList.toggle("show", !!toast);
     if (toast) html($("toast"), `${img(toast.icon)}<span>${toast.text}</span>${toast.fruit ? `<b>+${toast.fruit}</b>${img("fruit_cherry")}` : ""}`);

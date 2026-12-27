@@ -170,6 +170,11 @@ export const STICKERS = [
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
 
+// Now and then a beaten bird turns into one of these. The last one makes you burp.
+export const MEAL_EVERY = 7; // knock-outs
+export const MEALS = ["drumstick", "roast", "bucket", "hotdog"].map((model) => ({ model, color: "#ffb45f", worth: 3, meal: true }));
+export const MEAL_WORDS = ["YUM!", "SECONDS!", "SO FULL...", "URGH...", "BUUURP!"];
+
 // In the capsule machine. chance: how many of these are in it. daily: also in a daily run, where nobody may get ahead.
 export const PRIZES = [
   { id: "revive", icon: "heart", name: "SECOND CHANCE!", note: "Get back in there", chance: 3 },
@@ -260,7 +265,13 @@ export const COSTUMES = [
   { id: "samurai", name: "SAMURAI!", hint: "TAP TO DASH AND SLASH", model: "pow_samurai", color: "#7fdcff", time: 10, head: "kabuto", held: "katana", tap: "slash" },
   { id: "ninja", name: "NINJA!", hint: "KUNAI STICK, THEN BURST", model: "pow_ninja", color: "#a78bff", time: 10, head: "hood", held: "kunai", tap: "throwKunai" },
   { id: "chef", name: "CHEF!", hint: "BAT SPIKES BACK AS EGGS", model: "pow_chef", color: "#ffb51f", time: 11, head: "hat_chef", held: "frying_pan", tap: "swingPan" },
-  { id: "cowboy", name: "COWBOY!", hint: "TAP TO CATCH, TAP TO THROW", model: "pow_cowboy", color: "#e39a4f", time: 12, head: "hat_cowboy", held: "revolver", tap: "lasso" }
+  { id: "cowboy", name: "COWBOY!", hint: "TAP TO CATCH, TAP TO THROW", model: "pow_cowboy", color: "#e39a4f", time: 12, head: "hat_cowboy", held: "revolver", tap: "lasso" },
+  { id: "don", name: "THE DON!", hint: "MAKE THEM AN OFFER: A PIANO", model: "pow_don", color: "#b9a4ff", time: 12, head: "fedora", held: "violin_case", tap: "dropPiano" },
+  { id: "grandma", name: "GRANDMA!", hint: "THE SLIPPER NEVER MISSES", model: "pow_grandma", color: "#ff8fc4", time: 11, head: "bun", held: "slipper", tap: "throwSlipper" },
+  { id: "viking", name: "VIKING!", hint: "TAP TO LAUNCH A LONGSHIP", model: "pow_viking", color: "#ffb45f", time: 12, head: "helm", held: "axe", tap: "launchShip" },
+  { id: "clown", name: "CLOWN!", hint: "PIE IS A WEAPON NOW", model: "pow_clown", color: "#ff6fae", time: 11, head: "wig", held: "pie", tap: "throwPies" },
+  { id: "lucky", name: "LUCKY!", hint: "RAINBOWS TURN SPIKES INTO SNACKS", model: "pow_lucky", color: "#6fe08a", time: 12, head: "lucky_hat", held: "clover4", tap: "castRainbow" },
+  { id: "monkey", name: "MONKEY!", hint: "MIND THE BANANA PEEL", model: "pow_monkey", color: "#ffd92e", time: 11, head: "ears", held: "banana", tap: "throwBananas" }
 ];
 
 export const DAILY_TWISTS = [
