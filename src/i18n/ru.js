@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "УДАР С РАЗВОРОТА!",
   "COUNTER!": "КОНТРУДАР!",
   "NEW: TAP, TAP, HOLD!": "НОВОЕ: ТАП, ТАП, ДЕРЖИ!",
-  "NEW: 3 QUICK TAPS!": "НОВОЕ: 3 БЫСТРЫХ ТАПА!",
+  "NEW: # QUICK TAPS!": "НОВОЕ: # БЫСТРЫХ ТАПА!",
   "NEW: FLIP AT THE LAST MOMENT!": "НОВОЕ: ПОВЕРНИ В ПОСЛЕДНИЙ МИГ!",
   "Do # uppercuts": "Сделай # апперкотов",
   "Do # spin kicks": "Сделай # ударов с разворота",

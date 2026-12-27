@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "¡PATADA GIRATORIA!",
   "COUNTER!": "¡CONTRAGOLPE!",
   "NEW: TAP, TAP, HOLD!": "NUEVO: ¡TOCA, TOCA, MANTÉN!",
-  "NEW: 3 QUICK TAPS!": "NUEVO: ¡3 TOQUES RÁPIDOS!",
+  "NEW: # QUICK TAPS!": "NUEVO: ¡# TOQUES RÁPIDOS!",
   "NEW: FLIP AT THE LAST MOMENT!": "NUEVO: ¡GIRA EN EL ÚLTIMO MOMENTO!",
   "Do # uppercuts": "Haz # ganchos",
   "Do # spin kicks": "Haz # patadas giratorias",

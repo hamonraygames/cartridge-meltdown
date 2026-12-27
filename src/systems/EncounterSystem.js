@@ -43,6 +43,14 @@ import {
   random
 } from "../config.js";
 
+// Shown until you have done each one, in this order.
+const LESSONS = [
+  ["smashes", "hero_3", "NEW: HOLD, THEN LET GO!"],
+  ["counters", "hero_4", "NEW: FLIP AT THE LAST MOMENT!"],
+  ["uppercuts", "hero_5", "NEW: TAP, TAP, HOLD!"],
+  ["kicks", "hero_6", "NEW: 3 QUICK TAPS!"]
+];
+
 export class EncounterSystem {
   /** @param {import("../Game.js").GameContext} ctx shared game context */
   constructor(ctx) {
@@ -371,7 +379,8 @@ export class EncounterSystem {
     }
 
     this.addCast(cmd, makeEnemy);
-    if (!s.meta.data.counts.smashes && this.ctx.director.beatIndex % 2) this.ctx.game.toast("hero_3", "NEW: HOLD, THEN LET GO!", 0);
+    const lesson = LESSONS.find(([what]) => !s.meta.data.counts[what]);
+    if (lesson && this.ctx.director.beatIndex % 2) this.ctx.game.toast(lesson[1], lesson[2], 0);
 
     if (spawned.length > 0) {
       // Register with the count that ACTUALLY spawned — never cmd count —

@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "돌려차기!",
   "COUNTER!": "반격!",
   "NEW: TAP, TAP, HOLD!": "새 기술: 톡, 톡, 길게!",
-  "NEW: 3 QUICK TAPS!": "새 기술: 빠르게 3번 톡!",
+  "NEW: # QUICK TAPS!": "새 기술: 빠르게 #번 톡!",
   "NEW: FLIP AT THE LAST MOMENT!": "새 기술: 마지막 순간에 뒤집기!",
   "Do # uppercuts": "어퍼컷 #번 하기",
   "Do # spin kicks": "돌려차기 #번 하기",

@@ -40,6 +40,7 @@ import { PickupSystem } from "./systems/PickupSystem.js";
 import { Costumes } from "./systems/Costumes.js";
 import { Regional } from "./systems/Regional.js";
 import { Smash } from "./systems/Smash.js";
+import { Moves } from "./systems/Moves.js";
 import { BossTricks } from "./systems/BossTricks.js";
 import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
@@ -123,6 +124,9 @@ function createGameState() {
       smashes: 0, // punches thrown
       smashed: 0, // birds knocked out by them
       dizzied: 0, // bosses that saw stars
+      uppercuts: 0, // these three: see Moves.js
+      kicks: 0,
+      counters: 0,
       bestJuggle: 0,
       busted: 0,
       letters: 0, // of S-H-A-P-E
@@ -257,6 +261,7 @@ export class Game {
     this.costumes = new Costumes(gameCtx);
     this.regional = new Regional(gameCtx);
     this.smash = new Smash(gameCtx);
+    this.moves = new Moves(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
     this.funny = new Funny(gameCtx);
     gameCtx.fx = this.fx;
@@ -268,6 +273,7 @@ export class Game {
     gameCtx.costumes = this.costumes;
     gameCtx.regional = this.regional;
     gameCtx.smash = this.smash;
+    gameCtx.moves = this.moves;
     gameCtx.memes = this.memes = new Memes(gameCtx);
 
     // --- persistence + share button ---
@@ -594,6 +600,7 @@ export class Game {
     s.run.smashes = 0;
     s.run.smashed = 0;
     s.run.dizzied = 0;
+    s.run.uppercuts = s.run.kicks = s.run.counters = 0;
     s.run.bestJuggle = 0;
     s.run.busted = 0;
     s.run.letters = 0;

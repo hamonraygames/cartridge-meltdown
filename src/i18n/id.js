@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "TENDANGAN PUTAR!",
   "COUNTER!": "SERANGAN BALIK!",
   "NEW: TAP, TAP, HOLD!": "BARU: KETUK, KETUK, TAHAN!",
-  "NEW: 3 QUICK TAPS!": "BARU: 3 KETUKAN CEPAT!",
+  "NEW: # QUICK TAPS!": "BARU: # KETUKAN CEPAT!",
   "NEW: FLIP AT THE LAST MOMENT!": "BARU: BALIK DI DETIK TERAKHIR!",
   "Do # uppercuts": "Lakukan # uppercut",
   "Do # spin kicks": "Lakukan # tendangan putar",

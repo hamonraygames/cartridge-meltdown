@@ -13,6 +13,7 @@
  *    IN PLACE so every system keeps a valid reference to the same array.
  * ---------------------------------------------------------------------------
  */
+import { createMoves } from "./Moves.js";
 import {
   GAME_W,
   GAME_H,
@@ -96,6 +97,7 @@ export function createPlayer() {
     charge: 0, // 0..1
     dash: null, // set while the ship is off its rail
     smashRest: 0,
+    moves: createMoves(),
     cracks: 0,
     beats: 0,
     tahdig: { left: 0, bites: 0 }, // seconds and hits left of a crisp shield
@@ -167,6 +169,7 @@ export class CombatSystem {
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
     if (p.trail.length > 7) p.trail.shift();
 
+    this.ctx.moves.update(rawStep);
     if (this.ctx.smash.update(dt)) return;
     p.y += p.dir * this.ctx.director.playerSpeed * (p.charge ? SLOWED : 1) * dt;
     this.updateGiant(dt);
@@ -262,7 +265,9 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
+    this.ctx.moves.onTap();
     const perfectParry = this.tryPerfectFlipParry();
+    const counter = !perfectParry && this.ctx.moves.counter();
 
     const oldDir = p.dir;
     p.dir *= -1;
@@ -271,7 +276,7 @@ export class CombatSystem {
     this.lagBehind(p);
     fx.spawnDodgeRipple(p.x, p.y, oldDir, false);
 
-    if (p.burstCooldown <= 0) {
+    if (p.burstCooldown <= 0 || counter) {
       p.burstCooldown = 0.21;
 
       const nowSec = performance.now() / 1000;
@@ -295,7 +300,13 @@ export class CombatSystem {
       }
 
       this.keepGroove();
+      const before = new Set(s.entities.playerBullets);
       this.fireShapeBlast(superheated || p.groove >= GROOVE);
+      if (counter) for (const b of s.entities.playerBullets) if (!before.has(b)) {
+        b.dmg *= 2.2;
+        b.r *= 1.9;
+        b.pierce = true;
+      }
     } else if (!perfectParry) {
       sfx.dodgeSnap();
     }

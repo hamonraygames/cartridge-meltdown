@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "DREHKICK!",
   "COUNTER!": "KONTER!",
   "NEW: TAP, TAP, HOLD!": "NEU: TIPP, TIPP, HALTEN!",
-  "NEW: 3 QUICK TAPS!": "NEU: 3 SCHNELLE TIPPER!",
+  "NEW: # QUICK TAPS!": "NEU: # SCHNELLE TIPPER!",
   "NEW: FLIP AT THE LAST MOMENT!": "NEU: IM LETZTEN MOMENT DREHEN!",
   "Do # uppercuts": "Schlage # Kinnhaken",
   "Do # spin kicks": "Mache # Drehkicks",

@@ -749,7 +749,8 @@ export class Renderer {
     }
     ctx.restore();
     const learning = tutorial || (meta.data.counts.smashes || 0) < LESSONS;
-    if (now || (learning && p.charge === 1)) this.word("LET GO!", p.x, p.y - 74, 34, "#ffe047");
+    if (p.moves.taps === 3 && !tutorial) this.word("UPPERCUT!", p.x + 20, p.y - 74, 34, "#ff8ad8");
+    else if (now || (learning && p.charge === 1)) this.word("LET GO!", p.x, p.y - 74, 34, "#ffe047");
     else if (learning) this.word("HOLD…", p.x, p.y - 74, 28, "#ffffff");
   }
 

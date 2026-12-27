@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "ركلة دوّارة!",
   "COUNTER!": "هجوم مضاد!",
   "NEW: TAP, TAP, HOLD!": "جديد: المس، المس، ثم اضغط مطولًا!",
-  "NEW: 3 QUICK TAPS!": "جديد: 3 لمسات سريعة!",
+  "NEW: # QUICK TAPS!": "جديد: # لمسات سريعة!",
   "NEW: FLIP AT THE LAST MOMENT!": "جديد: اقلب في آخر لحظة!",
   "Do # uppercuts": "نفّذ # لكمات صاعدة",
   "Do # spin kicks": "نفّذ # ركلات دوّارة",

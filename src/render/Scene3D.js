@@ -1273,6 +1273,14 @@ export class Scene3D {
         this.batch.shot.add("#fff0b0", px - r - k * 330, p.y + Math.sin(i * 2.4) * r, -30, 60 * (1 - k), 5);
       }
     }
+    if (p.moves.kick > 0) {
+      const k = p.moves.kick;
+      for (let i = 0; i < 16; i++) { // two feet, with their trails
+        const a = -k * 16 + (i % 2) * Math.PI - (i >> 1) * 0.17;
+        const d = 60 + (1 - k) * 65;
+        this.batch.shot.add(i > 3 ? "#8dff8a" : "#ffffff", px + Math.cos(a) * d, p.y + Math.sin(a) * d, 20, 26, (18 - i) * k, a + Math.PI / 2);
+      }
+    }
     if (p.grown > 0) { // a sunburst behind the new shape
       this.batch.halo.add(color, px, p.y, -50, 250 * p.grown);
       for (let i = 0; i < 12; i++) {
@@ -1287,7 +1295,7 @@ export class Scene3D {
     this.hero(sides, px, p.y, 5, r * 1.25, outfit, {
       costume: p.weapon?.head, face: p.weapon?.face, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
       sx: pop * (1 - p.squash) * (1 + p.full * 0.1) * (punch.sx || 1 - p.charge * 0.28), sy: pop * (1 + p.squash) * (punch.sy || 1 + p.charge * 0.16),
-      rot: aim * 0.65 + p.dir * 0.14 * (1 - p.charge) + (p.tilt || 0) + (punch.rot || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
+      rot: aim * 0.65 + p.dir * 0.14 * (1 - p.charge) + (p.tilt || 0) + (punch.rot || 0) + p.moves.kick ** 2 * Math.PI * 4, lag: p.hat.squash, lagTilt: p.hat.tilt,
       yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2 + (punch.pitch || 0),
       mode: state.feedback.rgbGlitchTimer > 0 && !state.memes.cut ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
@@ -1322,6 +1330,14 @@ export class Scene3D {
     const { halo, shot, shards } = this.batch;
     const t = this.time;
     const { color } = SHAPE_TIERS[dash.tier];
+    for (const { x: at, left } of dash.lifts) {
+      if (left <= 0) continue;
+      halo.add("#ff8ad8", at, GAME_H * left, -20, 150);
+      for (let i = 0; i < 9; i++) { // a blast from the floor up
+        const long = (110 + ((i * 53) % 90)) * left;
+        shot.add(["#ff8ad8", "#ffffff", "#ffc2ec"][i % 3], at + (i - 4) * 17, GAME_H + 60 - (1 - left) * (640 + ((i * 71) % 160)), -12, long, 15 * left, Math.PI / 2);
+      }
+    }
     if (!dash.out) return dash.form.returns ? { size: 1.9, rot: t * 38 } : { size: 1.25, rot: -Math.sin(t * 20) * 0.2 };
     halo.add(dash.perfect ? "#ffe047" : color, x, y, -20, 130);
     for (let i = 0; i < 9; i++) {

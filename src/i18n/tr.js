@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "DÖNER TEKME!",
   "COUNTER!": "KARŞI ATAK!",
   "NEW: TAP, TAP, HOLD!": "YENİ: DOKUN, DOKUN, BASILI TUT!",
-  "NEW: 3 QUICK TAPS!": "YENİ: 3 HIZLI DOKUNUŞ!",
+  "NEW: # QUICK TAPS!": "YENİ: # HIZLI DOKUNUŞ!",
   "NEW: FLIP AT THE LAST MOMENT!": "YENİ: SON ANDA DÖN!",
   "Do # uppercuts": "# aparkat at",
   "Do # spin kicks": "# döner tekme at",

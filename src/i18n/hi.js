@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "घूमती लात!",
   "COUNTER!": "पलटवार!",
   "NEW: TAP, TAP, HOLD!": "नया: टैप, टैप, दबाए रखो!",
-  "NEW: 3 QUICK TAPS!": "नया: 3 तेज़ टैप!",
+  "NEW: # QUICK TAPS!": "नया: # तेज़ टैप!",
   "NEW: FLIP AT THE LAST MOMENT!": "नया: आख़िरी पल में पलटो!",
   "Do # uppercuts": "# अपरकट मारो",
   "Do # spin kicks": "# घूमती लात मारो",

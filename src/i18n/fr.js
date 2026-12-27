@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "COUP DE PIED TOURNANT !",
   "COUNTER!": "CONTRE !",
   "NEW: TAP, TAP, HOLD!": "NOUVEAU : TAPE, TAPE, MAINTIENS !",
-  "NEW: 3 QUICK TAPS!": "NOUVEAU : 3 TAPES RAPIDES !",
+  "NEW: # QUICK TAPS!": "NOUVEAU : # TAPES RAPIDES !",
   "NEW: FLIP AT THE LAST MOMENT!": "NOUVEAU : TOURNE AU DERNIER MOMENT !",
   "Do # uppercuts": "Fais # uppercuts",
   "Do # spin kicks": "Fais # coups de pied tournants",

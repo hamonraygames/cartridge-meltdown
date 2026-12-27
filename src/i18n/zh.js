@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "回旋踢！",
   "COUNTER!": "反击！",
   "NEW: TAP, TAP, HOLD!": "新招：点、点、按住！",
-  "NEW: 3 QUICK TAPS!": "新招：快速点3下！",
+  "NEW: # QUICK TAPS!": "新招：快速点#下！",
   "NEW: FLIP AT THE LAST MOMENT!": "新招：最后一刻翻转！",
   "Do # uppercuts": "打出#次上勾拳",
   "Do # spin kicks": "打出#次回旋踢",

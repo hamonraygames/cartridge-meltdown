@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "لگد چرخشی!",
   "COUNTER!": "ضدحمله!",
   "NEW: TAP, TAP, HOLD!": "جدید: بزن، بزن، نگه دار!",
-  "NEW: 3 QUICK TAPS!": "جدید: ۳ ضربهٔ سریع!",
+  "NEW: # QUICK TAPS!": "جدید: # ضربهٔ سریع!",
   "NEW: FLIP AT THE LAST MOMENT!": "جدید: لحظهٔ آخر بچرخ!",
   "Do # uppercuts": "# آپرکات بزن",
   "Do # spin kicks": "# لگد چرخشی بزن",

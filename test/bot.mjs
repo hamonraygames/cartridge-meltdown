@@ -136,7 +136,7 @@ function play(bot, limit, middle) {
   }
   const beaten = game.director.loopCount > 0;
   return { ...log, sec: Math.round(frames / 60), beaten, world: beaten ? 5 : director.stage + 1, beat: s.encounter.beatIndex, score: Math.round(s.run.score),
-    fruit: s.run.fruit, doors: s.run.doors, coins: s.run.perfectFlips, smashes: s.run.smashes, dizzy: s.run.dizzied, juggle: s.run.bestJuggle, rescues: s.run.rescues, quiet: Math.round((log.quiet / frames) * 100) };
+    fruit: s.run.fruit, doors: s.run.doors, coins: s.run.perfectFlips, smashes: s.run.smashes, dizzy: s.run.dizzied, juggle: s.run.bestJuggle, counters: s.run.counters, uppercuts: s.run.uppercuts, kicks: s.run.kicks, rescues: s.run.rescues, quiet: Math.round((log.quiet / frames) * 100) };
 }
 
 const runs = Number(process.argv[2] || 20);
@@ -148,6 +148,6 @@ for (const [name, bot] of Object.entries(BOTS)) {
   const mid = (key) => all.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(runs / 2)];
   const worlds = [1, 2, 3, 4, 5].map((w) => all.filter((r) => r.world === w).length);
   console.log(`${name.padEnd(7)} ended in world ${worlds.slice(0, 4).join("/")}, beat the game ${worlds[4]}/${runs} | median ${mid("sec")}s, score ${mid("score")}, ` +
-    `hits ${mid("hits")}, giants ${mid("giants")}, coins ${mid("coins")}, fruit ${mid("fruit")}, doors ${mid("doors")}, saves ${mid("rescues")}, smashes ${mid("smashes")}, dizzy ${mid("dizzy")}, juggle ${mid("juggle")}, quiet ${mid("quiet")}%`);
+    `hits ${mid("hits")}, giants ${mid("giants")}, coins ${mid("coins")}, fruit ${mid("fruit")}, doors ${mid("doors")}, saves ${mid("rescues")}, smashes ${mid("smashes")}, dizzy ${mid("dizzy")}, juggle ${mid("juggle")}, counters ${mid("counters")}, uppercuts ${mid("uppercuts")}, kicks ${mid("kicks")}, quiet ${mid("quiet")}%`);
   if (process.argv.includes("-v")) console.log(all[0].marks.join(" "));
 }

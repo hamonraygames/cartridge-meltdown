@@ -8,6 +8,7 @@ const SPEED = 2300;
 export const LESSONS = 3; // smashes before the hints stop
 const REST = 0.5; // seconds between two smashes
 export const SLOWED = 0.45; // how fast the ship still moves while it charges
+const LIFT = 95; // an uppercut reaches this far to each side
 const JUGGLES = 5;
 const JUGGLE_REST = 0.16;
 const DIZZY_TIME = 3.4;
@@ -76,20 +77,23 @@ export class Smash {
     const { state: s, fx, sfx, game } = this.ctx;
     const p = s.player;
     const form = FORMS[p.tier];
-    p.dash = { form, tier: p.tier, perfect, out: true, hits: 0, met: new Set(), nextTrail: p.x + 120, damage: (perfect ? 34 : 22) + p.tier * 6 };
+    const { uppercut } = this.ctx.moves;
+    if (uppercut) this.ctx.moves.found("uppercuts");
+    p.dash = { form, uppercut, lifts: [], tier: p.tier, perfect, out: true, hits: 0, met: new Set(), nextTrail: p.x + 120, damage: (perfect ? 34 : 22) + p.tier * 6 };
     p.recoilX = 0;
     s.run.smashes++;
     if ((s.meta.data.counts.smashes || 0) < LESSONS) game.count("smashes");
     sfx.smashGo(perfect);
     fx.triggerShake(0.12, perfect ? 9 : 5);
     fx.spawnRing(p.x, p.y, 14, perfect ? 150 : 90, perfect ? "#ffe047" : "#ffffff", 0.3);
-    fx.spawnPopup(p.x + 40, p.y - 58, perfect ? "PERFECT!" : form.name, perfect ? "#ffe047" : "#ffffff", 30);
+    fx.spawnPopup(p.x + (uppercut ? 130 : 40), Math.max(uppercut ? 120 : 0, p.y - 58), uppercut ? "UPPERCUT!" : perfect ? "PERFECT!" : form.name, uppercut ? "#ff8ad8" : perfect ? "#ffe047" : "#ffffff", uppercut ? 44 : 30);
   }
 
   fly(dt) {
     const { state: s, fx, pickups } = this.ctx;
     const p = s.player;
     const { dash } = p;
+    for (const lift of dash.lifts) lift.left -= dt * 2.2;
     if (!dash.out) {
       p.x += (PLAYER_X - p.x) * Math.min(1, dt * 8);
       if (dash.form.returns) this.sweep(dash);
@@ -177,6 +181,7 @@ export class Smash {
       e.bowls = dash.form.bowls;
     }
     this.impact(e.x, e.y, dash);
+    if (dash.uppercut) this.lift(e.x, dash);
   }
 
   // Time stops for a blink on every hit.
@@ -194,15 +199,27 @@ export class Smash {
   }
 
   quake(x, y, dash, color) {
-    const { state: s, fx, sfx } = this.ctx;
+    const { fx, sfx } = this.ctx;
     const { quake } = dash.form;
     sfx.bigBoom(2);
     fx.triggerShake(0.25, 11);
     fx.spawnRing(x, y, 16, quake, color, 0.35);
     fx.spawnRing(x, y, 10, quake * 0.6, "#ffffff", 0.25);
     fx.spawnParticles(x, y, color, 16, 340);
-    for (const e of s.entities.enemies) {
-      if (e.hp <= 0 || dash.met.has(e) || !isEnemyVulnerable(e) || Math.hypot(e.x - x, e.y - y) > quake + e.r) continue;
+    this.shock(dash, (e) => Math.hypot(e.x - x, e.y - y) < quake + e.r, (e) => ({ vx: 260 + (e.x - x) * 2, vy: -420 }));
+  }
+
+  // Everyone above and below flies up, ready to be juggled.
+  lift(x, dash) {
+    this.ctx.sfx.uppercut();
+    dash.lifts.push({ x, left: 1 });
+    this.shock(dash, (e) => Math.abs(e.x - x) < LIFT, () => ({ vx: 40 + Math.random() * 90, vy: -560 - Math.random() * 120 }));
+  }
+
+  // Hurts everyone inside(e) that this punch has not met yet.
+  shock(dash, inside, launch) {
+    for (const e of this.ctx.state.entities.enemies) {
+      if (e.hp <= 0 || dash.met.has(e) || !isEnemyVulnerable(e) || !inside(e)) continue;
       dash.met.add(e);
       e.closed = e.bubbled = false;
       e.guard = 0;
@@ -210,7 +227,7 @@ export class Smash {
       e.hitFlash = 0.12;
       e.squash = 1.3;
       e.smashed = true;
-      if (e.hp <= 0) e.launch = { vx: 260 + (e.x - x) * 2, vy: -420 };
+      if (e.hp <= 0) e.launch = launch(e);
     }
   }
 
@@ -245,7 +262,7 @@ export class Smash {
       return;
     }
     boss.toughness ??= boss.mid ? 2 : 3;
-    boss.punches = (boss.punches || 0) + (dash.perfect ? 2 : 1);
+    boss.punches = (boss.punches || 0) + (dash.perfect || dash.uppercut ? 2 : 1);
     if (boss.punches >= boss.toughness) return this.daze(boss);
     if (!shielded) return;
     sfx.shatter();

@@ -689,7 +689,7 @@ export default {
   "SPIN KICK!": "回転キック！",
   "COUNTER!": "カウンター！",
   "NEW: TAP, TAP, HOLD!": "新ワザ：タップ、タップ、長押し！",
-  "NEW: 3 QUICK TAPS!": "新ワザ：すばやく3回タップ！",
+  "NEW: # QUICK TAPS!": "新ワザ：すばやく#回タップ！",
   "NEW: FLIP AT THE LAST MOMENT!": "新ワザ：ギリギリでターン！",
   "Do # uppercuts": "アッパーカットを#回",
   "Do # spin kicks": "回転キックを#回",

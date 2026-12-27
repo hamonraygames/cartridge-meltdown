@@ -431,6 +431,24 @@ export class SoundFX {
     this.tone(170, 0.08, "sine", 0.13, 320);
   }
 
+  uppercut() {
+    this.tone(120, 0.35, "sawtooth", 0.14, 900);
+    this.noise(0.3, 0.25, 600, "bandpass", 5200);
+    this.voice(this.note(2), 0.3, "ah", 0.2, this.note(9), 0.05);
+  }
+
+  spinKick() {
+    for (const t of [0, 0.09, 0.18]) this.noise(0.11, 0.24, 900, "bandpass", 3600, t);
+    this.voice(this.note(7), 0.22, "ee", 0.18, this.note(4));
+  }
+
+  counter() {
+    this.tone(1760, 0.5, "triangle", 0.14, 1720);
+    this.tone(2640, 0.4, "sine", 0.08, null, 0.02);
+    this.noise(0.12, 0.25, 7000, "highpass");
+    this.bigBoom(3);
+  }
+
   // Higher with every corner.
   grow(tier) {
     this.bigBoom(tier);
