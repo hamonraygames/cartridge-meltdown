@@ -12,7 +12,7 @@ const device = (language, timeZone) => {
 const homeOf = (id) => REGIONS.find((r) => r.costumes.some((c) => c.id === id));
 
 for (const [language, timeZone, chosen, id] of [
-  ["fa-IR", "Europe/Berlin", "en", "luti"], ["en-US", "Asia/Tehran", "en", "luti"], ["en-US", "Europe/Berlin", "fa", "luti"], ["de-DE", "Europe/Berlin", "ru", "dolls"],
+  ["fa-IR", "Europe/Berlin", "en", "luti"], ["en-US", "Asia/Tehran", "en", "luti"], ["en-US", "Europe/Berlin", "fa", "luti"], ["fa", "America/Toronto", "fa", "luti"], ["de-DE", "Europe/Berlin", "ru", "dolls"],
   ["es-MX", "", "en", "pinata"], ["hi-IN", "", "en", "dhol"], ["zh-CN", "", "en", "dragon"], ["ja", "Asia/Tokyo", "ja", "samurai"], ["de-DE", "Europe/Berlin", "de", null]
 ]) {
   device(language, timeZone);

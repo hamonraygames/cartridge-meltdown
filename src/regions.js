@@ -1,6 +1,7 @@
 // Things from around the world. What is from where you are comes first and more often, but everyone can meet everything.
 // The daily run has none of this. The place is only guessed on your own device: nothing is asked, sent or saved.
 import { COSTUMES } from "./config.js";
+import { pickLanguage } from "./i18n.js";
 
 // face: worn over the hero's own. tap: a method of systems/Regional.js.
 export const REGIONS = [
@@ -55,18 +56,18 @@ function countryOf(tag) {
   }
 }
 
-/** Where you probably are: the country your device is set to, else its clock, else your language. Can be nowhere we know. */
+/** Where you probably are: the country your device is set to, else your language, else its clock. Can be nowhere we know. */
 export function homeRegion(language) {
   const tag = globalThis.navigator?.language || "";
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
   const at = (country) => REGIONS.find((r) => country && r.countries.includes(country));
   const said = tag !== "en-US" && /-[A-Z]{2}$/.test(tag) && at(countryOf(tag)); // half the world's devices say en-US
-  return said || REGIONS.find((r) => r.zones.test(zone)) || (language && language !== "en" && at(countryOf(language))) || null;
+  return said || (language && language !== "en" && at(countryOf(language))) || REGIONS.find((r) => r.zones.test(zone)) || null;
 }
 
 /** One of the regional "costumes", "items" or "snack": mostly from home, and mostly what you never had. */
 export function pickRegional(what, meta, random) {
-  const home = homeRegion(meta.data.lang);
+  const home = homeRegion(pickLanguage(meta.data.lang));
   const from = (regions) => regions.flatMap((r) => r[what] || []);
   const unseen = (list) => list.filter((k) => !meta.have(k.model));
   const mine = home ? from([home]) : [];

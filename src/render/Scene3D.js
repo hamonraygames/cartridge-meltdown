@@ -636,8 +636,10 @@ export class Scene3D {
       this.each(entities.pickups, (k) => this.pickup(k, state.player));
       if (encounter.doors) this.each([encounter.doors], (d) => this.doors(d, state.player));
       this.jokes(state);
-      drawProps(this, state.player);
-      if (state.phase === "PLAYING") this.player(state);
+      if (state.phase === "PLAYING") {
+        drawProps(this, state.player);
+        this.player(state);
+      }
       for (const k of state.player.pianos) this.model("piano", k.x, k.y, 60, 42, { rot: Math.sin(k.y * 0.03) * 0.25 });
       for (const k of state.player.kunai) this.model("kunai", k.x - Math.cos(k.rot) * 12, k.y - Math.sin(k.rot) * 12, 34, 15, { rot: k.rot, mode: k.fuse < 0.14 ? "flash" : "" });
       this.effects(state.effects, state.player);
