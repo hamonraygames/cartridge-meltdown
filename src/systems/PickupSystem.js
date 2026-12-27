@@ -83,6 +83,11 @@ export class PickupSystem {
     this.list.push({ type, x: GAME_W + 30, y: 270, baseY: 200 + random() * 140, vx: -150, vy: 0, r: 21, phase: random() * 6, ...extra });
   }
 
+  // One in every world, and it always finds you.
+  spawnCartridge() {
+    this.list.push({ type: "cart", x: GAME_W + 30, y: 270, vx: 0, vy: 0, r: 24, phase: 0, homing: 0 });
+  }
+
   // Flies over the wave. Every hit knocks a present out of it.
   spawnSleigh() {
     this.list.push({ type: "sleigh", x: GAME_W + 220, y: 120, baseY: 160 + random() * 60, vx: -190, vy: 0, r: 50, phase: random() * 6, hits: 0, hitTimer: 0 });
@@ -214,6 +219,7 @@ export class PickupSystem {
         else if (k.type === "letter") this.takeLetter(k.kind);
         else if (k.type === "capsule") this.openCapsule(k);
         else if (k.type === "token") this.takeToken();
+        else if (k.type === "cart") this.ctx.cartridges.start();
         else if (k.type === "present") this.openPresent(k);
         else this.eat(k);
       } else if (k.x < (k.type === "sleigh" ? -240 : -40)) {

@@ -499,6 +499,11 @@ export class EncounterSystem {
     f.remaining--;
     if (f.remaining <= 0) {
       s.encounter.activeFormations.delete(formationId);
+      const world = this.ctx.director.loopCount * 10 + this.ctx.director.stage;
+      if (s.encounter.beatIndex > 2 && s.run.cartWorld !== world && !s.encounter.boss && !s.tutorial) {
+        s.run.cartWorld = world;
+        this.ctx.pickups.spawnCartridge();
+      }
       if (!f.escaped) {
         s.run.waveClears++;
         // FIX [C]: bump the multiplier FIRST, then award, so the announced
