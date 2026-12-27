@@ -1,4 +1,5 @@
 // The 3D world, filling the window behind the 2D canvas. Read-only, like Renderer.
+import { CRATE } from "../systems/FlockGames.js";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -743,9 +744,18 @@ export class Scene3D {
       look.rot = 0;
       this.foe("cobra_neck", x, e.y, 0, e.r * 1.25, 0);
     }
+    if (e.crate) {
+      const half = CRATE / 2 - 2, wood = e.hitFlash > 0 ? "#ffffff" : ["#d99a55", "#c9824a", "#e0ad68"][e.stack];
+      this.put(GEO.box, "#5a3320", x, e.y, -34, half * 2, half * 2, 40);
+      for (const side of [-1, 1]) {
+        this.put(GEO.box, wood, x, e.y + side * (half - 6), 0, half * 2, 12, 44);
+        this.put(GEO.box, wood, x + side * (half - 6), e.y, 2, 12, half * 2, 44);
+      }
+    }
+    if (e.fat) look.sx = -1.25;
     const scared = this.funny.scared === e;
     if (scared) look.rot = Math.sin(this.time * 45) * 0.12;
-    const item = this.foe(e.heap > 0 ? "bone_heap" : e.archetype, x, e.y, 0, e.r * 1.25, squash, look);
+    const item = this.foe(e.heap > 0 ? "bone_heap" : e.archetype, x, e.y, 0, e.r * (e.crate ? 0.7 : 1.25), squash, look);
     if (e.bubbled) {
       const size = e.r * 1.75 * (1 + Math.sin(e.phase * 3) * 0.04);
       this.put(GEO.ball, "#bff4ff", x, e.y, 0, size, size, size, { glow: 0.3, opacity: 0.2 });

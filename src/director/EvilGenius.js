@@ -11,6 +11,7 @@
  * imports it from there. No more window.GAME_ERAS global.
  * ---------------------------------------------------------------------------
  */
+import { FLOCK_GAMES } from "../systems/FlockGames.js";
 import { ERAS, STAGES, HOLIDAY, START_WORLD, random, seedRandom } from "../config.js";
 
 // One list per world, in the order of ERAS. Each adds one thing at a time, then builds up to its boss.
@@ -132,6 +133,9 @@ export const WAVES = [
     { pattern: "v_wedge", count: 7, shooters: 6, bloaters: 2, gold: 2, every: 1.35, bullet: 215, hold: 10, aimed: 0.6, cast: { switcheroo: 1 }, star: true }
   ]
 ];
+
+// Every world also has one old game, right after the gunship.
+WAVES.forEach((waves, world) => waves.splice(waves.findIndex((w) => w.pattern === "gunship") + 1, 0, { pattern: FLOCK_GAMES[world % 3] }));
 
 const LATER = { every: 0.88, bullet: 1.07, hold: 0.88, count: 1.15, shooters: 1.15, speed: 1.12, gap: 0.86, warn: 0.86 };
 
@@ -333,6 +337,8 @@ export class EvilGenius {
             commands.push(this._bossCommand("gunship", 90 + this.stage * 60 + weaponTier * 14, 20 + this.stage * 12 + weaponTier * 5, { mid: true }));
           } else if (beat.pattern === "snake") {
             commands.push(this._buildSnakeCommand(beat, weaponTier));
+          } else if (FLOCK_GAMES.includes(beat.pattern)) {
+            commands.push({ type: "SPAWN_GAME", game: beat.pattern, formationId: this.nextFormationId++, archetype: this._flock().walker, size: this.twist.size || 1, hp: this.getEnemyHP(3.4, weaponTier, false) });
           } else if (beat.pattern === "swoop") {
             commands.push(this._buildSwoopAmbushCommand(beat, weaponTier));
           } else {
@@ -351,7 +357,7 @@ export class EvilGenius {
       }
     }
 
-    if (activeEnemies > 0 && (this.loopCount > 0 || this.stage > 1 || (this.stage === 1 && this.beatIndex > 2))) {
+    if (activeEnemies > 0 && !FLOCK_GAMES.includes(this.wave?.pattern) && (this.loopCount > 0 || this.stage > 1 || (this.stage === 1 && this.beatIndex > 2))) {
       this.laserTimer -= dt;
       if (this.laserTimer <= 0) {
         const d = this.getDifficulty();

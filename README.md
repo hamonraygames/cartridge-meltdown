@@ -10,6 +10,7 @@ The world is being rounded off. You are the last thing with corners. A one-butto
 - Clear a whole wave for a fruit trail. Shoot a weapon badge to change it (spread, thunder, rockets, shockwave, boomerang, twin), then catch it. Also look out for lives, shields, magnets, TNT, slow motion and double score.
 - **Costumes.** Catch one to change what your button does: the commando's gun fires by itself, the samurai dashes and slashes, the ninja's kunai stick and then burst, the chef bats spikes back as fried eggs, the cowboy ropes enemies and throws them.
 - **Combos.** Each weapon has a partner among the upgrades. Own both and it turns into something silly, like a party cannon. A door shows its partner in the corner, and a matching star glows.
+- **Flock games.** Once in every world the birds play an old game with you: they march in step, build a wall of crates, or eat your fruit trail.
 - **Dinner.** Every seventh bird you beat turns into food. Eat five and you burp the screen clean.
 - **Costumes.** Eleven of them, each with its own use for your one button: a piano from the Don, a slipper from Grandma, a Viking longship.
 - **Absolute cinema.** Beat a boss and the critics have their say.

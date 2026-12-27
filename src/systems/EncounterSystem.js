@@ -93,6 +93,8 @@ export class EncounterSystem {
       this.spawnSwoopAmbush(cmd);
     } else if (cmd.type === "SPAWN_SNAKE") {
       this.spawnSnake(cmd);
+    } else if (cmd.type === "SPAWN_GAME") {
+      this.ctx.flock.start(cmd);
     } else if (cmd.type === "SPAWN_BANDIT") {
       this.spawnBandit(cmd);
     } else if (cmd.type === "SPAWN_LASER") {
@@ -581,6 +583,8 @@ export class EncounterSystem {
       dt = 0;
     }
 
+    this.ctx.flock.update(dt);
+
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       e.phase += dt * 3.1;
@@ -760,7 +764,7 @@ export class EncounterSystem {
           const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
           // The samurai leaves two halves.
           for (const half of e.cut ? [1, -1] : [0]) {
-            const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.r,
+            const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.crate ? 22 : e.r,
               rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : e.slipped ? 5 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
             if (e.roped && s.player.weapon?.id === "cowboy") s.player.roped = t;
             else s.entities.tumblers.push(t);
@@ -769,6 +773,7 @@ export class EncounterSystem {
         if (e.isBloater) this.ctx.pickups.spawnBurst(e.x, e.y, 5);
         if (e.archetype === "gift") this.ctx.pickups.spawnBurst(e.x, e.y, 6);
         if (e.archetype === "jelly") this.splitJelly(e);
+        this.ctx.flock.onKnockOut(e);
         if (e.archetype === "bandit") {
           this.ctx.pickups.spawnBurst(e.x, e.y, 14, 3);
           this.ctx.pickups.spawnCapsule(e.x, e.y);

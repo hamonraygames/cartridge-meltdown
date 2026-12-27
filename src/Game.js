@@ -39,6 +39,7 @@ import { EncounterSystem } from "./systems/EncounterSystem.js";
 import { PickupSystem } from "./systems/PickupSystem.js";
 import { Costumes } from "./systems/Costumes.js";
 import { BossTricks } from "./systems/BossTricks.js";
+import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
 import { CALM, createSway } from "./systems/springs.js";
@@ -251,6 +252,7 @@ export class Game {
     gameCtx.encounters = this.encounters;
     gameCtx.pickups = this.pickups;
     gameCtx.tricks = this.tricks;
+    gameCtx.flock = this.flock = new FlockGames(gameCtx);
     gameCtx.costumes = this.costumes;
 
     // --- persistence + share button ---
@@ -526,6 +528,7 @@ export class Game {
     s.encounter.activeFormations.clear();
     s.encounter.boss = null;
     s.encounter.doors = null;
+    this.flock.game = null;
     s.encounter.beatIndex = 0;
 
     s.combat.comboChain = 0;
