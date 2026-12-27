@@ -21,7 +21,7 @@ import {
 } from "../config.js";
 import { PUMP } from "../systems/BossTricks.js";
 import { RESCUE_WINDOW } from "../systems/CombatSystem.js";
-import { CHARGE, FORMS } from "../systems/Smash.js";
+import { CHARGE, LESSONS, FORMS } from "../systems/Smash.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { t as say, FONT, isRightToLeft } from "../i18n.js";
 import { Scene3D } from "./Scene3D.js";
@@ -655,7 +655,7 @@ export class Renderer {
   // ===================================================================
   drawEnemy(e) {
     if (e.aimY !== undefined && e.stage === "HOLD") this.drawSight(e);
-    if (e.beam > 0) this.drawBeam(e);
+    if (e.beam > 0 && e.stage === "HOLD") this.drawBeam(e);
     if (e.hp >= e.maxHp) return;
     this.healthBar(e.x + e.knockX + this.scene3d.outward(e).dx, e.y - e.r * 1.25 - 20, e.r * 2, e.hp / e.maxHp, "#ff3b5c");
   }
@@ -748,7 +748,7 @@ export class Renderer {
       ctx.stroke();
     }
     ctx.restore();
-    const learning = tutorial || (meta.data.counts.smashes || 0) < 3;
+    const learning = tutorial || (meta.data.counts.smashes || 0) < LESSONS;
     if (now || (learning && p.charge === 1)) this.word("LET GO!", p.x, p.y - 74, 34, "#ffe047");
     else if (learning) this.word("HOLD…", p.x, p.y - 74, 28, "#ffffff");
   }

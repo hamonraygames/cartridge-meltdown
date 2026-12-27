@@ -323,7 +323,6 @@ export class CombatSystem {
     const s = this.ctx.state;
     const p = s.player;
     const eBullets = s.entities.enemyBullets;
-    const fx = this.ctx.fx;
 
     const coins = [];
     for (let i = eBullets.length - 1; i >= 0; i--) {
@@ -332,8 +331,14 @@ export class CombatSystem {
       eBullets.splice(i, 1);
       coins.push(b.coin);
     }
+    if (coins.length) this.catchCoins(coins);
+    return coins.length > 0;
+  }
+
+  catchCoins(coins) {
+    const { state: s, fx } = this.ctx;
+    const p = s.player;
     const caught = coins.length;
-    if (caught === 0) return false;
     if (coins.includes("gem")) this.grantBubble();
     if (coins.includes("ice")) this.freeze();
 
@@ -350,7 +355,6 @@ export class CombatSystem {
     this.fireThunder(p.y);
     p.parryBubbleProgress += caught;
     if (p.parryBubbleProgress >= 3) this.grantBubble();
-    return true;
   }
 
   grantBubble() {
@@ -1055,6 +1059,7 @@ export class CombatSystem {
       }
 
       b.x += b.vx * dt;
+      if (b.pull) b.vx += b.pull * dt;
       if (b.waveAmp) {
         b.wavePhase += dt * b.waveFreq;
         b.y = b.baseY + Math.sin(b.wavePhase) * b.waveAmp;

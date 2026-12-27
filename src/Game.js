@@ -516,6 +516,7 @@ export class Game {
     if (this.state.phase !== "PLAYING") return;
     this.state.ui.paused = paused;
     if (paused) this.state.player.holding = false;
+    else if (this.input.down.size) this.smash.hold(true);
     this.sfx.setCalm(paused);
   }
 

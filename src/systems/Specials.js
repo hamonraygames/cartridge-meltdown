@@ -487,7 +487,6 @@ export const MOVES = {
     e.y = e.slotY + Math.sin(e.phase * 0.5) * 18;
     e.wait = (e.wait ?? 0.9 + e.phase * 0.5) - dt;
     if (e.fist) {
-      e.fist.vx += 600 * dt;
       const i = enemyBullets.indexOf(e.fist);
       if (i < 0 || e.fist.x > e.x - 20) {
         if (i >= 0) enemyBullets.splice(i, 1);
@@ -503,7 +502,7 @@ export const MOVES = {
     }
     e.closed = !e.fist && e.wait > 0.5 && s.combat.freeze <= 0;
     if (e.fist || e.wait > 0) return;
-    const fist = { x: e.x - 40, y: e.y, vx: -790, vy: 0, r: 16, model: "fist", still: true };
+    const fist = { x: e.x - 40, y: e.y, vx: -790, vy: 0, r: 16, model: "fist", still: true, pull: 600 };
     e.ready = false;
     e.wait = 1;
     if (combat.addEnemyBullet(fist)) e.fist = fist;
@@ -514,8 +513,8 @@ export const MOVES = {
   // Every hit sets it swinging. At the end of a swing it loses some stuffing.
   punchbag(e, dt, { combat, sfx }) {
     e.bowls = 8;
-    e.swing ??= -0.5;
-    e.push ??= 0;
+    e.swing ??= 0;
+    e.push ??= -1.3;
     if (e.hp < (e.lastHp ?? e.hp)) {
       e.push += 0.9;
       sfx.bowl(1);

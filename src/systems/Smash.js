@@ -5,6 +5,7 @@ import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, isEnemyVulnerable } from "..
 
 export const CHARGE = { wait: 0.2, time: 0.55, perfect: 0.24, longest: 1.8 }; // seconds
 const SPEED = 2300;
+export const LESSONS = 3; // smashes before the hints stop
 const REST = 0.5; // seconds between two smashes
 export const SLOWED = 0.45; // how fast the ship still moves while it charges
 const JUGGLES = 5;
@@ -32,14 +33,15 @@ export class Smash {
   hold(down) {
     const { state: s } = this.ctx;
     const p = s.player;
+    const playing = s.phase === "PLAYING" && !s.ui.paused && !s.combat.rescue && !s.memes.cut;
     if (!down) {
-      if (p.charge >= 0.4) this.launch(p.charge >= 1 && p.held - CHARGE.wait - CHARGE.time <= CHARGE.perfect);
+      if (playing && p.charge >= 0.4) this.launch(p.charge >= 1 && p.held - CHARGE.wait - CHARGE.time <= CHARGE.perfect);
       if (p.holding) this.ctx.tricks.onRelease();
       p.holding = false;
       p.held = p.charge = 0;
       return;
     }
-    if (s.phase !== "PLAYING" || s.ui.paused || s.combat.rescue || s.memes.cut) return;
+    if (!playing) return;
     p.holding = true;
     p.held = 0;
   }
@@ -77,7 +79,7 @@ export class Smash {
     p.dash = { form, tier: p.tier, perfect, out: true, hits: 0, met: new Set(), nextTrail: p.x + 120, damage: (perfect ? 34 : 22) + p.tier * 6 };
     p.recoilX = 0;
     s.run.smashes++;
-    if (!s.meta.data.counts.smashes) game.count("smashes");
+    if ((s.meta.data.counts.smashes || 0) < LESSONS) game.count("smashes");
     sfx.smashGo(perfect);
     fx.triggerShake(0.12, perfect ? 9 : 5);
     fx.spawnRing(p.x, p.y, 14, perfect ? 150 : 90, perfect ? "#ffe047" : "#ffffff", 0.3);
@@ -132,15 +134,21 @@ export class Smash {
     }
     for (const t of s.entities.tumblers) if (touches(t.x, t.y, t.r)) this.keepUp(t);
 
-    // Spikes go back where they came from.
+    // Spikes go back where they came from, gold ones count as flipped.
+    const coins = [];
     const spikes = s.entities.enemyBullets;
     for (let i = spikes.length - 1; i >= 0; i--) {
       const b = spikes[i];
       if (!touches(b.x, b.y, b.r)) continue;
       spikes.splice(i, 1);
+      if (b.isParryOrb) {
+        coins.push(b.coin);
+        continue;
+      }
       combat.addPlayerBullet(b.x, b.y, 950, (b.y - p.y) * 5, 7 + dash.tier * 1.5, 9, "#ffe047", "blast", true, 3);
       fx.spawnParticles(b.x, b.y, "#ffe047", 5, 200);
     }
+    if (coins.length) combat.catchCoins(coins);
 
     const { boss } = s.encounter;
     if (!boss || boss.dying || dash.met.has(boss) || boss.x > GAME_W - 60) return;

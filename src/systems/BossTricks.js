@@ -199,6 +199,7 @@ export class BossTricks {
     if (boss.bossType !== "perfect_circle" || boss.broken) return false;
     const { state: s, fx, sfx, game } = this.ctx;
     boss.hp = 1;
+    boss.dizzy = false;
     if (boss.trick?.kind === "mash") return true; // shots that were still in the air
     boss.trick = { kind: "mash", steers: true, taps: 0, need: MASH_TAPS, left: MASH_TIME };
     s.player.overdriveTimer = 0;

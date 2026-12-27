@@ -41,6 +41,7 @@ export class InputController {
     this.onPause = handlers.onPause;
     this.onToggleOverlay = handlers.onToggleOverlay || null;
     this.debugEnabled = !!handlers.debugEnabled;
+    this.down = new Set(); // keys and fingers
 
     // Window-wide: the playfield is letterboxed inside the 3D world.
     window.addEventListener("pointerdown", (e) => {
@@ -49,13 +50,18 @@ export class InputController {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       window.focus(); // on itch.io the game sits in a frame, which gets no keys until it has focus
-      this.onHold(true);
+      if (e.isPrimary) this.down.clear(); // no other finger is down
+      this.press(e.pointerId);
       this.onTap(e);
     });
-    window.addEventListener("pointerup", () => this.onHold(false));
-    window.addEventListener("pointercancel", () => this.onHold(false));
+    window.addEventListener("pointerup", (e) => this.release(e.pointerId));
+    window.addEventListener("pointercancel", (e) => this.release(e.pointerId));
+    window.addEventListener("blur", () => {
+      this.down.clear();
+      this.onHold(false);
+    });
     window.addEventListener("keyup", (e) => {
-      if (FLIP_KEYS.has(e.code)) this.onHold(false);
+      if (FLIP_KEYS.has(e.code)) this.release(e.code);
     });
 
     // Right-click over the game shouldn't pop a menu mid-boss-fight.
@@ -67,7 +73,7 @@ export class InputController {
       if (FLIP_KEYS.has(e.code)) {
         e.preventDefault();
         if (e.repeat) return;
-        this.onHold(true);
+        this.press(e.code);
         this.onTap();
       } else if (e.code === "KeyP" || e.code === "Escape") {
         if (!e.repeat) this.onPause();
@@ -77,5 +83,14 @@ export class InputController {
         this.onToggleMute();
       }
     });
+  }
+  press(id) {
+    this.down.add(id);
+    this.onHold(true);
+  }
+
+  // Only the last one up counts.
+  release(id) {
+    if (this.down.delete(id) && !this.down.size) this.onHold(false);
   }
 }

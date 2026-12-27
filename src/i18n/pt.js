@@ -650,7 +650,7 @@ export default {
   "Beat Overlord Omelet": "Vença o Supremo Omelete",
   "Jabs": "Jabinho",
   "Southpaw": "Canhoto",
-  "Mr. Punchbag": "Seu Saco",
+  "Mr. Punchbag": "Sr. Pancada",
   "Dumb Bill": "Halterildo",
   "The Ref": "O Juiz",
   "Big Pecks": "Zé Peitoral",
