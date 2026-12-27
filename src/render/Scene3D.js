@@ -147,6 +147,9 @@ const FIT = {
   sandwich: { head: 0.8, belt: [0, -0.72, 0.92] }
 };
 
+// The dart is small, so its hair and glasses are too.
+const wornSize = (sides, body) => (!body && sides === 1 ? 0.78 : 1);
+
 const pulse = (t, every, long) => { const k = (t % every) / long; return k < 1 ? k * k * (3 - 2 * k) : 0; };
 // How each character fidgets. wave moves its loose parts, also in play; the rest is for the title and the wardrobe.
 const FIDGETS = {
@@ -1231,7 +1234,7 @@ export class Scene3D {
 
     const base = body || `hero_${sides}`;
     const [x, up, wide] = FIT[body || sides].belt;
-    const small = !body && sides === 1 ? 0.78 : 1;
+    const small = wornSize(sides, body);
     const topless = costume || hat || hair ? ["top"] : [];
     const pieces = [[base, [0, 0, 0], [1, 1, 1], topless]];
     if (body) pieces.push([`corners_${sides}`, [0, 0, 0], [1.1, 1.1, 1]]);
@@ -1297,10 +1300,10 @@ export class Scene3D {
     const hat = costume || outfit.hat;
     if (!hat || !library.has(hat)) return;
     const cloth = hat === "headband" || hat === "hood";
-    const lift = costume || !this.looks.ready ? 0 : itemById(outfit.hair)?.lift || 0;
+    const lift = costume || !this.looks.ready ? 0 : (itemById(outfit.hair)?.lift || 0) * wornSize(sides, body);
     const up = cloth ? 0 : ((FIT[body || sides].head + lift + (hatSize - 1) * 0.5) * sy + Math.max(-0.06, lag)) * scale;
     const hop = Math.min(1, hatHop);
-    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, cloth ? scale : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
+    const item = this.model(hat, x + Math.sin(rot) * up, y - Math.cos(rot) * up - Math.sin(hop * Math.PI) * scale * 3, z, cloth ? scale * (hat === "hood" && body ? 1.25 : 1) : scale * hatSize, cloth ? options : { rot: rot - 0.1 + lagTilt + hop * Math.PI * 2, yaw: options.yaw, mode });
     if (cloth) item.wings.forEach((tail, i) => { tail.rotation.z = 0.1 + Math.sin(this.time * 17 + i * 1.8) * 0.28; });
     if (hat === "hat_propeller") for (const wing of item.wings) wing.rotation.y = this.time * 16;
   }
@@ -1344,7 +1347,7 @@ export class Scene3D {
     const spot = this.palSpot ||= { y };
     spot.y = Math.abs(spot.y - y) > scale * 5 ? y : spot.y + (y - spot.y) * (held ? 0.5 : 0.13);
     const size = scale * (id === "pal_yoyo" ? 0.34 : 0.56);
-    const px = x + dx * scale;
+    const px = Math.max(36, x + dx * scale); // beside the score card there is little room
     const py = (id === "pal_yoyo" ? y + (0.9 + Math.abs(Math.sin(t * 3)) * 1.1) * scale : spot.y + dy * scale) + Math.sin(t * 2.6) * scale * (held ? 0.03 : 0.1);
     const lean = Math.max(-0.5, Math.min(0.5, (y - spot.y) / scale * 0.3));
     const { wings, flaps } = this.model(id, px, py, held ? 24 : -14, size, { yaw: 0.25, rot: (id === "pal_yoyo" ? t * 9 : id === "pal_umbrella" ? -0.9 : Math.sin(t * 2) * 0.12) + lean, mode });
