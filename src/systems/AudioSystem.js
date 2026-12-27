@@ -629,6 +629,40 @@ export class SoundFX {
     this.tone(70, 1.1, "sawtooth", 0.14, 34, 0.2);
   }
 
+  // Smash: winds up, clicks into place, then hits.
+  chargeTick(k) {
+    this.tone(140 + k * 420, 0.09, "sawtooth", 0.05 + k * 0.05, 180 + k * 520);
+  }
+
+  chargeFull() {
+    this.tone(1320, 0.18, "triangle", 0.2);
+    this.tone(1980, 0.24, "triangle", 0.14, null, 0.05);
+  }
+
+  smashGo(perfect) {
+    this.noise(0.26, 0.4, 700, "bandpass", 5200);
+    this.speak(perfect ? 330 : 260, 0.24, "ah", 0.24, perfect ? 760 : 420);
+    if (perfect) this.tone(this.note(7), 0.3, "square", 0.07, this.note(12));
+  }
+
+  smashHit(n) {
+    this.noise(0.12, 0.6, 1500 + n * 260, "lowpass", 140);
+    this.tone(190 + n * 28, 0.2, "sine", 0.5, 42);
+    this.noise(0.05, 0.36, 3600, "bandpass", 1200);
+    if (n) this.tone(this.note(n * 2, 24), 0.14, "square", 0.06);
+  }
+
+  juggle(n) {
+    this.tone(this.note(n * 2), 0.16, "triangle", 0.2, this.note(n * 2 + 2));
+    this.noise(0.05, 0.24, 1800 + n * 300, "bandpass");
+  }
+
+  dizzyBoss() {
+    this.bigBoom(2);
+    [7, 9, 7, 9, 5].forEach((n, i) => this.tone(this.note(n, 36), 0.16, "triangle", 0.13, null, 0.15 + i * 0.11));
+    this.voice(this.note(4, 0), 0.9, "oh", 0.3, this.note(-2, 0), 0.05);
+  }
+
   shatter() {
     this.noise(0.5, 0.36, 5200, "highpass", 1800);
     [12, 9, 7, 3].forEach((n, i) => this.tone(this.note(n, 36), 0.35, "triangle", 0.09, null, i * 0.05));

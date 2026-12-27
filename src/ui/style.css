@@ -292,6 +292,9 @@ html, body {
 #hand, #keys, #steps, #skipBtn { position: absolute; display: none; }
 [data-tutorial] #hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
 #hand img { width: 100%; rotate: -20deg; filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); animation: tap 0.75s ease-in-out infinite; }
+#hand.press img { animation: hold 1.5s ease-in-out infinite; }
+#hand.press b { animation: none; opacity: 0; }
+@keyframes hold { 0%, 78%, 100% { translate: 0 0; scale: 1; } 14%, 66% { translate: 0 8%; scale: 0.84; } }
 #hand b { position: absolute; left: 4%; top: -10%; width: 46%; aspect-ratio: 1; border: calc(4 * var(--u)) solid #fff; border-radius: 50%; animation: ripple 0.75s ease-out infinite; }
 [data-tutorial] #keys.show { display: flex; align-items: center; gap: calc(14 * var(--u)); left: calc(345 * var(--u)); top: calc((var(--y) + 18) * var(--u)); }
 @media (pointer: coarse) { [data-tutorial] #keys.show { display: none; } }

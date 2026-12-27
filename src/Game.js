@@ -39,6 +39,7 @@ import { EncounterSystem } from "./systems/EncounterSystem.js";
 import { PickupSystem } from "./systems/PickupSystem.js";
 import { Costumes } from "./systems/Costumes.js";
 import { Regional } from "./systems/Regional.js";
+import { Smash } from "./systems/Smash.js";
 import { BossTricks } from "./systems/BossTricks.js";
 import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
@@ -106,7 +107,8 @@ function createGameState() {
       dodgeRipples: [],
       grazeArcs: [],
       rewards: [],
-      popups: []
+      popups: [],
+      impacts: [] // comic stars where a smash lands
     },
 
     run: {
@@ -118,6 +120,10 @@ function createGameState() {
       doors: 0,
       giants: 0,
       strikes: 0,
+      smashes: 0, // punches thrown
+      smashed: 0, // birds knocked out by them
+      dizzied: 0, // bosses that saw stars
+      bestJuggle: 0,
       busted: 0,
       letters: 0, // of S-H-A-P-E
       words: 0,
@@ -250,6 +256,7 @@ export class Game {
     this.machine = new CapsuleMachine(gameCtx);
     this.costumes = new Costumes(gameCtx);
     this.regional = new Regional(gameCtx);
+    this.smash = new Smash(gameCtx);
     this.tutorial = new Tutorial(gameCtx);
     this.funny = new Funny(gameCtx);
     gameCtx.fx = this.fx;
@@ -260,6 +267,7 @@ export class Game {
     gameCtx.flock = this.flock = new FlockGames(gameCtx);
     gameCtx.costumes = this.costumes;
     gameCtx.regional = this.regional;
+    gameCtx.smash = this.smash;
     gameCtx.memes = this.memes = new Memes(gameCtx);
 
     // --- persistence + share button ---
@@ -295,6 +303,7 @@ export class Game {
     // --- input ---
     this.input = new InputController(canvas, {
       onTap: (e) => this.onTap(e),
+      onHold: (down) => this.smash.hold(down),
       onToggleMute: () => this.toggleMute(),
       onPause: () => this.back() || this.setPaused(false),
       onToggleOverlay: () => this.toggleDebugOverlay(),
@@ -506,6 +515,7 @@ export class Game {
   setPaused(paused) {
     if (this.state.phase !== "PLAYING") return;
     this.state.ui.paused = paused;
+    if (paused) this.state.player.holding = false;
     this.sfx.setCalm(paused);
   }
 
@@ -549,6 +559,7 @@ export class Game {
     s.effects.grazeArcs.length = 0;
     s.effects.rewards.length = 0;
     s.effects.popups.length = 0;
+    s.effects.impacts.length = 0;
     s.encounter.activeFormations.clear();
     s.encounter.boss = null;
     s.encounter.doors = null;
@@ -579,6 +590,10 @@ export class Game {
     s.run.doors = 0;
     s.run.giants = 0;
     s.run.strikes = 0;
+    s.run.smashes = 0;
+    s.run.smashed = 0;
+    s.run.dizzied = 0;
+    s.run.bestJuggle = 0;
     s.run.busted = 0;
     s.run.letters = 0;
     s.run.words = 0;

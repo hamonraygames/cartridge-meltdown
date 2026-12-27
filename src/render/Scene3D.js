@@ -1148,10 +1148,11 @@ export class Scene3D {
   player(state) {
     const p = state.player;
     const { sides, color } = SHAPE_TIERS[p.tier];
-    const px = p.x - p.recoilX;
+    const px = p.x - p.recoilX + (p.charge ? Math.sin(this.time * 90) * p.charge * 2.5 - p.charge * 14 : 0);
     const aim = getEdgeAimTilt(p);
     // A costume is worth a closer look.
-    const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1);
+    const punch = p.dash ? this.punch(p, px) : { size: 1 + p.charge * 0.35 };
+    const r = p.visualR * (1 + p.giant * 3.2) * (p.weapon?.head && p.giant < 0.05 ? 1.3 : 1) * punch.size;
     const boost = p.overdriveTimer > 0;
     const outfit = outfitOf(state);
     const trail = this.trail(outfit);
@@ -1166,9 +1167,9 @@ export class Scene3D {
     // After a hit or with full armour gone, the white ring turns into a warning.
     const danger = p.tier === 0 && !p.hasBubble;
     const cramped = p.giant < 0.05;
-    const ringed = cramped && !p.weapon?.head; // a costume has its timer ring
+    const ringed = cramped && !p.weapon?.head && !p.dash; // a costume has its timer ring
     if (ringed) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
-    if (ringed || (cramped && danger)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
+    if (ringed || (cramped && danger && !p.dash)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
 
     if (p.invuln > 0 && !state.memes.cut && Math.floor(p.invuln * 18) % 2 === 0) return;
 
@@ -1188,8 +1189,9 @@ export class Scene3D {
     const pop = 1 + p.flipAnim * 0.14;
     this.hero(sides, px, p.y, 5, r * 1.25, outfit, {
       costume: p.weapon?.head, face: p.weapon?.face, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
-      sx: pop * (1 - p.squash) * (1 + p.full * 0.1), sy: pop * (1 + p.squash), rot: aim * 0.65 + p.dir * 0.14 + (p.tilt || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
-      yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2,
+      sx: pop * (1 - p.squash) * (1 + p.full * 0.1) * (punch.sx || 1 - p.charge * 0.28), sy: pop * (1 + p.squash) * (punch.sy || 1 + p.charge * 0.16),
+      rot: aim * 0.65 + p.dir * 0.14 * (1 - p.charge) + (p.tilt || 0) + (punch.rot || 0), lag: p.hat.squash, lagTilt: p.hat.tilt,
+      yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2 + (punch.pitch || 0),
       mode: state.feedback.rgbGlitchTimer > 0 && !state.memes.cut ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
     if (p.weapon?.held) this.arms(p, px, r * 1.25);
@@ -1215,6 +1217,37 @@ export class Scene3D {
       this.put(GEO.ball, "#dff8ff", px, p.y, 5, br, br, br, { glow: 0.2, opacity: 0.1 });
       this.batch.ring.add("#5fe0ff", px, p.y, 38, br * 1.04);
       this.batch.shot.add("#ffffff", px - br * 0.5, p.y - br * 0.62, 40, 11, 5, -0.7);
+    }
+  }
+
+  // How each shape looks while it punches: see FORMS in Smash.js.
+  punch({ dash, tier, y }, x) {
+    const { halo, shot, shards } = this.batch;
+    const t = this.time;
+    const { color } = SHAPE_TIERS[dash.tier];
+    if (!dash.out) return dash.form.returns ? { size: 1.9, rot: t * 38 } : { size: 1.25, rot: -Math.sin(t * 20) * 0.2 };
+    halo.add(dash.perfect ? "#ffe047" : color, x, y, -20, 130);
+    for (let i = 0; i < 9; i++) {
+      const dy = (i - 4) * dash.form.reach * 0.24;
+      const long = 70 + ((i * 53) % 90);
+      shot.add(i % 3 ? "#ffffff" : dash.perfect ? "#ffe047" : color, x - 50 - long, y + dy, -10, long, 7 - Math.abs(i - 4));
+    }
+    switch (dash.tier) {
+      case 0: return { size: 1.5, sx: 1.5, sy: 0.8 };
+      case 1: // a drill, with its thread running back
+        for (let i = 0; i < 6; i++) shot.add("#ffffff", x + 34 - i * 14, y + Math.sin(t * 60 + i) * (6 + i * 4), 44, 9 + i * 2, 4, 1.2);
+        return { size: 1.8, sx: 1.35, sy: 0.85, pitch: t * 34 };
+      case 2: return { size: 2.3, rot: t * 16 };
+      case 3: return { size: 2, rot: -0.9 + (x / GAME_W) * 7 };
+      case 4:
+        for (let i = 0; i < 10; i++) {
+          const a = t * 30 + (i / 10) * Math.PI * 2;
+          shards.add("#f4f0ff", x + Math.cos(a) * 48, y + Math.sin(a) * 48, 20, 13, 13, a);
+        }
+        return { size: 1.9, rot: t * 38 };
+      default:
+        for (let i = 0; i < 6; i++) halo.add(i % 2 ? "#ffb12e" : "#ff5a3c", x - 30 - i * 34, y + Math.sin(t * 30 + i * 2) * 9, -14, 74 - i * 9);
+        return { size: 2.1, rot: t * 22 };
     }
   }
 

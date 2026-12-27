@@ -54,11 +54,19 @@ function rate(game, plan, horizon) {
   return score;
 }
 
+// Whether staying on this course for a while is safe, and somebody stands on the row.
+function maySmash(game) {
+  const { player: p, entities, encounter: { boss } } = game.state;
+  if (game.smash.busy || p.dash || rate(game, [], 0.9) < -50) return false;
+  const y = shipY(game, [], 0.4);
+  return (boss && Math.abs(boss.y - y) < boss.r) || entities.enemies.some((e) => e.stage === "HOLD" && Math.abs(e.y - y) < 40);
+}
+
 const BOTS = {
   beat: { every: 20 },
   novice: { think: 16, horizon: 0.45, lapse: 0.5, rescue: 0.2 },
-  casual: { think: 13, horizon: 0.62, lapse: 0.3, rescue: 0.4 },
-  good: { think: 5, horizon: 1.0, lapse: 0.03, rescue: 0.85 }
+  casual: { think: 13, horizon: 0.62, lapse: 0.3, rescue: 0.4, smash: 0.1, late: 0.2 },
+  good: { think: 5, horizon: 1.0, lapse: 0.03, rescue: 0.85, smash: 0.12, late: 0.05 }
 };
 
 function play(bot, limit, middle) {
@@ -68,7 +76,7 @@ function play(bot, limit, middle) {
   if (middle) director.nextWorlds = () => Array(2).fill([...middle, 3, 0][director.stage]);
   game.startRun();
   const log = { sec: 0, giants: 0, hits: 0, quiet: 0, marks: [] };
-  let frames = 0, planned = null, wasGiant = false, tier = s.player.tier, bossAt = null, world = -1;
+  let frames = 0, letGo = 0, planned = null, wasGiant = false, tier = s.player.tier, bossAt = null, world = -1;
   while (s.phase === "PLAYING" && frames < limit * 60 && !game.director.loopCount) {
     tick();
     if (s.combat.rescue) {
@@ -89,6 +97,12 @@ function play(bot, limit, middle) {
       else if (t.kind === "tower" && t.lean * t.push > (slip ? 0.6 : 0.3) && frames % 6 === 0) game.onTap();
       else if (t.kind === "whirl" && !t.tapped && t.since > 0.45 && frames % 10 === 0 && (t.angle === Math.PI) !== (slip && Math.random() < 0.3)) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
+    } else if (s.player.holding) {
+      if (s.player.held > letGo) game.smash.hold(false);
+    } else if (bot.smash && frames % bot.think === 0 && Math.random() < bot.smash && maySmash(game)) {
+      game.smash.hold(true);
+      game.onTap();
+      letGo = 0.8 + (Math.random() - 0.3) * bot.late * 2;
     } else if (frames % bot.think === 0) {
       planned = null;
       if (Math.random() >= bot.lapse) {
@@ -116,7 +130,7 @@ function play(bot, limit, middle) {
   }
   const beaten = game.director.loopCount > 0;
   return { ...log, sec: Math.round(frames / 60), beaten, world: beaten ? 5 : director.stage + 1, beat: s.encounter.beatIndex, score: Math.round(s.run.score),
-    fruit: s.run.fruit, doors: s.run.doors, coins: s.run.perfectFlips, rescues: s.run.rescues, quiet: Math.round((log.quiet / frames) * 100) };
+    fruit: s.run.fruit, doors: s.run.doors, coins: s.run.perfectFlips, smashes: s.run.smashes, dizzy: s.run.dizzied, juggle: s.run.bestJuggle, rescues: s.run.rescues, quiet: Math.round((log.quiet / frames) * 100) };
 }
 
 const runs = Number(process.argv[2] || 20);
@@ -128,6 +142,6 @@ for (const [name, bot] of Object.entries(BOTS)) {
   const mid = (key) => all.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(runs / 2)];
   const worlds = [1, 2, 3, 4, 5].map((w) => all.filter((r) => r.world === w).length);
   console.log(`${name.padEnd(7)} ended in world ${worlds.slice(0, 4).join("/")}, beat the game ${worlds[4]}/${runs} | median ${mid("sec")}s, score ${mid("score")}, ` +
-    `hits ${mid("hits")}, giants ${mid("giants")}, coins ${mid("coins")}, fruit ${mid("fruit")}, doors ${mid("doors")}, saves ${mid("rescues")}, quiet ${mid("quiet")}%`);
+    `hits ${mid("hits")}, giants ${mid("giants")}, coins ${mid("coins")}, fruit ${mid("fruit")}, doors ${mid("doors")}, saves ${mid("rescues")}, smashes ${mid("smashes")}, dizzy ${mid("dizzy")}, juggle ${mid("juggle")}, quiet ${mid("quiet")}%`);
   if (process.argv.includes("-v")) console.log(all[0].marks.join(" "));
 }

@@ -32,6 +32,7 @@ import {
   FREEZE_TIME,
   random
 } from "../config.js";
+import { SLOWED } from "./Smash.js";
 
 export const GIANT_TIME = 4.6;
 const REGROW = [20, 15, 11]; // seconds until a lost shield is back
@@ -89,6 +90,11 @@ export function createPlayer() {
     kunai: [], // stuck in someone, about to burst
     props: [], // see Regional.js
     boasts: 0,
+    holding: false, // the button is down: see Smash.js
+    held: 0,
+    charge: 0, // 0..1
+    dash: null, // set while the ship is off its rail
+    smashRest: 0,
     cracks: 0,
     beats: 0,
     tahdig: { left: 0, bites: 0 }, // seconds and hits left of a crisp shield
@@ -151,12 +157,17 @@ export class CombatSystem {
     this.ctx.costumes.update(dt);
     this.ctx.regional.update(dt);
     p.recoilX *= Math.pow(0.001, rawStep);
-    if (s.encounter.boss?.trick?.steers) return; // BossTricks steers
+    if (s.encounter.boss?.trick?.steers) { // BossTricks steers
+      p.dash = null;
+      p.charge = 0;
+      return;
+    }
 
     p.trail.push({ x: p.x - p.recoilX, y: p.y, dir: p.dir });
     if (p.trail.length > 7) p.trail.shift();
 
-    p.y += p.dir * this.ctx.director.playerSpeed * dt;
+    if (this.ctx.smash.update(dt)) return;
+    p.y += p.dir * this.ctx.director.playerSpeed * (p.charge ? SLOWED : 1) * dt;
     this.updateGiant(dt);
 
     p.hurtR = 9.5 * 0.82 ** this.perk("tiny");
@@ -437,7 +448,7 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
-    if (p.invuln > 0 || p.overdriveTimer > 0 || s.combat.rescue || s.memes.cut) return;
+    if (p.invuln > 0 || p.overdriveTimer > 0 || p.dash || s.combat.rescue || s.memes.cut) return;
 
     if (s.tutorial) {
       s.tutorial.hit = true;
@@ -542,7 +553,7 @@ export class CombatSystem {
     // Heads home while there is still time to be invincible.
     const charging = p.overdriveTimer > 0.8;
     p.giant += ((charging ? 1 : 0) - p.giant) * Math.min(1, dt * (charging ? 5 : 6));
-    p.x += ((charging ? GIANT_X : PLAYER_X) - p.x) * Math.min(1, dt * (charging ? 1.7 : 5));
+    if (!p.dash) p.x += ((charging ? GIANT_X : PLAYER_X) - p.x) * Math.min(1, dt * (charging ? 1.7 : 5));
     if (!on) {
       if (p.giant < 0.01) p.giant = 0;
       return;

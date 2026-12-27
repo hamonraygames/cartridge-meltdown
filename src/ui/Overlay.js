@@ -208,7 +208,9 @@ export class Overlay {
 
   // A hand taps beside the ship whenever the game is waiting for you.
   practice(t, p) {
-    const asking = t.frozen || t.step === 0 || (t.step === 2 && t.spawned);
+    const holding = t.step === 4 && t.spawned && !t.tapped;
+    const asking = t.frozen || t.step === 0 || (t.step === 2 && t.spawned) || holding;
+    $("hand").classList.toggle("press", holding);
     $("hand").classList.toggle("show", asking);
     $("keys").classList.toggle("show", asking);
     if (asking) {

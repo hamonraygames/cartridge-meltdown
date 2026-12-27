@@ -21,6 +21,7 @@ import {
 } from "../config.js";
 import { PUMP } from "../systems/BossTricks.js";
 import { RESCUE_WINDOW } from "../systems/CombatSystem.js";
+import { CHARGE, FORMS } from "../systems/Smash.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { t as say, FONT, isRightToLeft } from "../i18n.js";
 import { Scene3D } from "./Scene3D.js";
@@ -203,8 +204,11 @@ export class Renderer {
       ctx.restore();
     }
 
+    for (const hit of state.effects.impacts) this.drawImpact(hit);
+
     // 7. Player heat pips & direction arrow
     if (state.phase === "PLAYING") {
+      this.drawCharge(state);
       this.drawPlayer(state);
     }
 
@@ -652,7 +656,7 @@ export class Renderer {
     const ctx = this.ctx;
     const p = state.player;
     const px = p.x - p.recoilX;
-    if (p.giant > 0.05) return;
+    if (p.giant > 0.05 || p.dash) return;
 
     if (p.weapon) {
       ctx.lineWidth = 5;
@@ -685,6 +689,58 @@ export class Renderer {
     ctx.lineTo(px + 5, arrowY);
     ctx.closePath();
     ctx.fill();
+  }
+
+  // The row you will punch, and a ring that fills. Let go while it is gold.
+  drawCharge({ player: p, tutorial, meta, encounter: { boss } }) {
+    if (boss?.dizzy && !p.dash) this.word("SMASH IT!", boss.x, boss.y + boss.r + 46, 36 + Math.sin(performance.now() * 0.012) * 3, "#ffe047");
+    if (!p.charge) return;
+    const ctx = this.ctx;
+    const { reach } = FORMS[p.tier];
+    const late = p.held - CHARGE.wait - CHARGE.time;
+    const now = late >= 0 && late <= CHARGE.perfect;
+    const color = now ? "#ffe047" : p.charge < 0.4 ? "#ffffff" : "#7dffa5";
+    ctx.save();
+    const glow = ctx.createLinearGradient(p.x, 0, GAME_W, 0);
+    glow.addColorStop(0, now ? "rgba(255, 224, 71, 0.55)" : "rgba(255, 255, 255, 0.34)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = glow;
+    const half = reach * (0.25 + p.charge * 0.75);
+    ctx.fillRect(p.x, p.y - half, GAME_W, half * 2);
+    ctx.lineCap = "round";
+    for (const [width, stroke, k] of [[15, "#2b1650", 1], [9, color, p.charge]]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = stroke;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const learning = tutorial || (meta.data.counts.smashes || 0) < 3;
+    if (now || (learning && p.charge === 1)) this.word("LET GO!", p.x, p.y - 74, 34, "#ffe047");
+    else if (learning) this.word("HOLD…", p.x, p.y - 74, 28, "#ffffff");
+  }
+
+  drawImpact({ x, y, size, color, rot, life, maxLife }) {
+    const ctx = this.ctx;
+    const k = life / maxLife;
+    const r = size * (1.5 - k * 0.7);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, k * 2.4);
+    ctx.beginPath();
+    for (let i = 0; i < 22; i++) {
+      const a = rot + (i / 22) * Math.PI * 2;
+      const d = i % 2 ? r * 0.52 : r * (0.82 + ((i * 7) % 5) * 0.07);
+      ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#2b1650";
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
   }
 
   /** Debug-only Evil Genius telemetry. Unreachable in release builds. */

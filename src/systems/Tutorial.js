@@ -24,7 +24,7 @@ export function setTutorialDone(done) {
   }
 }
 
-// steps: 0 flip, 1 dodge a spike, 2 shoot a dodo, 3 flip into gold, 4 finish
+// steps: 0 flip, 1 dodge a spike, 2 shoot a dodo, 3 flip into gold, 4 hold and smash, 5 finish
 export const createTutorial = () => ({ step: 0, flips: 0, frozen: false, tapped: false, hit: false, spawned: false, wait: 0 });
 
 export class Tutorial {
@@ -114,6 +114,19 @@ export class Tutorial {
         this.next();
       } else {
         Object.assign(t, { spawned: false, tapped: false, hit: false });
+      }
+    } else if (t.step === 4) {
+      // They stand on your row, and shots do nothing.
+      if (!t.spawned && !enemies.length) for (const x of [600, 690, 780]) this.dodo(x, 30, GAME_W + x - 560);
+      t.spawned = true;
+      if (p.dash) t.tapped = true;
+      else if (!t.tapped) for (const e of enemies) {
+        e.hp = e.maxHp;
+        e.y += (p.y - e.y) * Math.min(1, dt * 10);
+      }
+      if (t.tapped && !p.dash) {
+        if (enemies.length) for (const e of enemies.splice(0)) this.ctx.fx.spawnParticles(e.x, e.y, "#ffffff", 12, 200);
+        this.next();
       }
     } else if (t.wait > 1.8) {
       setTutorialDone(true);

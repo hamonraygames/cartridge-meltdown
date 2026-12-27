@@ -196,6 +196,13 @@ export class EffectsSystem {
     popups.push({ x, y, text, color, size, life, maxLife: life });
   }
 
+  // A comic-book star where a punch lands.
+  spawnImpact(x, y, size, color) {
+    const { impacts } = this.ctx.state.effects;
+    if (impacts.length >= 12) impacts.shift();
+    impacts.push({ x, y, size, color, rot: Math.random() * 6, life: 0.26, maxLife: 0.26 });
+  }
+
   spawnDodgeRipple(x, y, dir, isWall = false) {
     const ripples = this.ctx.state.effects.dodgeRipples;
     if (ripples.length >= MAX_DODGE_RIPPLES) ripples.shift();
@@ -243,6 +250,9 @@ export class EffectsSystem {
       p.life -= dt;
       p.y -= dt * 34;
       if (p.life <= 0) fx.popups.splice(i, 1);
+    }
+    for (let i = fx.impacts.length - 1; i >= 0; i--) {
+      if ((fx.impacts[i].life -= dt) <= 0) fx.impacts.splice(i, 1);
     }
     for (let i = fx.particles.length - 1; i >= 0; i--) {
       const p = fx.particles[i];

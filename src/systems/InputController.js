@@ -28,6 +28,7 @@ export class InputController {
    * @param {HTMLCanvasElement} canvas
    * @param {Object} handlers
    * @param {() => void} handlers.onTap         primary flip/parry action
+   * @param {(down: boolean) => void} handlers.onHold  the button went down or up
    * @param {() => void} handlers.onToggleMute  S key
    * @param {() => void} handlers.onPause       P or Escape
    * @param {() => void} [handlers.onToggleOverlay] G key (debug builds only)
@@ -35,6 +36,7 @@ export class InputController {
    */
   constructor(canvas, handlers) {
     this.onTap = handlers.onTap;
+    this.onHold = handlers.onHold;
     this.onToggleMute = handlers.onToggleMute;
     this.onPause = handlers.onPause;
     this.onToggleOverlay = handlers.onToggleOverlay || null;
@@ -47,7 +49,13 @@ export class InputController {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       window.focus(); // on itch.io the game sits in a frame, which gets no keys until it has focus
+      this.onHold(true);
       this.onTap(e);
+    });
+    window.addEventListener("pointerup", () => this.onHold(false));
+    window.addEventListener("pointercancel", () => this.onHold(false));
+    window.addEventListener("keyup", (e) => {
+      if (FLIP_KEYS.has(e.code)) this.onHold(false);
     });
 
     // Right-click over the game shouldn't pop a menu mid-boss-fight.
@@ -58,7 +66,9 @@ export class InputController {
 
       if (FLIP_KEYS.has(e.code)) {
         e.preventDefault();
-        if (!e.repeat) this.onTap();
+        if (e.repeat) return;
+        this.onHold(true);
+        this.onTap();
       } else if (e.code === "KeyP" || e.code === "Escape") {
         if (!e.repeat) this.onPause();
       } else if (e.code === "KeyG") {

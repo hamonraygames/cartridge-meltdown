@@ -371,6 +371,7 @@ export class EncounterSystem {
     }
 
     this.addCast(cmd, makeEnemy);
+    if (!s.meta.data.counts.smashes && this.ctx.director.beatIndex % 2) this.ctx.game.toast("hero_3", "NEW: HOLD, THEN LET GO!", 0);
 
     if (spawned.length > 0) {
       // Register with the count that ACTUALLY spawned — never cmd count —
@@ -474,6 +475,7 @@ export class EncounterSystem {
     for (let i = tumblers.length - 1; i >= 0; i--) {
       const t = tumblers[i];
       t.age += dt;
+      this.ctx.smash.juggle(t, dt);
       t.vy += 900 * dt;
       t.x += t.vx * dt;
       t.y += t.vy * dt;
@@ -769,7 +771,7 @@ export class EncounterSystem {
           // The samurai leaves two halves.
           for (const half of e.cut ? [1, -1] : [0]) {
             const t = { archetype: e.archetype, tint: e.tint, half, x: e.x, y: e.y - half * 6, vx: vx + half * 60, vy: Math.max(-560, Math.min(460, vy - half * 190)), r: e.crate ? 22 : e.r,
-              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : e.slipped ? 5 : 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0 };
+              rot: 0, spin: (half || 1) * (6 + Math.random() * 9), hits: half ? 1 : e.slipped ? 5 : e.bowls || 2, power: 9 + s.player.tier * 1.5, chain: e.bowled || 0, age: 0, smashed: e.smashed };
             if (e.roped && s.player.weapon?.id === "cowboy") s.player.roped = t;
             else s.entities.tumblers.push(t);
           }
@@ -1011,6 +1013,7 @@ export class EncounterSystem {
       fx.spawnRing(boss.x, boss.y, boss.r * 0.6, boss.r + 140, "#ffe600", 0.45);
       fx.spawnParticles(boss.x, boss.y, "#ffe600", 30, 290);
       boss.beat = "SHOWTIME";
+      boss.dizzy = false;
       boss.beatTimer = 0.8;
       this.ctx.tricks.onPhaseBreak(boss);
     }
@@ -1020,7 +1023,7 @@ export class EncounterSystem {
 
     if (boss.x > boss.targetX) {
       boss.x -= 170 * dt;
-    } else if (!busy || boss.trick?.kind === "egg") {
+    } else if (!boss.dizzy && (!busy || boss.trick?.kind === "egg")) {
       if (boss.mid && MIDS[boss.bossType].move) {
         MIDS[boss.bossType].move(boss, dt, this.ctx);
       } else {
@@ -1060,6 +1063,7 @@ export class EncounterSystem {
         boss.beatTimer -= dt;
         if (boss.beatTimer <= 0) {
           boss.beat = "SHOWTIME";
+          boss.dizzy = false;
           boss.beatTimer = boss.phaseBroken ? 0.72 : 0.88;
           boss.patternIndex++;
         }
