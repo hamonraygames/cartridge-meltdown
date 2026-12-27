@@ -275,7 +275,7 @@ function merge(group) {
 }
 
 // In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
-const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry"];
+const BAREHEADED = ["santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze"];
 function dressUp(root) {
   const eyes = root.getObjectByName(`${root.name}__eyes`);
   if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
@@ -769,8 +769,9 @@ export class Scene3D {
     }
     if (item?.lid) {
       e.open = (e.open ?? 0) + ((e.closed ? 0 : 1) - (e.open ?? 0)) * 0.25;
-      item.lid.rotation.z = e.open * 0.55;
+      item.lid.rotation.z = e.archetype === "cuckoo" ? e.hand || 0 : e.open * 0.55;
     }
+    if (e.archetype === "snorer") item.eyes.visible = e.stage === "SWOOP";
     if (e.closed && (item?.head || item?.lid)) this.batch.ring.add("#d8ffd0", x, e.y, 30, e.r * 1.6);
     for (const [i, wing] of (item ? item.wings : []).entries()) {
       if (e.archetype === "gift") wing.rotation.z = 0.08 + charge * 0.5 + Math.abs(Math.sin(e.phase * 2.2)) * 0.14;
@@ -1033,7 +1034,7 @@ export class Scene3D {
     if (b.model && !b.isParryOrb) {
       halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.8);
       ring.add("#ff1f4a", b.x, b.y, 16, b.r * 1.45);
-      this.model(b.model, b.x, b.y, 18, b.r * 1.3, { rot: this.time * 5 });
+      this.model(b.model, b.x, b.y, 18, b.r * 1.3, { rot: b.waveAmp ? Math.sin(this.time * 4) * 0.3 : this.time * 5 });
       return;
     }
     if (b.isParryOrb) {

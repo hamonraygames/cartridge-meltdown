@@ -22,8 +22,8 @@ export function spawnBat(ctx, bat) {
 }
 
 // A spike in a high arc that lands on you, or shorter or further with another `reach`.
-export function lob({ state: { player: p }, combat }, x, y, reach = 1, look = { r: 7.6 }) {
-  const time = 1.6, gravity = 420;
+export function lob({ state: { player: p }, combat }, x, y, reach = 1, look = { r: 7.6 }, gravity = 420) {
+  const time = 1.6;
   combat.addEnemyBullet({ x, y, vx: ((p.x - x) / time) * reach, vy: (p.y - y) / time - (gravity * time) / 2, ay: gravity, ...look });
 }
 
@@ -34,6 +34,14 @@ export function noodle({ combat }, x, y, speed) {
 
 // Enemies that are not done when they are knocked out. Return true to keep it in the game.
 export const LAST_WORDS = {
+  switcheroo(e, { state: { feedback }, fx, sfx }) {
+    feedback.flipped = !feedback.flipped;
+    sfx.worldFlip();
+    fx.triggerSlowMo(0.8, 0.45);
+    fx.spawnPopup(480, 200, feedback.flipped ? "AH, MUCH BETTER" : "OH NO, NOT AGAIN", "#ffd98a", 62);
+    return false;
+  },
+
   // Falls apart, then pulls itself together. Only once.
   bones(e, { fx, sfx }) {
     if (e.heap !== undefined || e.roped) return false;
@@ -416,5 +424,52 @@ export const MOVES = {
     e.squash = 1;
     e.wait = --e.pies ? 0.55 : 2.4;
     sfx.slip();
+  },
+
+  switcheroo(e) {
+    e.y = e.slotY + Math.sin(e.phase * 0.8) * 30;
+  },
+
+  // Seven ticks from up to down, one spike each. hand: 0 is straight at your side.
+  cuckoo(e, dt, { combat, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.4) * 14;
+    e.wait = (e.wait ?? 0.8 + e.phase * 0.5) - dt;
+    if (e.wait > 0) return;
+    e.tick = ((e.tick ?? -1) + 1) % 8;
+    e.wait = 0.34;
+    e.squash = 0.7;
+    if (e.tick === 7) {
+      e.wait = 1.5;
+      sfx.cuckoo();
+      return;
+    }
+    e.hand = (e.tick - 3) * 0.24;
+    combat.addEnemyBullet({ x: e.x - Math.cos(e.hand) * 34, y: e.y + Math.sin(e.hand) * 34, vx: -Math.cos(e.hand) * e.bulletSpeed, vy: Math.sin(e.hand) * e.bulletSpeed, r: 7.2 });
+    sfx.tick(e.tick % 2);
+  },
+
+  moth(e, dt, { state: s }) {
+    e.holdTimer = 9;
+    e.x -= 62 * dt;
+    e.apart ??= (e.slotY - (TOP_BOUND + BOTTOM_BOUND) / 2) * 0.6;
+    e.slotY += (s.player.y + e.apart - e.slotY) * Math.min(1, dt * 0.9);
+    e.y = inside(e.slotY + Math.sin(e.phase * 2.6) * 34);
+    e.exitVx = -62;
+    if (e.x < s.player.x + 30) Object.assign(e, { stage: "EXIT", exitVx: -200 });
+  },
+
+  snorer(e, dt, { combat, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 16;
+    if (e.hp < e.maxHp * 0.5 && e.holdTimer > 0.1) {
+      Object.assign(e, { stage: "SWOOP", slotY: inside(e.y, 80), phase: 0, waveAmp: 46, waveFreq: 5, exitVx: -215, squash: 1.6 });
+      sfx.growl();
+      return;
+    }
+    e.wait = (e.wait ?? 0.7 + e.phase * 0.7) - dt;
+    if (e.wait > 0) return;
+    e.wait = 2.2;
+    e.squash = 1;
+    combat.addEnemyBullet({ x: e.x - 30, y: e.y, baseY: e.y, vx: -e.bulletSpeed * 0.7, vy: 0, waveAmp: 44, waveFreq: 2.4, wavePhase: 0, r: 13, model: "zed" });
+    sfx.snore();
   }
 };

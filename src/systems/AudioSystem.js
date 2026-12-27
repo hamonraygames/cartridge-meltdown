@@ -63,6 +63,11 @@ const SONGS = [
     bass: [0, -1, -1, -1, 7, -1, -1, -1, 0, -1, -1, -1, 7, -1, 5, 4],
     riffs: [[7, 8, 9, 10, 9, -1, 7, -1, 4, 5, 6, 7, 4, -1, 0, -1], [12, -1, 11, 12, 11, 10, 9, -1, 7, -1, 6, 7, 6, 5, 4, -1],
       [11, -1, 7, -1, 8, 9, 10, 11, 14, -1, 11, -1, 7, -1, -1, -1], [12, 12, -1, 9, 8, 9, -1, 7, 4, -1, 7, -1, 0, -1, -1, -1]]
+  },
+  { // lullaby, dropped down the stairs
+    bpm: 120, root: 1, scale: [0, 2, 5, 7, 9], chords: [0, 5, 0, 7], swing: 0.34, vowel: "oo", lead: "music_box", perc: "clock",
+    bass: [12, -1, -1, 7, -1, -1, 5, -1, 0, -1, -1, 5, -1, 7, -1, -1],
+    riffs: [[7, -1, 6, -1, 5, -1, -1, 3, 4, -1, 3, -1, 2, -1, -1, -1], [2, -1, 3, -1, 4, -1, -1, 6, 5, -1, 6, -1, 7, -1, -1, -1]]
   }
 ];
 
@@ -664,6 +669,25 @@ export class SoundFX {
     this.voice(420, 0.4, "ee", 0.16, 1100);
   }
 
+  tick(high) {
+    this.tone(high ? 1500 : 1100, 0.04, "triangle", 0.2, 700);
+  }
+
+  cuckoo() {
+    this.tone(this.note(4, 24), 0.16, "sine", 0.2);
+    this.tone(this.note(2, 24), 0.24, "sine", 0.2, null, 0.2);
+  }
+
+  snore() {
+    this.noise(0.45, 0.2, 240, "lowpass", 700);
+    this.voice(150, 0.4, "oo", 0.14, 420, 0.45);
+  }
+
+  bonk() {
+    this.tone(520, 0.18, "sine", 0.35, 130);
+    this.noise(0.05, 0.3, 1800, "bandpass");
+  }
+
   mumble() {
     for (const [i, t] of [0, 0.22, 0.4, 0.66, 0.9].entries()) this.voice(hz(-9 + (i % 3) * 2), 0.2, ["oh", "ah", "eh"][i % 3], 0.3, hz(-12), t);
   }
@@ -815,6 +839,9 @@ export class SoundFX {
       if (s % 4 === 2) for (const n of [12, 16, 19]) this.osc(hz(SONGS[this.world].root + n), 0.07, "sawtooth", 0.05, null, t, music); // the "pah"
       if (s % 2 === 0) this.hiss(0.03, 0.08, 8200, "highpass", t, music);
       if (s === 0 && energy > 1) this.hiss(0.4, 0.1, 6200, "highpass", t, music);
+    } else if (kind === "clock") {
+      if (s % 4 === 0) this.osc(s % 8 ? 1500 : 2100, 0.03, "triangle", 0.2, 900, t, music);
+      if (s % 4 === 3) this.hiss(0.04, 0.08, 6200, "bandpass", t, music);
     } else if (kind === "bones") {
       if ([2, 3, 6, 10, 11, 14].includes(s)) this.osc(900 + (s % 4) * 260, 0.035, "triangle", 0.16, 700, t, music);
       if (s === 0 && energy > 1) this.osc(1240, 0.7, "sine", 0.03, 1180, t, music);
@@ -845,6 +872,9 @@ export class SoundFX {
     } else if (kind === "calliope") {
       this.osc(freq, dur * 1.2, "square", 0.045, freq * 1.012, t, music);
       this.osc(freq * 2.01, dur * 1.2, "sine", 0.07, freq * 1.99, t, music);
+    } else if (kind === "music_box") {
+      this.osc(freq * 2, 0.5, "sine", 0.12, null, t, music);
+      this.osc(freq * 6.1, 0.12, "sine", 0.035, null, t, music);
     } else if (kind === "reed") {
       this.osc(freq * 0.97, dur * 1.6, "sawtooth", 0.05, freq, t, music);
       this.osc(freq, dur * 1.6, "square", 0.03, null, t, music);

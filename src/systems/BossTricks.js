@@ -8,6 +8,7 @@
 //   stack  let go at the right time: drop pancakes on the chef's hat
 //   pet    stop in time: pat the Don's cat, but not when it has had enough
 //   tower  keep your balance: clowns pile up on your head, and every tap leans the other way
+//   whirl  which way is up? The room keeps turning: tap when the furniture is on the floor
 import { GAME_W, GAME_H, PARRY_RADIUS, random } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -27,6 +28,10 @@ const MOODS = { offer: 2, calm: 1.1, warn: 0.5, cross: 1 }; // seconds
 const SCRATCHES = 2;
 export const CLOWNS = 7;
 const CLOWN_TIME = 1.05; // seconds from one clown to the next
+const TURNS = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; // the last one is right
+const TURNS_NEED = 3;
+const TURN_SLIPS = 2;
+const TURN_BLINK = 0.2; // seconds after a turn when a tap was meant for the one before
 const KNOCKS = [[0, 0.5, 1], [0, 0.5, 0.75, 1, 1.5]]; // seconds
 const KNOCK_SLACK = 0.17; // seconds early or late that still count
 const KNOCK_SLIPS = 2; // mistakes until it slams
@@ -68,6 +73,7 @@ export class BossTricks {
     else if (boss.bossType === "chef") this.startStack(boss);
     else if (boss.bossType === "don") this.startPet(boss);
     else if (boss.bossType === "honkleberry") this.startTower(boss);
+    else if (boss.bossType === "lord_doze") this.startWhirl(boss);
     else this.startStare(boss);
     return true;
   }
@@ -122,6 +128,12 @@ export class BossTricks {
     boss.trick = { kind: "tower", steers: true, clowns: 0, jump: -0.6, lean: 0, push: random() < 0.5 ? -1 : 1 };
     this.ctx.sfx.honk();
     this.shout("CAN YOU GIVE US A LIFT?", "#ffd23f", 52);
+  }
+
+  startWhirl(boss) {
+    boss.trick = { kind: "whirl", steers: true, angle: 0, wait: 2.4, since: 0, tapped: true, good: 0, slips: 0, turns: 0, missing: 0 };
+    this.ctx.sfx.worldFlip();
+    this.shout("WHICH WAY IS UP?", "#ffd98a", 66);
   }
 
   // The trick worked: a big hit, and time for more.
@@ -215,6 +227,9 @@ export class BossTricks {
       t.push = -t.push;
       sfx.boing();
       return true;
+    } else if (t.kind === "whirl") {
+      if (!t.tapped && t.since > TURN_BLINK) this.stopRoom(t);
+      return true;
     }
     return false;
   }
@@ -287,6 +302,27 @@ export class BossTricks {
     }
   }
 
+  stopRoom(t) {
+    const { state: s, sfx, fx, game } = this.ctx;
+    const { boss } = s.encounter;
+    t.tapped = true;
+    t.wait = Math.max(t.wait, 0.5);
+    if (t.angle !== Math.PI) {
+      sfx.shieldClink();
+      fx.triggerEdgeFlash("#ff3b5c", 0.2);
+      if (++t.slips >= TURN_SLIPS) this.lose(boss, "STILL WRONG!");
+      return;
+    }
+    // Now he is the one who is upside down.
+    t.good++;
+    boss.squash = 2;
+    boss.hitFlash = 0.15;
+    game.addScore(600);
+    sfx.bonk();
+    fx.triggerShake(0.3, 12);
+    fx.spawnPopup(boss.x, boss.y - boss.r, ["BONK!", "OW!", "MY HEAD!"][t.good - 1], "#ffd98a", 50);
+  }
+
   slip(t) {
     this.ctx.sfx.shieldClink();
     this.ctx.fx.triggerShake(0.12, 6);
@@ -321,6 +357,7 @@ export class BossTricks {
     else if (t.kind === "stack") this.updateStack(boss, t, dt);
     else if (t.kind === "pet") this.updatePet(boss, t, dt);
     else if (t.kind === "tower") this.updateTower(boss, t, dt);
+    else if (t.kind === "whirl") this.updateWhirl(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -534,6 +571,26 @@ export class BossTricks {
       this.ctx.state.entities.tumblers.push({ archetype: "giggles", x, y, vx: way * (120 + i * 75), vy: -260 - i * 20, r: 20, rot: 0, spin: way * 8, hits: 0, power: 0, chain: 0, age: 0 });
     }
     this.ctx.sfx.whee();
+  }
+
+  updateWhirl(boss, t, dt) {
+    this.steer(boss, 400, dt);
+    t.wait -= dt;
+    t.since += dt;
+    if (t.wait > 0) return;
+    if (t.good >= TURNS_NEED) {
+      this.win(boss, "GOOD MORNING!", "#ffd98a", 4000);
+    } else if (t.turns++ > 15) {
+      boss.trick = null;
+      this.shout("HE SLEPT THROUGH IT!", "#ff5fd2", 62);
+    } else {
+      if (t.turns === 1) this.shout("TAP WHEN IT LOOKS NORMAL!", "#ffffff", 61);
+      const others = TURNS.filter((turn) => turn !== t.angle);
+      t.angle = t.missing >= 3 ? Math.PI : others[Math.floor(random() * others.length)];
+      t.missing = t.angle === Math.PI ? 0 : t.missing + 1;
+      Object.assign(t, { tapped: false, since: 0, wait: 1.05 - t.good * 0.12 });
+      this.ctx.sfx.slip();
+    }
   }
 
   updateMash(boss, t, dt) {

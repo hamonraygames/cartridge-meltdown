@@ -616,4 +616,235 @@ drum(dive, mat("#8fe8ff", 0.1), 1.24, 0.3, 0.34, 0.26, 0.26)
 FOWL = "wiseguy stool_pigeon violin meatball al_dente don"
 FLOP = "giggles twisty seal kaboomer pie_eyes honkleberry"
 
-finish("worlds2.glb", full=["don", "honkleberry"], icons=[*FOWL.split(), *FLOP.split()])
+# ---------------------------------------------------------------- the wrong way up
+BAT_WING = [(0.0, 0.3), (0.44, 0.56), (0.92, 0.3), (0.82, -0.1), (0.62, 0.02), (0.5, -0.34), (0.32, -0.14), (0.08, -0.36)]
+
+
+def bat_wings(root, x, y, z, k, color):
+    for side, s in (("L", -1), ("R", 1)):
+        w = empty(f"{root.name}__wing{side}", root, (x + s * 0.4 * k, y, z))
+        plate(w, mat(color, 0.6), [(s * a * k, b * k) for a, b in BAT_WING][::-s], 0.1)
+
+
+def bat_face(root, at, k, fur_, inside_):
+    x, y, z = at
+    ball(root, mat(fur_, 0.75), at, (0.56 * k, 0.5 * k, 0.5 * k), 0.02)
+    for s in (-1, 1):
+        for dy, r, c in ((0.06, 0.25, fur_), (-0.12, 0.15, inside_)):
+            tube(root, mat(c, 0.7), [(x + s * 0.32 * k, y + dy * k, z + 0.24 * k), (x + s * 0.52 * k, y + dy * k, z + 0.62 * k), (x + s * 0.56 * k, y + dy * k, z + 0.86 * k)], [r * k, r * 0.8 * k, 0.03], 12)
+    ball(root, mat(inside_, 0.6), (x + 0.12 * k, y - 0.44 * k, z - 0.12 * k), (0.2 * k, 0.13 * k, 0.13 * k), sub=2)
+    for s in (-1, 1):
+        ball(root, ink, (x + (0.12 + s * 0.07) * k, y - 0.56 * k, z - 0.1 * k), (0.035 * k, 0.02, 0.045 * k), sub=2)
+        tube(root, white, [(x + (0.12 + s * 0.13) * k, y - 0.46 * k, z - 0.24 * k), (x + (0.12 + s * 0.13) * k, y - 0.5 * k, z - 0.42 * k)], [0.055 * k, 0.008], 6, caps=False)
+
+
+def shut_eyes(root, x, y, z, gap, w):
+    for s in (-1, 1):
+        curve(root, ink, [(x + s * gap + dx * w, y, z + dz * w) for dx, dz in ((-1, 0.25), (-0.45, -0.2), (0.45, -0.2), (1, 0.25))], 0.04)
+
+
+def nightcap(root, at, k, color):
+    """The tip falls up, as things do here."""
+    x, y, z = at
+    tube(root, mat(color, 0.7), [(x, y, z), (x - 0.06 * k, y, z + 0.5 * k), (x - 0.2 * k, y, z + 0.95 * k), (x - 0.12 * k, y, z + 1.4 * k)], [0.5 * k, 0.36 * k, 0.2 * k, 0.06 * k], 16)
+    turn([flat_ring(root, white, (x, y, z), 0.47 * k, 0.1 * k)], at, (0, 0, 0))
+    ball(root, white, (x - 0.12 * k, y, z + 1.5 * k), (0.15 * k, 0.15 * k, 0.15 * k), sub=2)
+
+
+def perch(root, z, w):
+    curve(root, brass, [(-w, -0.06, z), (w, -0.06, z)], 0.075, 8)
+    for s in (-1, 1):
+        ball(root, brass, (s * w, -0.06, z), (0.14, 0.14, 0.14), sub=2)
+        for dx in (-0.08, 0, 0.08):
+            tube(root, ink, [(s * 0.2 + dx, -0.04, z + 0.14), (s * 0.2 + dx, -0.17, z + 0.05), (s * 0.2 + dx, -0.12, z - 0.1)], [0.04, 0.05, 0.03], 6)
+
+
+livery = mat("#e0384f", 0.55)
+bell = empty("bellbat")  # carries your luggage to the ceiling
+fuse(bell, livery, [((0, 0, -0.42), (0.5, 0.42, 0.5)), ((0, 0, -0.12), (0.42, 0.36, 0.3))], 0.05)
+bat_face(bell, (0.04, 0, 0.3), 1.0, "#8a5a78", "#ffb0b8")
+eyes(bell, (0.16, -0.42, 0.42), ((-0.2, 0.2), (0.21, 0.19)), lid="#6e4460", iris="#ffb12e", frown=0.07, brow_up=1.3)
+cylinder(bell, livery, (0.04, 0, 0.72), 0.3, 0.26, 0.33)
+drum(bell, livery, 0.04, 0.9, 0.98, 0.33, 0.33)
+flat_ring(bell, brass, (0.04, 0, 0.75), 0.31, 0.045)
+for z in (-0.18, -0.38, -0.58):
+    for x in (-0.1, 0.2):
+        ball(bell, brass, (x, -0.42 + abs(z + 0.38) * 0.1, z), (0.055, 0.05, 0.055), sub=2)
+perch(bell, -1.0, 0.66)
+bat_wings(bell, -0.02, 0.1, -0.16, 0.95, "#5a3a6e")
+
+flick = empty("switcheroo")
+slab(flick, cream, 1.42, 1.84, 0.34)
+slab(flick, mat("#ffd9a8", 0.5), 1.16, 1.56, 0.1, (0, -0.2, 0))
+eyes(flick, (0.0, -0.36, 0.38), ((-0.3, 0.27), (0.31, 0.25)), lid="#e8b98a", iris="#2fa88a", frown=0.12)
+slab(flick, ink, 0.34, 0.56, 0.08, (0.02, -0.28, -0.18))
+tube(flick, nose, [(0.02, -0.28, -0.18), (0.02, -0.62, 0.06)], [0.12, 0.17], 12)  # the switch is its nose
+smile(flick, 0.02, -0.29, -0.62, 0.26, 0.05)
+for z in (0.82, -0.82):
+    ball(flick, chrome, (0, -0.2, z), (0.07, 0.05, 0.07), sub=2)
+for s in (-1, 1):
+    tube(flick, orange, [(s * 0.3, 0, -0.9), (s * 0.32, -0.04, -1.16)], [0.08, 0.07], 8)
+    ball(flick, orange, (s * 0.32 + 0.08, -0.1, -1.2), (0.2, 0.14, 0.07), sub=2)
+
+clock = empty("cuckoo")
+timber = mat("#a8623a", 0.6)
+plate(clock, timber, [(-0.72, -0.7), (0.72, -0.7), (0.72, 0.3), (0, 0.84), (-0.72, 0.3)], 0.6)
+for s in (-1, 1):
+    turn([slab(clock, mat("#4fae8a", 0.6), 1.2, 0.17, 0.86, (0, -0.03, 0.0))], (0, 0, 0), (0, s * 0.66, 0))
+    clock.children[-1].location += Vector((s * 0.46, 0, 0.62))
+disc(clock, cream, 0.58, 0.12, (0, -0.32, -0.14))
+turn([ring(clock, brass, (0, -0.36, -0.14), 0.57, 0.06)], (0, 0, 0), (0, 0, 0))
+for i in range(12):
+    a = i / 12 * math.tau
+    ball(clock, ink, (math.cos(a) * 0.47, -0.39, -0.14 + math.sin(a) * 0.47), (0.03, 0.02, 0.03), sub=1)
+eyes(clock, (0.0, -0.42, 0.06), ((-0.2, 0.19), (0.21, 0.18)), iris="#c8502a", frown=0.09, brow_up=1.25)
+hand = empty("cuckoo__lid", clock, (0, -0.52, -0.2))
+plate(hand, red, [(0.06, 0.06), (-0.5, 0.05), (-0.5, 0.14), (-0.82, 0), (-0.5, -0.14), (-0.5, -0.05), (0.06, -0.06)], 0.07)
+ball(hand, red, (0, -0.03, 0), (0.11, 0.07, 0.11), sub=2)
+ball(clock, sun_, (0, -0.3, 0.98), (0.22, 0.24, 0.2), sub=2)  # the cuckoo
+tube(clock, orange, [(0.0, -0.5, 0.98), (0.02, -0.72, 0.95)], [0.08, 0.01], 8, caps=False)
+for s in (-1, 1):
+    ball(clock, ink, (s * 0.09, -0.5, 1.05), (0.03, 0.025, 0.04), sub=2)
+for x, z in ((-0.36, -1.16), (0.36, -1.02)):
+    curve(clock, brass, [(x, 0, -0.7), (x, 0, z)], 0.025)
+    tube(clock, mat("#6b8a4a", 0.7), [(x, 0, z + 0.06), (x, 0, z - 0.06), (x, 0, z - 0.24)], [0.07, 0.12, 0.05], 10)
+
+moth = empty("moth")
+fluff = mat("#fff0d2", 0.9)
+fuse(moth, fluff, [((0, 0, 0.1), (0.44, 0.4, 0.42)), ((-0.06, 0, -0.44), (0.32, 0.3, 0.44))], 0.05)
+for z, r in ((-0.36, 0.33), (-0.62, 0.27)):
+    flat_ring(moth, mat("#c98a5a", 0.8), (-0.06, 0, z), r, 0.05)
+ruff(moth, (0, 0, -0.2), 0.36, ["#fff8ea"], 11)
+eyes(moth, (0.08, -0.36, 0.2), ((-0.22, 0.25), (0.24, 0.24)), iris="#5a3fb0", frown=-0.13, brow_up=1.3)
+smile(moth, 0.08, -0.4, -0.1, 0.1, 0.035)
+for s in (-1, 1):
+    curve(moth, ink, [(s * 0.14, 0, 0.46), (s * 0.3, 0, 0.8), (s * 0.56, 0, 0.96)], 0.03)
+    for k in (0.3, 0.6, 0.9):
+        curve(moth, ink, [(s * (0.18 + k * 0.36), 0, 0.56 + k * 0.42), (s * (0.1 + k * 0.4), 0, 0.78 + k * 0.38)], 0.02, 5)
+for side, s in (("L", -1), ("R", 1)):
+    w = empty(f"moth__wing{side}", moth, (s * 0.3, 0.12, 0.0))
+    for color, outline, y in (("#c98a5a", [(0, 0.16), (0.5, 0.74), (1.0, 0.62), (0.92, 0.1), (0.66, -0.06), (0.72, -0.5), (0.36, -0.62), (0, -0.2)], 0), ("#f0c08a", [(0.12, 0.14), (0.52, 0.56), (0.84, 0.48), (0.76, 0.14), (0.3, 0.0)], -0.07)):
+        plate(w, mat(color, 0.8), [(s * x, z) for x, z in outline][::-s], 0.08, (0, y, 0))
+    ball(w, mat("#5a3fb0", 0.6), (s * 0.62, -0.13, 0.32), (0.14, 0.03, 0.14), sub=2)
+
+snore = empty("snorer")
+frame = mat("#7a4fb0", 0.5)
+for x, h in ((-1.02, 0.86), (0.98, 0.46)):
+    slab(snore, frame, 0.18, h + 0.62, 1.0, (x, 0, h / 2 - 0.36))
+    ball(snore, brass, (x, -0.36, h - 0.02), (0.13, 0.13, 0.13), sub=2)
+slab(snore, white, 1.9, 0.34, 0.92, (0, 0, -0.3))
+fuse(snore, mat("#4fb8c8", 0.75), [((0.3, -0.02, -0.02), (0.72, 0.52, 0.3)), ((0.76, 0, -0.04), (0.24, 0.46, 0.26))], 0.055)
+for x in (0.06, 0.4, 0.72):
+    ball(snore, mat("#ffe08a", 0.7), (x, -0.52, 0.02), (0.1, 0.05, 0.1), sub=2)
+ball(snore, white, (-0.56, 0.05, 0.02), (0.44, 0.48, 0.24))
+bat_face(snore, (-0.4, -0.12, 0.38), 0.84, "#a07ad0", "#ffc0d8")
+shut_eyes(snore, -0.3, -0.56, 0.44, 0.19, 0.13)
+eyes(snore, (-0.3, -0.52, 0.5), ((-0.19, 0.2), (0.2, 0.19)), iris="#e0384f", frown=0.12, brow_up=1.25)
+nightcap(snore, (-0.44, -0.08, 0.72), 0.62, "#e0384f")
+
+zed = empty("zed")
+plate(zed, mat("#8fe0ff", 0.25), [(-0.72, 0.78), (0.72, 0.78), (0.72, 0.42), (-0.12, -0.42), (0.72, -0.42), (0.72, -0.78), (-0.72, -0.78), (-0.72, -0.42), (0.12, 0.42), (-0.72, 0.42)][::-1], 0.42)
+pillow = empty("pillow")
+fuse(pillow, white, [((0, 0, 0), (0.86, 0.36, 0.56)), *[((s * 0.76, 0, t * 0.46), (0.2, 0.14, 0.17)) for s in (-1, 1) for t in (-1, 1)]], 0.06)
+for x in (-0.36, 0, 0.36):
+    curve(pillow, mat("#7fa8f0", 0.7), [(x, -0.24, -0.5), (x, -0.37, 0), (x, -0.24, 0.5)], 0.05)
+
+lord = empty("lord_doze")
+gown, quilt = mat("#3f8f8a", 0.7), mat("#ffd98a", 0.7)
+fuse(lord, gown, [((0, 0, -0.44), (0.74, 0.6, 0.62)), ((0, 0, 0.0), (0.58, 0.5, 0.36)), ((0.04, 0, -0.9), (0.6, 0.5, 0.24))], 0.06)
+for s, a in ((-1, 0.36), (1, 0.36)):
+    tube(lord, quilt, [(s * 0.34, -0.3, 0.26), (s * 0.12 + 0.05, -0.56, -0.24)], [0.13, 0.1], 10)
+tube(lord, quilt, [(0.05, -0.58, -0.24), (0.05, -0.62, -0.66), (0.08, -0.5, -1.06)], [0.09, 0.1, 0.08], 10)
+flat_ring(lord, red, (0, 0, -0.46), 0.7, 0.07)
+for x, z in ((0.26, -0.62), (0.34, -0.76)):
+    tube(lord, red, [(0.2, -0.6, -0.48), (x, -0.68, z)], [0.05, 0.06], 8)
+bat_face(lord, (0.04, -0.04, 0.62), 1.24, "#7a5aa8", "#ffb8cc")
+for s in (-1, 1):  # whiskers a butler would envy
+    tube(lord, white, [(0.18, -0.68, 0.36), (0.18 + s * 0.28, -0.7, 0.3), (0.18 + s * 0.5, -0.58, 0.46)], [0.09, 0.1, 0.02], 10)
+eyes(lord, (0.2, -0.6, 0.86), ((-0.27, 0.26), (0.28, 0.24)), lid="#5f4488", iris="#e8743a", frown=-0.04, brow_up=1.25)
+nightcap(lord, (0.0, 0, 1.12), 0.92, "#ffd98a")
+perch(lord, -1.26, 1.06)
+ball(lord, sun_, (-0.72, -0.5, -0.34), (0.2, 0.17, 0.22))  # his chicken. He would not sleep without it
+ball(lord, sun_, (-0.7, -0.54, -0.04), (0.17, 0.15, 0.16))
+tube(lord, orange, [(-0.66, -0.68, -0.05), (-0.62, -0.84, -0.08)], [0.06, 0.01], 6, caps=False)
+for dx in (-0.08, 0.06):
+    ball(lord, ink, (-0.68 + dx, -0.68, 0.02), (0.028, 0.02, 0.028), sub=1)
+ball(lord, red, (-0.7, -0.52, 0.12), (0.05, 0.05, 0.07), sub=2)
+bat_wings(lord, 0.0, 0.16, -0.1, 1.4, "#4a3a86")
+
+# scenery, base at z=0. In the game all of it hangs from the ceiling.
+chair = empty("wing_chair")
+seat = mat("#e8743a", 0.65)
+slab(chair, seat, 1.3, 1.7, 0.34, (0, 0.36, 1.15))
+slab(chair, seat, 1.3, 0.4, 1.0, (0, -0.1, 0.55))
+for s in (-1, 1):
+    slab(chair, mat("#d05f2a", 0.65), 0.28, 0.74, 1.0, (s * 0.72, -0.1, 0.72))
+    for y in (-0.42, 0.4):
+        cylinder(chair, dark_wood, (s * 0.62, y, 0), 0.07, 0.36, sides=8)
+ball(chair, mat("#4fb8c8", 0.7), (0, -0.3, 0.98), (0.4, 0.2, 0.34))
+
+four = empty("poster_bed")
+slab(four, wood, 3.2, 0.4, 1.6, (0, 0, 0.5))
+for x in (-1.5, 1.5):
+    for y in (-0.7, 0.7):
+        cylinder(four, dark_wood, (x, y, 0), 0.09, 2.6, sides=10)
+        ball(four, brass, (x, y, 2.66), (0.13, 0.13, 0.13), sub=2)
+slab(four, dark_wood, 0.16, 1.1, 1.4, (-1.5, 0, 1.0))
+slab(four, white, 2.8, 0.34, 1.4, (0, 0, 0.84))
+fuse(four, mat("#7fa8f0", 0.75), [((0.4, 0, 1.0), (1.0, 0.74, 0.24)), ((0.0, 0, 1.1), (0.5, 0.5, 0.26))], 0.08)
+ball(four, white, (-1.05, 0, 1.12), (0.36, 0.5, 0.18))
+bat_face(four, (-0.8, -0.1, 1.34), 0.62, "#8a5a78", "#ffb0b8")  # room 12, do not disturb
+shut_eyes(four, -0.72, -0.43, 1.4, 0.13, 0.09)
+
+tall = empty("grandfather")
+slab(tall, wood, 0.9, 2.0, 0.6, (0, 0, 1.1))
+slab(tall, wood, 1.16, 0.9, 0.74, (0, 0, 2.4))
+plate(tall, dark_wood, [(-0.66, 0), (0.66, 0), (0, 0.42)], 0.7, (0, 0, 2.86))
+disc(tall, cream, 0.36, 0.1, (0, -0.4, 2.4))
+curve(tall, ink, [(0, -0.48, 2.4), (0, -0.48, 2.62)], 0.03)
+curve(tall, ink, [(0, -0.48, 2.4), (0.16, -0.48, 2.32)], 0.03)
+slab(tall, dark_wood, 0.56, 1.4, 0.06, (0, -0.31, 1.1))
+curve(tall, brass, [(0, -0.38, 1.7), (0.1, -0.38, 0.8)], 0.03)
+disc(tall, brass, 0.17, 0.08, (0.1, -0.4, 0.74))
+slab(tall, dark_wood, 1.1, 0.2, 0.74, (0, 0, 0.1))
+
+table = empty("dining_table")
+slab(table, wood, 2.6, 0.16, 1.3, (0, 0, 1.12))
+slab(table, white, 1.5, 0.06, 1.36, (0, 0, 1.22))
+for x in (-1.1, 1.1):
+    for y in (-0.46, 0.46):
+        cylinder(table, dark_wood, (x, y, 0), 0.09, 1.06, sides=8)
+for x in (-0.7, 0.7):
+    disc_ = tube(table, white, [(x, -0.3, 1.24), (x, -0.3, 1.32)], [0.2, 0.32], 16, caps=False)
+    ball(table, mat("#e63a2a" if x < 0 else "#6fc46a", 0.4), (x, -0.3, 1.34), (0.2, 0.2, 0.12), sub=2)
+tube(table, mat("#7fd0e8", 0.3), [(0, 0, 1.26), (0, 0, 1.4), (0, 0, 1.6), (0, 0, 1.72)], [0.12, 0.22, 0.14, 0.17], 12, caps=False)
+for a, c in ((-0.4, "#ff7fa8"), (0, "#ffd23f"), (0.4, "#ff9a2e")):
+    curve(table, mat("#4fae5a", 0.7), [(0, 0, 1.66), (a * 0.7, -0.04, 2.1)], 0.03, 5)
+    ball(table, mat(c, 0.6), (a * 0.7, -0.06, 2.16), (0.15, 0.13, 0.15), sub=2)
+for x in (-1.75, 1.75):  # nobody has fallen off yet
+    slab(table, wood, 0.7, 0.12, 0.7, (x, 0, 0.66))
+    slab(table, wood, 0.12, 1.0, 0.7, (x * 1.18, 0, 1.2))
+    for dx in (-0.26, 0.26):
+        cylinder(table, wood, (x + dx, -0.26, 0), 0.05, 0.64, sides=6)
+
+books = empty("bookcase")
+slab(books, dark_wood, 2.0, 2.9, 0.4, (0, 0.2, 1.45))
+shelf = random.Random(7)
+for z in (0.3, 1.1, 1.9):
+    slab(books, wood, 1.8, 0.1, 0.6, (0, -0.06, z))
+    x = -0.8
+    while x < 0.7:
+        w, h = shelf.uniform(0.12, 0.2), shelf.uniform(0.42, 0.6)
+        slab(books, mat(shelf.choice(["#e0384f", "#4fb8c8", "#ffd98a", "#6fc46a", "#7fa8f0"]), 0.7), w, h, 0.3, (x + w / 2, -0.14, z + 0.05 + h / 2))
+        x += w + 0.02
+
+fan = empty("ceiling_fan")
+cylinder(fan, brass, (0, 0, 0), 0.06, 1.0, sides=8)
+drum(fan, brass, 0, 0.9, 1.15, 0.26, 0.2)
+for i in range(4):
+    turn([slab(fan, wood, 1.3, 0.06, 0.36, (0.86, 0, 1.0))], (0, 0, 1.0), (0.2, 0, i / 4 * math.tau))
+ball(fan, glow("#fff0b0"), (0, 0, 1.22), (0.2, 0.2, 0.16), sub=2)
+
+WRONG = "bellbat switcheroo cuckoo moth snorer lord_doze"
+
+finish("worlds2.glb", full=["don", "honkleberry", "lord_doze"], icons=[*FOWL.split(), *FLOP.split(), *WRONG.split()])

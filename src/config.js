@@ -145,7 +145,11 @@ export const SPECIALS = {
   twisty: { hp: 2.6, r: 27 }, // a balloon: springs a leak and zooms off
   seal: { hp: 2.6, r: 27 }, // throws a ball that bounces between floor and ceiling
   kaboomer: { hp: 4, r: 29 }, // fires clowns
-  pie_eyes: { hp: 2.4, r: 27 } // juggles three pies, then throws them at you
+  pie_eyes: { hp: 2.4, r: 27 }, // juggles three pies, then throws them at you
+  switcheroo: { hp: 2, r: 26 }, // knock it out and the room turns over
+  cuckoo: { hp: 2.8, r: 28 }, // fires where its hand points, tick by tick
+  moth: { hp: 1.4, r: 24 }, // you shine, so it wants you
+  snorer: { hp: 4, r: 28 } // snores big Zs; wake it up and it comes for you
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -175,7 +179,8 @@ export const STICKERS = [
   [["mummy_ibis", "Mummy Ibis"], ["scarab", "Rollo"], ["cobra", "Sssid"], ["sphinx", "Hensphinx"], ["camel", "Gary"], ["pharaoh", "Pharaoh Nugget"]],
   [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]],
   [["wiseguy", "Wise Guy"], ["violin", "Not a Violin"], ["stool_pigeon", "Stool Pigeon"], ["al_dente", "Al Dente"], ["meatball", "Big Meatball"], ["don", "Don Pecorino"]],
-  [["giggles", "Giggles"], ["twisty", "Twisty"], ["seal", "Sir Arf"], ["kaboomer", "Kaboomer"], ["pie_eyes", "Pie Eyes"], ["honkleberry", "Honkleberry"]]
+  [["giggles", "Giggles"], ["twisty", "Twisty"], ["seal", "Sir Arf"], ["kaboomer", "Kaboomer"], ["pie_eyes", "Pie Eyes"], ["honkleberry", "Honkleberry"]],
+  [["bellbat", "Bell Bat"], ["switcheroo", "Switcheroo"], ["cuckoo", "Cuckoo"], ["moth", "Auntie Moth"], ["snorer", "Snorey"], ["lord_doze", "Lord Doze"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -240,6 +245,8 @@ export const GOALS = [
   { id: "don1", icon: "don", text: "Beat Don Pecorino", foe: "don", need: 1, fruit: 80 },
   { id: "kaboom1", icon: "kaboomer", text: "Silence 8 cannons", foe: "kaboomer", need: 8, fruit: 60 },
   { id: "honk1", icon: "honkleberry", text: "Beat Honkleberry", foe: "honkleberry", need: 1, fruit: 80 },
+  { id: "switch1", icon: "switcheroo", text: "Turn the room over 5 times", foe: "switcheroo", need: 5, fruit: 60 },
+  { id: "doze1", icon: "lord_doze", text: "Wake Lord Doze", foe: "lord_doze", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -414,6 +421,15 @@ export const ERAS = [
     bossName: "HONKLEBERRY",
     accent: "#ff4f6a",
     bpm: 140
+  },
+  {
+    id: 10,
+    name: "THE WRONG WAY UP",
+    flock: { walker: "bellbat", flyer: "bellbat", core: "cuckoo" },
+    bossType: "lord_doze",
+    bossName: "LORD DOZE",
+    accent: "#a58bff",
+    bpm: 120
   }
 ];
 

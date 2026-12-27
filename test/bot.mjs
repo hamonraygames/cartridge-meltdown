@@ -87,6 +87,7 @@ function play(bot, limit, middle) {
       else if (t.kind === "stack" && !t.drop && Math.abs(t.x) < 25 && Math.random() < 0.4) game.onTap();
       else if (t.kind === "pet" && frames % 14 === 0 && (t.mood === "calm" || (slip && Math.random() < 0.3))) game.onTap();
       else if (t.kind === "tower" && t.lean * t.push > (slip ? 0.6 : 0.3) && frames % 6 === 0) game.onTap();
+      else if (t.kind === "whirl" && !t.tapped && t.since > 0.45 && frames % 10 === 0 && (t.angle === Math.PI) !== (slip && Math.random() < 0.3)) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
     } else if (frames % bot.think === 0) {
       planned = null;

@@ -113,6 +113,7 @@ export class EncounterSystem {
         ? slots.map(([dx, dy]) => ({ dx, dy, r: 23, hp: cmd.wingHp, maxHp: cmd.wingHp, destroyed: false, hitFlash: 0 }))
         : null;
 
+      s.feedback.flipped = false;
       s.encounter.boss = {
         bossType: cmd.bossType,
         name: cmd.bossName,
@@ -1368,6 +1369,23 @@ export class EncounterSystem {
           combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase * 1.1, vy: (slope + dy) * speedBase * 1.1, r: 12, model: "pie" });
         }
         if (boss.attackTick % 4 === 3) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
+        sfx.slip();
+      }
+    } else if (t === "lord_doze") {
+      if (patternIdx % 2 === 0) {
+        // He snores in his sleep: Zs that weave past each other.
+        boss.attackStepTimer = 0.95 / paceMult;
+        const odd = boss.attackTick % 2;
+        for (const y of odd ? [190, 380] : [100, 285, 470]) {
+          combat.addEnemyBullet({ x: boss.x - 60, y, baseY: y, vx: -speedBase * 0.8, vy: 0, waveAmp: 38, waveFreq: 2.6, wavePhase: odd * Math.PI, r: 13, model: "zed" });
+        }
+        if (odd) combat.addEnemyBullet({ x: boss.x - 60, y: 285, vx: -speedBase * 0.8, vy: 0, r: 10.5, isParryOrb: true });
+        sfx.snore();
+      } else {
+        // A pillow fight. In this house things fall up.
+        boss.attackStepTimer = 0.95 / paceMult;
+        for (const reach of boss.attackTick % 2 ? [0.7, 1.25] : [1]) lob(this.ctx, boss.x - 40, boss.y + 40, reach, { r: 14, model: "pillow" }, -420);
+        if (boss.attackTick % 2) spawnMinion(this.ctx, { archetype: "moth", x: boss.x - 60, y: boss.y, hp: 1, r: 18, exitVx: -62 });
         sfx.slip();
       }
     } else if (t === "mecha_rooster") {

@@ -808,7 +808,8 @@ export class Game {
     s.background.discoPulse += frameDt * (Math.PI * 2 * (s.era.bpm / 60));
     this.updateStars(frameDt * (s.phase === "PLAYING" ? 1.55 : 0.55));
 
-    fb.roll += ((fb.flipped ? Math.PI : 0) - fb.roll) * Math.min(1, realDt * 4.5);
+    const lean = s.encounter.boss?.trick?.angle ?? (fb.flipped ? Math.PI : 0);
+    fb.roll += (lean - fb.roll) * Math.min(1, realDt * (s.encounter.boss?.trick ? 9 : 4.5));
 
     // ---- GAME OVER: lockout + FX only ----
     if (s.phase === "GAMEOVER") {

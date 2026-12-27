@@ -5,6 +5,7 @@ import { swayAt } from "../systems/springs.js";
 import { GAME_W } from "../config.js";
 
 const FLOOR = -262; // world y of the ground
+const ROOM = -2 * FLOOR; // lift of what hangs from the ceiling
 const SPAN = 3800; // props wrap around after this many units, or more if the window shows more
 const HAZE = -1200; // props further back are lost in the fog: no shadows
 const TILE = 520; // ground texture size in world units
@@ -19,6 +20,7 @@ const LOOSE = {
   camel: [0.05, 0.12], obelisk: [0.04, 0.03], brazier: [0.05, 0.12], pillar: [0.02, 0.04], colossus: [0, 0.03],
   layer_cake: [0.05, 0.12], lollipop: [0.16, 0.06], oven: [0.02, 0.1], mixer: [0.04, 0.1], milk: [0.08, 0.14], candy_jar: [0.05, 0.14],
   stage: [0.03, 0.03], bar: [0.02, 0.05], booth: [0.03, 0.12], aquarium: [0.03, 0.1], upright: [0.04, 0.12], coat_rack: [0.14, 0.06],
+  wing_chair: [0.02, 0.08], poster_bed: [0.02, 0.05], grandfather: [0.03, 0.04], dining_table: [0.01, 0.05], bookcase: [0.01, 0.03],
   bleachers: [0.01, 0.12], tent_pole: [0.02, 0.01], fire_hoop: [0.08, 0.08], popcorn_cart: [0.05, 0.15], balloons: [0.25, 0.05], podium: [0.02, 0.1], high_dive: [0.08, 0.02]
 };
 const RIGID = [0, 0];
@@ -240,6 +242,29 @@ export const WORLDS = [
       ["fire_hoop", -500, 88, [240, 1650]], ["popcorn_cart", -470, 74, [-250, 800]],
       ["balloons", -400, 66, [-820, 480, 1420], { sway: 0.05 }], ["podium", -340, 60, [60, 1080]]
     ]
+  },
+  { // the floor is on the ceiling
+    sky: ["#7f78cf", "#a79be6", "#a79be6"], fog: "#9a8fdc", rim: "#6f5fc0",
+    flakes: ["#ffffff", -0.35, 0.7],
+    disc: null, light: ["#fff0dc", 1.9, "#f0e8ff", "#e8c8b0", 1.9],
+    ground: (ctx) => tiles(ctx, "#cfc6ee", ["#e9e4fb"], 2),
+    ceiling(ctx) {
+      tiles(ctx, "#5f3a2e", ["#9a6242", "#8d583b", "#a56b48"], 8);
+      ctx.fillStyle = "#2c7484";
+      ctx.fillRect(0, 150, 512, 190);
+      ctx.fillStyle = "#ffd98a";
+      for (const y of [162, 316]) ctx.fillRect(0, y, 512, 12);
+    },
+    paint(ctx) {
+      ctx.fillStyle = "#ffffff16";
+      for (let x = 0; x < 512; x += 32) ctx.fillRect(x, 0, 14, 512);
+    },
+    props: [
+      ["bookcase", -900, 120, [-1150, 150, 1450], { lift: ROOM, turned: true, speed: 0.8 }], ["portrait", -900, 78, [-560, 800], { lift: 270, turned: true, speed: 0.8 }],
+      ["poster_bed", -680, 92, [-700, 560, 1700], { lift: ROOM, turned: true }], ["grandfather", -560, 80, [-250, 1080], { lift: ROOM, turned: true }],
+      ["dining_table", -440, 66, [60, 1400], { lift: ROOM, turned: true }], ["wing_chair", -380, 66, [-960, 780], { lift: ROOM, turned: true }],
+      ["tiffany", -520, 80, [-820, -60, 980], { lift: 165, turned: true }], ["ceiling_fan", -420, 105, [-440, 420, 1550], { spin: 5 }]
+    ]
   }
 ];
 
@@ -288,16 +313,22 @@ export class World {
 
   build(def, library, materials) {
     const group = new THREE.Group();
-    const map = canvasTexture(512, def.ground);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(9000 / TILE, 2700 / TILE);
-    map.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 2700).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
+    const maps = [def.ground, def.ceiling].filter(Boolean).map((paint) => {
+      const map = canvasTexture(512, paint);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(9000 / TILE, 2700 / TILE);
+      map.anisotropy = 8;
+      return map;
+    });
     // Reaches almost to the camera, which tall windows can see.
-    ground.position.set(0, FLOOR, -550);
-    ground.receiveShadow = true;
-    group.add(ground);
+    const plane = (texture, y, turn) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(9000, 2700).rotateX(turn), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }));
+      mesh.position.set(0, y, -550);
+      group.add(mesh);
+      return mesh;
+    };
+    plane(maps[0], FLOOR, -Math.PI / 2).receiveShadow = true;
+    if (maps[1]) plane(maps[1], -FLOOR, Math.PI / 2);
 
     const moon = new THREE.Group();
     group.add(moon);
@@ -314,14 +345,14 @@ export class World {
     // Copies of the same model are drawn together, in one go.
     const props = new Map();
     const copy = new THREE.Object3D();
-    for (const [name, z, scale, xs, { lift = 0, speed = 1, yaw = 0, bob = 0, sway = 0, spin = 0 } = {}] of def.props) {
+    for (const [name, z, scale, xs, { lift = 0, speed = 1, yaw = 0, bob = 0, sway = 0, spin = 0, turned = false } = {}] of def.props) {
       const shadow = !lift && z > HAZE;
       const key = name + shadow;
       if (!props.has(key)) props.set(key, { name, shadow, copies: [] });
       for (const [i, x] of xs.entries()) {
         copy.position.set(x, FLOOR + lift, z);
         copy.scale.setScalar(scale * (1 + (i % 3) * 0.12));
-        copy.rotation.y = yaw + ((i % 3) - 1) * 0.25;
+        copy.rotation.set(0, yaw + ((i % 3) - 1) * 0.25, turned ? Math.PI : 0);
         copy.updateMatrix();
         const moves = bob || sway || spin ? { object: copy.clone(), y: FLOOR + lift, yaw: copy.rotation.y, bob, sway, spin } : null;
         const placed = { matrix: copy.matrix.clone(), x, z, speed, reach: scale * 2, size: copy.scale.y, lift, depth: (CAM_Z - z) / CAM_Z, screenX: 0, shown: false, moves };
@@ -348,13 +379,13 @@ export class World {
     });
     group.visible = false;
     this.scene.add(group);
-    return { group, moon, props: [...props.values()], map, sky, light: def.light, fog: new THREE.Fog(def.fog, 820, 2250) };
+    return { group, moon, props: [...props.values()], maps, sky, light: def.light, fog: new THREE.Fog(def.fog, 820, 2250) };
   }
 
   // `width`: how much of the world the window shows, in game pixels.
   update(id, { bgScroll: scroll, sway, pulse }, width, time = 0) {
     this.eras.forEach((era, i) => { era.group.visible = i === id; });
-    const { props, moon, map, sky, fog, light: [sunColor, sunPower, skyColor, floorColor, fill] } = this.eras[id];
+    const { props, moon, maps, sky, fog, light: [sunColor, sunPower, skyColor, floorColor, fill] } = this.eras[id];
     this.sun.color.set(sunColor);
     this.sun.intensity = sunPower;
     this.air.color.set(skyColor);
@@ -362,7 +393,7 @@ export class World {
     this.air.intensity = fill;
     this.scene.background = sky;
     this.scene.fog = fog;
-    map.offset.x = ((scroll * 1.1) / TILE) % 1;
+    for (const map of maps) map.offset.x = ((scroll * 1.1) / TILE) % 1;
     const middle = swayAt(sway, GAME_W / 2).squash;
     moon.position.y = middle * 60;
     this.glow.color.setScalar(Math.max(0.25, 1 + middle * 1.1)); // screens and lamps flicker

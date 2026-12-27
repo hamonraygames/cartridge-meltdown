@@ -10,6 +10,7 @@
 //   chef            rises like a souffle, then sinks with a sigh
 //   don             says goodbye. Several times
 //   honkleberry     the car falls apart, and they are still coming out
+//   lord_doze       yawns, lets go and falls up into bed
 import { nextReview } from "./Funny.js";
 import { GAME_W, GAME_H } from "../config.js";
 
@@ -101,6 +102,24 @@ const DEATHS = {
       sfx.honk();
       sfx.whee();
       fx.spawnBrokenPolygonShards(x, y, n % 2 ? "#ff4358" : "#cfd9ea", 3);
+    }
+  },
+  lord_doze: {
+    beats: 6,
+    word: "NIGHT NIGHT!",
+    colors: ["#a58bff", "#ffd98a", "#8fe0ff", "#ffffff"],
+    pose(boss, k) {
+      const yawn = Math.max(0, Math.sin(k * Math.PI * 5)) * (1 - k);
+      const fall = Math.max(0, (k - 0.62) / 0.38) ** 2;
+      return { sx: 1 - yawn * 0.15, sy: 1 + yawn * 0.35, rot: Math.sin(k * 16) * 0.14 + fall * 5, dy: -fall * (boss.y - 110) };
+    },
+    beat(boss, n, { sfx, fx }) {
+      const line = { 1: "YAAAWN…", 3: "FIVE MORE MINUTES…", 5: "ZZZ…" }[n];
+      if (line) fx.spawnPopup(GAME_W / 2 - 170, 130 + n * 42, line, "#e6deff", 38);
+      if (n % 2) sfx.voice(sfx.note(7 - n, 12), 0.5, "ah", 0.26, sfx.note(2 - n, 12));
+      else sfx.snore();
+      const { x, y } = spot(boss);
+      fx.spawnParticles(x, y, "#ffffff", 14, 220); // feathers
     }
   },
   rex_cluck: {
