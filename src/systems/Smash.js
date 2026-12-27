@@ -34,6 +34,7 @@ export class Smash {
     const p = s.player;
     if (!down) {
       if (p.charge >= 0.4) this.launch(p.charge >= 1 && p.held - CHARGE.wait - CHARGE.time <= CHARGE.perfect);
+      if (p.holding) this.ctx.tricks.onRelease();
       p.holding = false;
       p.held = p.charge = 0;
       return;

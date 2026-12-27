@@ -68,6 +68,16 @@ const SONGS = [
     bpm: 120, root: 1, scale: [0, 2, 5, 7, 9], chords: [0, 5, 0, 7], swing: 0.34, vowel: "oo", lead: "music_box", perc: "clock",
     bass: [12, -1, -1, 7, -1, -1, 5, -1, 0, -1, -1, 5, -1, 7, -1, -1],
     riffs: [[7, -1, 6, -1, 5, -1, -1, 3, 4, -1, 3, -1, 2, -1, -1, -1], [2, -1, 3, -1, 4, -1, -1, 6, 5, -1, 6, -1, 7, -1, -1, -1]]
+  },
+  { // skipping rope
+    bpm: 132, root: -4, chords: [0, 0, 3, -2], swing: 0.18, vowel: "eh", lead: "brass", perc: "ring",
+    bass: [0, -1, 0, -1, -1, 0, -1, 7, 0, -1, 0, -1, 10, -1, 12, -1],
+    riffs: [[0, -1, -1, 2, 3, -1, 2, -1, 5, -1, -1, 4, -1, 3, -1, -1], [5, 5, -1, 4, -1, 3, 4, -1, 2, -1, 3, -1, 0, -1, -1, -1]]
+  },
+  { // lost in the kitchen, in orbit
+    bpm: 126, root: 2, scale: [0, 2, 4, 6, 9], chords: [0, 2, 0, -3], swing: 0, vowel: "oo", lead: "theremin", perc: "beeps",
+    bass: [0, -1, -1, 0, -1, -1, 7, -1, 0, -1, -1, 0, -1, 9, -1, 7],
+    riffs: [[4, -1, -1, -1, 6, -1, 5, -1, 3, -1, -1, -1, 4, -1, -1, -1], [7, -1, -1, 6, -1, -1, 5, -1, 6, -1, 3, -1, 2, -1, 0, -1]]
   }
 ];
 
@@ -663,6 +673,34 @@ export class SoundFX {
     this.voice(this.note(4, 0), 0.9, "oh", 0.3, this.note(-2, 0), 0.05);
   }
 
+  ringBell() {
+    for (const t of [0, 0.2, 0.4]) for (const [f, vol] of [[1180, 0.16], [1770, 0.1], [2960, 0.05]]) this.tone(f, 0.7, "triangle", vol, null, t);
+  }
+
+  countUp(n) {
+    this.voice(hz(3 + n), 0.24, ["ah", "oo", "ee", "oh"][n % 4], 0.26, hz(1 + n));
+    this.tone(hz(15 + n), 0.08, "square", 0.05);
+  }
+
+  whistle() {
+    for (const f of [2350, 2440]) this.tone(f, 0.34, "square", 0.045, f * 1.02);
+    this.noise(0.3, 0.1, 2600, "bandpass");
+  }
+
+  grunt() {
+    this.voice(hz(-6), 0.3, "eh", 0.3, hz(2));
+    this.noise(0.12, 0.2, 500, "lowpass", 160, 0.1);
+  }
+
+  moo() {
+    this.voice(hz(-5), 0.7, "oo", 0.3, hz(-9));
+    this.voice(hz(7), 0.5, "oo", 0.08, hz(2), 0.05);
+  }
+
+  beam() {
+    for (let i = 0; i < 6; i++) this.tone(420 + (i % 2) * 180, 0.22, "sine", 0.1, 620 - (i % 2) * 200, i * 0.13);
+  }
+
   shatter() {
     this.noise(0.5, 0.36, 5200, "highpass", 1800);
     [12, 9, 7, 3].forEach((n, i) => this.tone(this.note(n, 36), 0.35, "triangle", 0.09, null, i * 0.05));
@@ -1001,6 +1039,13 @@ export class SoundFX {
     } else if (kind === "clock") {
       if (s % 4 === 0) this.osc(s % 8 ? 1500 : 2100, 0.03, "triangle", 0.2, 900, t, music);
       if (s % 4 === 3) this.hiss(0.04, 0.08, 6200, "bandpass", t, music);
+    } else if (kind === "ring") {
+      if (s % 2 === 0) this.hiss(0.04, s % 4 === 2 ? 0.14 : 0.07, 5600, "bandpass", t, music, 8200); // the rope
+      if (s === 0 && energy > 1) for (const f of [1180, 1770]) this.osc(f, 0.5, "sine", 0.04, null, t, music);
+      if (s === 6 || s === 14) this.hiss(0.05, 0.2, 1500, "bandpass", t, music);
+    } else if (kind === "beeps") {
+      if ([0, 3, 6, 10].includes(s)) this.osc(900 + ((s * 7) % 5) * 190, 0.05, "square", 0.045, null, t, music);
+      if (s % 4 === 2) this.hiss(0.04, 0.12, 8400, "highpass", t, music);
     } else if (kind === "bones") {
       if ([2, 3, 6, 10, 11, 14].includes(s)) this.osc(900 + (s % 4) * 260, 0.035, "triangle", 0.16, 700, t, music);
       if (s === 0 && energy > 1) this.osc(1240, 0.7, "sine", 0.03, 1180, t, music);
@@ -1034,6 +1079,12 @@ export class SoundFX {
     } else if (kind === "music_box") {
       this.osc(freq * 2, 0.5, "sine", 0.12, null, t, music);
       this.osc(freq * 6.1, 0.12, "sine", 0.035, null, t, music);
+    } else if (kind === "brass") {
+      for (const d of [1, 1.006]) this.osc(freq * d * 0.98, dur * 1.3, "sawtooth", 0.05, freq * d, t, music);
+      this.osc(freq / 2, dur, "square", 0.03, null, t, music);
+    } else if (kind === "theremin") {
+      this.osc(freq * 0.95, dur * 2.6, "sine", 0.15, freq * 1.01, t, music);
+      this.osc(freq * 1.9, dur * 2, "sine", 0.03, freq * 2.03, t, music);
     } else if (kind === "reed") {
       this.osc(freq * 0.97, dur * 1.6, "sawtooth", 0.05, freq, t, music);
       this.osc(freq, dur * 1.6, "square", 0.03, null, t, music);

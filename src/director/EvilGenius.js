@@ -132,6 +132,26 @@ export const WAVES = [
     { pattern: "cast", cast: { cuckoo: 3, switcheroo: 1 }, bullet: 230, hold: 13, bandit: true },
     { pattern: "snake", count: 11, speed: 205 },
     { pattern: "v_wedge", count: 7, shooters: 6, bloaters: 2, gold: 2, every: 1.35, bullet: 215, hold: 10, aimed: 0.6, cast: { switcheroo: 1 }, star: true }
+  ],
+  [
+    { pattern: "line", count: 6, shooters: 5, bloaters: 1, gold: 1, every: 1.4, bullet: 205, hold: 10, aimed: 0.7 },
+    { pattern: "cast", cast: { southpaw: 3 }, hold: 14 },
+    { pattern: "snake", count: 10, speed: 205 },
+    { pattern: "v_wedge", count: 6, shooters: 5, bloaters: 0, gold: 1, every: 1.4, bullet: 210, hold: 12, aimed: 0.6, cast: { punchbag: 1 }, star: true },
+    { pattern: "mid" },
+    { pattern: "cast", cast: { lifter: 2, ref_hen: 2 }, bullet: 215, hold: 13, bandit: true },
+    { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
+    { pattern: "cast", cast: { punchbag: 2, southpaw: 1, lifter: 1 }, bullet: 215, hold: 13, star: true }
+  ],
+  [
+    { pattern: "v_wedge", count: 7, shooters: 5, bloaters: 1, gold: 1, every: 1.45, bullet: 205, hold: 10, aimed: 0.7 },
+    { pattern: "cast", cast: { space_cow: 4 }, every: 2, bullet: 205, hold: 13, aimed: 0.6 },
+    { pattern: "swoop", count: 9, speed: 300, gap: 0.4, warn: 0.7 },
+    { pattern: "cast", cast: { beamer: 3 }, bullet: 215, hold: 13, star: true },
+    { pattern: "mid" },
+    { pattern: "cast", cast: { holly: 2 }, every: 1.7, bullet: 215, hold: 13, aimed: 0.6, bandit: true },
+    { pattern: "snake", count: 11, speed: 205 },
+    { pattern: "firing_line", shooters: 6, bloaters: 1, gold: 2, every: 1.35, bullet: 215, hold: 10, aimed: 0.6, cast: { gulp: 1 }, star: true }
   ]
 ];
 

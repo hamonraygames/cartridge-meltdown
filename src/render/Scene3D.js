@@ -9,7 +9,7 @@ import { World, WORLDS } from "./World.js";
 import { swayAt, createSway } from "../systems/springs.js";
 import { buddySpot } from "../systems/CombatSystem.js";
 import { DEATH_TIME } from "../systems/BossDeaths.js";
-import { CLOWNS, clownAt } from "../systems/BossTricks.js";
+import { CLOWNS, clownAt, GATE } from "../systems/BossTricks.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { MIDS } from "../systems/MidBosses.js";
 import { GANG } from "../systems/Funny.js";
@@ -281,7 +281,7 @@ function merge(group) {
 }
 
 // In the holidays everyone with eyes wears a hat, part of the model so it costs nothing to draw.
-const BAREHEADED = ["clay_dodo", "telly", "coat", "pogo", "santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze", "simorgh", "dragon"];
+const BAREHEADED = ["clay_dodo", "telly", "coat", "pogo", "santa_chicken", "mecha_rooster", "snowman", "gift", "present", "admiral", "chef", "hoo_door", "pharaoh", "perfect_circle", "wiseguy", "don", "giggles", "honkleberry", "bellbat", "snorer", "lord_doze", "jabber", "lifter", "big_pecks", "zorp", "space_cow", "beamer", "holly", "overlord_omelet", "simorgh", "dragon"];
 function dressUp(root) {
   const eyes = root.getObjectByName(`${root.name}__eyes`);
   if (!eyes || root.name.startsWith("hero") || BAREHEADED.includes(root.name) || itemById(root.name)) return;
@@ -754,6 +754,14 @@ export class Scene3D {
         this.model("pie", x + Math.cos(a) * e.r * 1.4, e.y - e.r * 1.5 + Math.sin(a) * e.r * 0.8, 24, 12, { rot: a });
       }
     }
+    if (e.archetype === "punchbag") {
+      look.rot = -(e.swing || 0) * 0.8 + (e.tilt || 0);
+      const top = [e.slotX, -40], long = Math.hypot(top[0] - x, top[1] - e.y);
+      if (e.stage !== "SWOOP") this.put(GEO.beam, "#cfd9ea", (x + top[0]) / 2, (e.y + top[1]) / 2, -8, long, 4, 4, { rot: Math.atan2(e.y - top[1], x - top[0]) });
+    }
+    if (e.archetype === "space_cow" && e.spin) look.rot = e.spin;
+    if (e.archetype === "holly" && e.real && Math.sin(this.time * 7 + e.phase) > 0.75) look.mode = "ghost"; // look closely
+    if (e.archetype === "gulp") this.batch.halo.add("#ff7ad0", x, e.y, -30, e.r * (3.6 + Math.sin(this.time * 5) * 0.4));
     if (e.archetype === "cobra") {
       look.rot = 0;
       this.foe("cobra_neck", x, e.y, 0, e.r * 1.25, 0);
@@ -786,6 +794,7 @@ export class Scene3D {
         this.batch.shot.add("#5fd4ff", ...at, 42, 4.5, 5, side * (k - 0.9));
       }
     }
+    if (e.archetype === "lifter" && item.head) item.head.visible = !(e.wait > 1.9); // it is in the air
     if (item?.head) {
       // Tucks its head in while shots bounce off.
       e.tuck = (e.tuck ?? 0) + ((e.closed ? 1 : 0) - (e.tuck ?? 0)) * 0.25;
@@ -981,6 +990,8 @@ export class Scene3D {
     if (trick?.kind === "stack") this.pancakes(trick, x - 14, y - r * 2);
     if (trick?.kind === "pet") this.cat(trick, x - 225, y + 30);
     if (trick?.kind === "tower") this.tower(trick, player, x, y);
+    if (trick?.kind === "box") this.punches(trick, player, x, y);
+    if (trick?.kind === "float") this.gates(trick, player);
     if (trick) return;
 
     // Shielded: a bubble. Weak: dizzy stars.
@@ -1020,6 +1031,36 @@ export class Scene3D {
     const top = clownAt(trick, p, trick.clowns + 1);
     const k = trick.jump;
     this.foe("giggles", x + (top.x - x) * k, y + (top.y - y) * k - Math.sin(k * Math.PI) * 90, 60, 23, 0, { rot: -k * Math.PI * 4 });
+  }
+
+  // His glove grows on its way to you.
+  punches({ punch, side, open }, p, x, y) {
+    if (p.holding && open <= 0) {
+      this.put(GEO.ball, "#8fe8ff", p.x, p.y, 0, 50, 50, 50, { glow: 0.5, opacity: 0.35 });
+      this.batch.ring.add("#dffaff", p.x, p.y, 40, 51);
+    }
+    if (open > 0) {
+      this.stars(x, y - 120, 70, 11);
+      return;
+    }
+    const k = Math.max(0, punch - 0.35) / 0.65;
+    if (!k) return;
+    this.model("fist", x - 60 + (p.x + 40 - x + 60) * k ** 3, y + (side ? 34 : -34) * (1 - k), 60, 30 + k * 26, { sx: -1 });
+  }
+
+  // Potatoes above and below each opening.
+  gates({ gates }, p) {
+    this.batch.halo.add("#8dff6a", p.x, p.y, -20, p.holding ? 110 : 60);
+    for (const { x, gap, hit } of gates) {
+      if (x > GAME_W + 160 || x < -160) continue;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 6; i++) {
+          const y = gap + side * (GATE.half + 26 + i * 58);
+          if (y < -20 || y > GAME_H + 20) break;
+          this.model("spud", x + ((i * 37) % 3 - 1) * 8, y, 20, 38, { rot: i * 1.7 + side + (hit ? this.time * 9 : Math.sin(this.time * 2 + i) * 0.1) });
+        }
+      }
+    }
   }
 
   cat({ mood, pat, pats, wait }, x, y) {
@@ -1063,7 +1104,7 @@ export class Scene3D {
     if (b.model && !b.isParryOrb) {
       halo.add("#ff1f4a", b.x, b.y, 8, b.r * 2.8);
       ring.add("#ff1f4a", b.x, b.y, 16, b.r * 1.45);
-      this.model(b.model, b.x, b.y, 18, b.r * 1.3, { rot: b.waveAmp ? Math.sin(this.time * 4) * 0.3 : this.time * 5 });
+      this.model(b.model, b.x, b.y, 18, b.r * 1.3, b.still ? { sx: -1 } : { rot: b.waveAmp ? Math.sin(this.time * 4) * 0.3 : this.time * 5 });
       return;
     }
     if (b.isParryOrb) {

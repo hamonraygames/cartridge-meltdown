@@ -1397,6 +1397,43 @@ export class EncounterSystem {
         if (boss.attackTick % 2) spawnMinion(this.ctx, { archetype: "moth", x: boss.x - 60, y: boss.y, hp: 1, r: 18, exitVx: -62 });
         sfx.slip();
       }
+    } else if (t === "big_pecks") {
+      if (patternIdx % 2 === 0) {
+        // Left, right, left, right: at you, then where you were going.
+        const punch = boss.attackTick % 4;
+        boss.attackStepTimer = (punch === 3 ? 0.85 : 0.42) / paceMult;
+        const lead = [0, 85, 0, -85][punch] * p.dir;
+        const y = Math.max(TOP_BOUND + 30, Math.min(BOTTOM_BOUND - 30, p.y + lead));
+        combat.addEnemyBullet({ x: boss.x - 70, y, vx: -speedBase * 1.45, vy: 0, r: 16, model: "fist", still: true });
+        if (punch === 3) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -speedBase * 0.9, vy: 0, r: 10.5, isParryOrb: true });
+        boss.squash = 0.8;
+        sfx.smashGo();
+      } else {
+        // Weights, and a friend from the gym.
+        boss.attackStepTimer = 1 / paceMult;
+        for (const reach of boss.attackTick % 2 ? [0.7, 1.3] : [1]) lob(this.ctx, boss.x - 40, boss.y - 60, reach, { r: 17, model: "barbell" });
+        if (boss.attackTick % 2) spawnMinion(this.ctx, { archetype: "jabber", stage: "SWOOP", x: boss.x + 100, y: p.y, hp: 1, r: 18, waveAmp: 30, waveFreq: 3, exitVx: -270 });
+        sfx.grunt();
+      }
+    } else if (t === "overlord_omelet") {
+      if (patternIdx % 2 === 0) {
+        // Potatoes from outer space, with room for you between them.
+        boss.attackStepTimer = 0.95 / paceMult;
+        const gap = GAME_H / 2 + Math.sin(boss.attackTick * 1.7 + boss.loop) * 140;
+        for (const y of [100, 210, 320, 430]) {
+          const row = y + (boss.attackTick % 2) * 40;
+          if (Math.abs(row - gap) > 70) combat.addEnemyBullet({ x: boss.x - 40 + ((row * 7) % 50), y: row, vx: -speedBase * 0.85, vy: ((row * 3) % 5 - 2) * 9, r: 18, model: "spud" });
+        }
+        if (boss.attackTick % 2) combat.addEnemyBullet({ x: boss.x - 50, y: gap, vx: -speedBase * 0.85, vy: 0, r: 10.5, isParryOrb: true });
+        sfx.slip();
+      } else {
+        // Two arms of spikes that sweep across each other.
+        boss.attackStepTimer = 0.17 / paceMult;
+        const sweep = Math.sin(boss.attackTick * 0.26) * 0.62;
+        for (const a of [sweep, -sweep]) combat.addEnemyBullet({ x: boss.x - 60, y: boss.y, vx: -Math.cos(a) * speedBase, vy: Math.sin(a) * speedBase, r: 7.2 });
+        if (boss.attackTick % 9 === 0) sfx.beam();
+        if (boss.attackTick % 14 === 13) spawnMinion(this.ctx, { archetype: "zorp", stage: "SWOOP", x: boss.x + 100, y: p.y, hp: 1, r: 18, waveAmp: 50, waveFreq: 3, exitVx: -230 });
+      }
     } else if (t === "mecha_rooster") {
       if (patternIdx % 2 === 0) {
         boss.attackStepTimer = 0.74 / paceMult;

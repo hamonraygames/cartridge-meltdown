@@ -96,6 +96,7 @@ async function boot() {
     fetchLater(loadWardrobe);
     fetchLater(() => loadWorlds("worlds"));
     fetchLater(() => loadWorlds("worlds2"));
+    fetchLater(() => loadWorlds("worlds3"));
   } catch (err) {
     showStartupError(String(err && err.message ? err.message : err));
     return;

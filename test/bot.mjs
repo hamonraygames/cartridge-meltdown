@@ -87,6 +87,12 @@ function play(bot, limit, middle) {
     } else if (s.encounter.boss?.trick && !s.encounter.boss.dying) {
       const t = s.encounter.boss.trick;
       const slip = Math.random() < bot.lapse;
+      const { player: p } = s;
+      const hold = t.kind === "box" ? !(t.open > 0 && t.open < 0.8) : t.kind === "float" ? (() => {
+        const gate = t.gates.find((g) => !g.done && g.x > p.x - 40);
+        return gate && p.y + t.vy * 0.12 > gate.gap + 12;
+      })() : false;
+      if (["box", "float"].includes(t.kind) && frames % 4 === 0 && !slip && !!hold !== p.holding) game.smash.hold(!!hold);
       if (t.kind === "mash" && frames % 13 === 0) game.onTap();
       else if (t.kind === "egg" && t.dir < 0 && t.x - s.player.x < 72 && frames % 4 === 0 && !slip) game.onTap();
       else if (t.kind === "pump" && frames % 14 === 0 && (t.air < 0.76 || slip)) game.onTap();

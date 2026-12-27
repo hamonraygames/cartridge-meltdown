@@ -34,6 +34,14 @@ export function noodle({ combat }, x, y, speed) {
 
 // Enemies that are not done when they are knocked out. Return true to keep it in the game.
 export const LAST_WORDS = {
+  holly(e, { fx, sfx }) {
+    if (e.real) {
+      if (e.real.hp > 0) fx.spawnPopup(e.x, e.y - 30, "NOT ME!", "#6ff2ff", 26);
+      sfx.nope();
+    }
+    return false;
+  },
+
   switcheroo(e, { state: { feedback }, fx, sfx }) {
     feedback.flipped = !feedback.flipped;
     sfx.worldFlip();
@@ -471,5 +479,174 @@ export const MOVES = {
     e.squash = 1;
     combat.addEnemyBullet({ x: e.x - 30, y: e.y, baseY: e.y, vx: -e.bulletSpeed * 0.7, vy: 0, waveAmp: 44, waveFreq: 2.4, wavePhase: 0, r: 13, model: "zed" });
     sfx.batSnore();
+  },
+
+  // Shots bounce off its gloves, but not while one of them is out. A smash goes through.
+  southpaw(e, dt, { state: s, combat, sfx }) {
+    const { enemyBullets } = s.entities;
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 18;
+    e.wait = (e.wait ?? 0.9 + e.phase * 0.5) - dt;
+    if (e.fist) {
+      e.fist.vx += 600 * dt;
+      const i = enemyBullets.indexOf(e.fist);
+      if (i < 0 || e.fist.x > e.x - 20) {
+        if (i >= 0) enemyBullets.splice(i, 1);
+        e.fist = null;
+        e.wait = 1.7;
+        e.squash = 0.8;
+        sfx.plop();
+      }
+    } else if (e.wait < 0.5) {
+      e.slotY += (inside(s.player.y, 40) - e.slotY) * Math.min(1, dt * 4);
+      if (!e.ready) sfx.laserWarn();
+      e.ready = true;
+    }
+    e.closed = !e.fist && e.wait > 0.5 && s.combat.freeze <= 0;
+    if (e.fist || e.wait > 0) return;
+    const fist = { x: e.x - 40, y: e.y, vx: -790, vy: 0, r: 16, model: "fist", still: true };
+    e.ready = false;
+    e.wait = 1;
+    if (combat.addEnemyBullet(fist)) e.fist = fist;
+    e.squash = 1.4;
+    sfx.smashGo();
+  },
+
+  // Every hit sets it swinging. At the end of a swing it loses some stuffing.
+  punchbag(e, dt, { combat, sfx }) {
+    e.bowls = 8;
+    e.swing ??= -0.5;
+    e.push ??= 0;
+    if (e.hp < (e.lastHp ?? e.hp)) {
+      e.push += 0.9;
+      sfx.bowl(1);
+    }
+    e.lastHp = e.hp;
+    const before = e.push;
+    e.push = Math.max(-3.4, Math.min(3.4, e.push - e.swing * 7 * dt));
+    e.swing += e.push * dt;
+    e.x = e.slotX + Math.sin(e.swing) * 170;
+    e.y = e.slotY - (1 - Math.cos(e.swing)) * 170;
+    if (before >= 0 || e.push < 0 || e.swing > -0.3) return;
+    e.squash = 1;
+    for (const vy of [-75, 0, 75]) combat.addEnemyBullet({ x: e.x - 24, y: e.y, vx: -e.bulletSpeed, vy, r: 7.2 });
+  },
+
+  lifter(e, dt, ctx) {
+    e.y = e.slotY + Math.sin(e.phase * 0.5) * 16;
+    e.wait = (e.wait ?? 0.9 + e.phase * 0.5) - dt;
+    if (e.wait > 0) return;
+    e.wait = 2.7;
+    e.squash = 1.8;
+    lob(ctx, e.x, e.y - e.r * 1.3, 1, { r: 17, model: "barbell" });
+    ctx.sfx.grunt();
+  },
+
+  ref_hen(e, dt, { state: s, combat, fx, sfx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.6) * 24;
+    e.wait = (e.wait ?? 0.8 + e.phase * 0.35) - dt;
+    if (e.wait > 0) return;
+    e.count = (e.count || 0) + 1;
+    e.squash = 1;
+    if (e.count <= 3) {
+      e.wait = 0.6;
+      fx.spawnPopup(e.x, e.y - e.r * 1.7, `${e.count}!`, "#ffffff", 26 + e.count * 6);
+      sfx.countUp(e.count);
+      return;
+    }
+    e.count = 0;
+    e.wait = 1.8;
+    const speed = 470;
+    combat.addEnemyBullet({ x: e.x - 26, y: e.y, vx: -speed, vy: ((s.player.y - e.y) * speed) / (e.x - 26 - s.player.x), r: 13, model: "red_card" });
+    sfx.whistle();
+  },
+
+  // Floats in a straight line until something bumps her.
+  space_cow(e, dt, { state: s, sfx }) {
+    if (e.vx === undefined) Object.assign(e, { vx: Math.cos(e.phase * 2) * 55, vy: Math.sin(e.phase * 2) * 70 });
+    if (e.hp < (e.lastHp ?? e.hp)) {
+      e.vx = Math.min(230, e.vx + 90);
+      e.vy = Math.max(-260, Math.min(260, e.vy + (e.y > s.player.y ? 60 : -60)));
+      if (!(e.quiet > 0)) sfx.moo();
+      e.quiet = 0.7;
+    }
+    e.quiet -= dt;
+    e.lastHp = e.hp;
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    if (e.x < 500 || e.x > 850) {
+      e.x = Math.max(500, Math.min(850, e.x));
+      e.vx = -e.vx * 0.6;
+    }
+    if (e.y !== inside(e.y, 30)) {
+      e.y = inside(e.y, 30);
+      e.vy = -e.vy;
+      e.squash = 1;
+    }
+    e.spin = (e.spin || 0) + e.vy * dt * 0.012;
+  },
+
+  // Lines up with you, then pulls you to its row and fires along it.
+  beamer(e, dt, { state: s, combat, sfx }) {
+    const p = s.player;
+    e.wait = (e.wait ?? 1 + e.phase * 0.8) - dt;
+    if (e.beam > 0) {
+      e.beam -= dt;
+      if (!p.dash && p.giant < 0.05 && !s.combat.rescue) p.y += Math.max(-95, Math.min(95, (e.y - p.y) * 3)) * dt;
+      if (e.beam < 0.75 && e.loaded) {
+        e.loaded = false;
+        e.squash = 1.2;
+        combat.addEnemyBullet({ x: e.x - 40, y: e.y, vx: -e.bulletSpeed * 1.7, vy: 0, r: 9 });
+        sfx.zap();
+      }
+      return;
+    }
+    e.y = e.slotY + Math.sin(e.phase * 0.7) * 26;
+    if (e.wait > 0) return;
+    Object.assign(e, { beam: 1.6, wait: 4.2, loaded: true });
+    sfx.beam();
+  },
+
+  // Three of them trade places. Only the real one shoots.
+  holly(e, dt, ctx) {
+    if (e.real) {
+      if (e.real.hp <= 0 || !ctx.state.entities.enemies.includes(e.real)) e.hp = 0;
+      e.shootTimer = Infinity;
+    } else if (!e.trio) {
+      e.trio = [e];
+      for (const side of [-1, 1]) {
+        spawnMinion(ctx, { archetype: "holly", real: e, x: e.x + 40, y: inside(e.y + side * 60, 30), hp: e.maxHp * 0.5, r: e.r, phase: e.phase + side, holdTimer: e.holdTimer, exitVx: e.exitVx, formationId: e.formationId });
+        const twin = ctx.state.entities.enemies.at(-1);
+        if (twin.real === e) e.trio.push(twin);
+      }
+    }
+    if (e.trio && (e.wait = (e.wait ?? 0) - dt) <= 0) {
+      e.wait = 2.3;
+      e.shift = (e.shift || 0) + 1 + Math.floor(random() * 2);
+      e.trio.forEach((one, i) => { one.spot = [[0, 0], [60, -78], [60, 78]][(i + e.shift) % 3]; });
+      ctx.sfx.starChange(5);
+    }
+    const [dx, dy] = e.spot || [0, 0];
+    const home = e.real || e;
+    e.x += (home.slotX + dx - e.x) * Math.min(1, dt * 6);
+    e.y += (inside(home.slotY + dy, 26) - e.y) * Math.min(1, dt * 6);
+  },
+
+  // Your shots curve into it. When it has had enough, it burps.
+  gulp(e, dt, { state: s, combat, sfx, fx }) {
+    e.y = e.slotY + Math.sin(e.phase * 0.4) * 60;
+    for (const b of s.entities.playerBullets) {
+      const far = Math.hypot(e.x - b.x, e.y - b.y);
+      if (far < 260 && b.x < e.x) b.vy += ((e.y - b.y) / far) * 2600 * dt;
+    }
+    e.wait = (e.wait ?? 2 + e.phase * 0.4) - dt;
+    if (e.wait > 0) return;
+    e.wait = 2.9;
+    e.squash = 1.8;
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + e.phase;
+      combat.addEnemyBullet({ x: e.x, y: e.y, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180, r: 7.2 });
+    }
+    fx.spawnRing(e.x, e.y, 90, 10, "#ff9a3c", 0.3);
+    sfx.raspberry();
   }
 };

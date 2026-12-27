@@ -15,6 +15,8 @@
 //   don             says goodbye. Several times
 //   honkleberry     the car falls apart, and they are still coming out
 //   lord_doze       yawns, lets go and falls up into bed
+//   big_pecks       sways, and gets counted out
+//   overlord_omelet spins like a dropped lid, which spoils his brain
 import { nextReview } from "./Funny.js";
 import { GAME_W, GAME_H } from "../config.js";
 
@@ -180,6 +182,35 @@ const DEATHS = {
       else sfx.batSnore();
       const { x, y } = spot(boss);
       fx.spawnParticles(x, y, "#ffffff", 14, 220); // feathers
+    }
+  },
+  big_pecks: {
+    beats: 10,
+    word: "K.O.!",
+    colors: ["#ffe047", "#ff5a4a", "#3fa8ff", "#ffffff"],
+    pose(boss, k) {
+      const fall = Math.max(0, (k - 0.55) / 0.45);
+      return { rot: Math.sin(k * 24) * 0.28 * (1 - fall) - Math.min(1, fall * 2.4) ** 2 * 1.5, dy: Math.min(1, fall * 2.4) ** 2 * (FLOOR - boss.y - 40), dx: fall * 40 };
+    },
+    beat(boss, n, { sfx, fx }) {
+      fx.spawnPopup(GAME_W / 2 - 190, GAME_H / 2, `${n}!`, "#ffffff", 50 + n * 5);
+      sfx.countUp(n);
+      if (n !== 7) return;
+      sfx.bigBoom(3);
+      fx.triggerShake(0.4, 13);
+    }
+  },
+  overlord_omelet: {
+    beats: 6,
+    word: "SUNNY SIDE DOWN!",
+    colors: ["#ffb81f", "#ffffff", "#8dff6a", "#ff6fd8"],
+    pose: (boss, k) => ({ rot: Math.sin(k * k * 60) * (0.2 + k * 0.35), dy: k ** 3 * (FLOOR - boss.y), sx: 1 + Math.sin(k * 50) * 0.08, sy: 1 - k * 0.15 }),
+    beat(boss, n, ctx) {
+      line(ctx, n, { 1: "IMPOSSIBLE!", 3: "MY BRAIN IS RUNNY", 5: "TELL MUM I ALMOST DID IT" }, "#d8ffc8");
+      if (n % 2 === 0) fling(ctx.state, "zorp", spot(boss), n);
+      const { x, y } = spot(boss);
+      ctx.sfx.pan(1);
+      ctx.fx.spawnJuiceSplatter(x + (n % 2 ? 50 : -50), y, "#ffb81f");
     }
   },
   rex_cluck: {

@@ -21,6 +21,8 @@ const LOOSE = {
   layer_cake: [0.05, 0.12], lollipop: [0.16, 0.06], oven: [0.02, 0.1], mixer: [0.04, 0.1], milk: [0.08, 0.14], candy_jar: [0.05, 0.14],
   stage: [0.03, 0.03], bar: [0.02, 0.05], booth: [0.03, 0.12], aquarium: [0.03, 0.1], upright: [0.04, 0.12], coat_rack: [0.14, 0.06],
   wing_chair: [0.02, 0.08], poster_bed: [0.02, 0.05], grandfather: [0.03, 0.04], dining_table: [0.01, 0.05], bookcase: [0.01, 0.03],
+  fans: [0.01, 0.16], boxing_ring: [0.01, 0.04], big_cup: [0.05, 0.12], corner_stool: [0.06, 0.12], weight_rack: [0.02, 0.06],
+  cheese_rock: [0.01, 0.08], milk_rocket: [0.05, 0.08], radar_dish: [0.08, 0.05], egg_flag: [0.12, 0.05], salt_tower: [0.02, 0.05], toaster_base: [0.02, 0.14],
   bleachers: [0.01, 0.12], tent_pole: [0.02, 0.01], fire_hoop: [0.08, 0.08], popcorn_cart: [0.05, 0.15], balloons: [0.25, 0.05], podium: [0.02, 0.1], high_dive: [0.08, 0.02]
 };
 const RIGID = [0, 0];
@@ -264,6 +266,51 @@ export const WORLDS = [
       ["poster_bed", -680, 92, [-700, 560, 1700], { lift: ROOM, turned: true }], ["grandfather", -560, 80, [-250, 1080], { lift: ROOM, turned: true }],
       ["dining_table", -440, 66, [60, 1400], { lift: ROOM, turned: true }], ["wing_chair", -380, 66, [-960, 780], { lift: ROOM, turned: true }],
       ["tiffany", -520, 80, [-820, -60, 980], { lift: 165, turned: true }], ["ceiling_fan", -420, 105, [-440, 420, 1550], { spin: 5 }]
+    ]
+  },
+  {
+    sky: ["#1d1450", "#5a2a86", "#ff7a6a"], fog: "#6a3280", rim: "#e0607a",
+    flakes: ["#ffe9a0", 0.25, 0.8],
+    disc: null, light: ["#fff0d0", 2.3, "#d8c4ff", "#7a3a70", 1.6],
+    ground: (ctx) => tiles(ctx, "#43286e", ["#6a4aa8", "#5c3e98"], 2),
+    paint(ctx) {
+      ctx.fillStyle = "#fff3b01c";
+      for (const [x, lean] of [[60, 90], [200, -70], [330, 80], [470, -90]]) {
+        ctx.beginPath();
+        ctx.moveTo(x - 8, 0);
+        ctx.lineTo(x + 8, 0);
+        ctx.lineTo(x + lean + 70, 512);
+        ctx.lineTo(x + lean - 70, 512);
+        ctx.fill();
+      }
+    },
+    props: [
+      ["fans", -880, 112, [-1250, -620, 40, 680, 1330], { speed: 0.8 }], ["jumbo_screen", -720, 98, [-330, 1010], { lift: 450, speed: 0.8, sway: 0.02 }],
+      ["boxing_ring", -600, 92, [-300, 1050]], ["light_rig", -620, 100, [-880, 380, 1560], { lift: 520, sway: 0.03 }],
+      ["big_cup", -480, 72, [420, 1600]], ["weight_rack", -420, 78, [-1000, 180, 1330]], ["corner_stool", -340, 62, [-680, 720]]
+    ]
+  },
+  {
+    sky: ["#0c0a34", "#3b2a86", "#c05ac8"], fog: "#5a3a9c", rim: "#b06ae0",
+    flakes: ["#ffffff", 0, 0.7],
+    disc: null, light: ["#f0e4ff", 2.2, "#c8d8ff", "#7a4a9c", 1.5],
+    ground(ctx) {
+      ctx.fillStyle = "#8a7fc4";
+      ctx.fillRect(0, 0, 512, 512);
+      blotches(ctx, ["#8075ba", "#968bd0"], 24, 30, 80);
+      blotches(ctx, ["#6a5fa6"], 9, 16, 34);
+      blotches(ctx, ["#a79de0"], 14, 4, 9);
+    },
+    paint(ctx) {
+      for (let i = 0; i < 90; i++) {
+        ctx.fillStyle = ["#ffffff", "#ffe9a0", "#9fe6ff"][i % 3];
+        ctx.fillRect((i * 197) % 512, (i * 83) % 330, 1 + (i % 3), 1 + (i % 3));
+      }
+    },
+    props: [
+      ["pie_planet", -720, 62, [-420, 760], { lift: 470, speed: 0.4, spin: 0.2 }], ["salt_tower", -1150, 150, [-1000, 420, 1200], { speed: 0.7 }],
+      ["toaster_base", -860, 105, [-560, 860], { speed: 0.85 }], ["milk_rocket", -700, 100, [-150, 1450], { bob: 8 }],
+      ["radar_dish", -560, 88, [-880, 560]], ["cheese_rock", -430, 68, [-420, 260, 1120]], ["egg_flag", -350, 62, [30, 860, 1650]]
     ]
   }
 ];

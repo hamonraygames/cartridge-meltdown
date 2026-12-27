@@ -301,6 +301,11 @@ export class Renderer {
     } else if (t.kind === "tower" && t.clowns) {
       const falling = Math.abs(t.lean) > 0.45 && t.lean * t.push > 0;
       this.word(falling ? "TAP!" : `${t.clowns}`, p.x, p.y + 58, falling ? 48 : 38, falling ? "#ff5c77" : "#52ff9c");
+    } else if (t.kind === "box") {
+      const [hint, color] = t.open > 0 ? ["LET GO!", "#52ff9c"] : p.holding ? ["BLOCK!", "#8fe8ff"] : ["HOLD…", "#ff5c77"];
+      if (!t.hits || t.wait < 0.4) this.word(t.open > 0 && !p.holding ? "HOLD…" : hint, p.x, p.y - 82, t.open > 0 ? 50 : 38, color);
+    } else if (t.kind === "float") {
+      this.word(`${t.passed}/${t.gates.length}`, GAME_W / 2, 84, 44, "#8dff6a");
     } else if (t.kind === "mash") {
       const k = t.taps / t.need;
       ctx.lineCap = "round";
@@ -340,6 +345,32 @@ export class Renderer {
     const x = e.x + this.scene3d.outward(e).dx, y = e.y;
     const far = (x + 200) / (x - e.aimX);
     this.dashes([[x, y, x + (e.aimX - x) * far, y + (e.aimY - y) * far]], "#ff1f4a", e.locked ? 6 : 2);
+  }
+
+  // Waves that run along the beam, back to the saucer.
+  drawBeam({ x, y, beam }) {
+    const ctx = this.ctx;
+    const from = x - 34, now = performance.now() * 0.001;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, beam * 3, (1.6 - beam) * 6);
+    ctx.fillStyle = "rgba(141, 255, 106, 0.26)";
+    ctx.beginPath();
+    ctx.moveTo(from, y - 8);
+    ctx.lineTo(-40, y - 62);
+    ctx.lineTo(-40, y + 62);
+    ctx.lineTo(from, y + 8);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(225, 255, 210, 0.75)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const k = (((i / 7 - now) % 1) + 1) % 1;
+      const at = from + (-40 - from) * k, half = 8 + 54 * k;
+      ctx.moveTo(at, y - half);
+      ctx.quadraticCurveTo(at - 14, y, at, y + half);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   // The beat as dots on a line, with a marker running along.
@@ -624,6 +655,7 @@ export class Renderer {
   // ===================================================================
   drawEnemy(e) {
     if (e.aimY !== undefined && e.stage === "HOLD") this.drawSight(e);
+    if (e.beam > 0) this.drawBeam(e);
     if (e.hp >= e.maxHp) return;
     this.healthBar(e.x + e.knockX + this.scene3d.outward(e).dx, e.y - e.r * 1.25 - 20, e.r * 2, e.hp / e.maxHp, "#ff3b5c");
   }

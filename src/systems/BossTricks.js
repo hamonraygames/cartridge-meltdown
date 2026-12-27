@@ -9,6 +9,8 @@
 //   pet    stop in time: pat the Don's cat, but not when it has had enough
 //   tower  keep your balance: clowns pile up on your head, and every tap leans the other way
 //   whirl  which way is up? The room keeps turning: tap when the furniture is on the floor
+//   box    hold to block, let go to punch when he is out of breath
+//   float  hold to rise, let go to sink: through the gaps between the potatoes
 import { GAME_W, GAME_H, PARRY_RADIUS, random } from "../config.js";
 
 const EGG_RETURNS = 4;
@@ -32,6 +34,12 @@ const TURNS = [-Math.PI / 2, 0, Math.PI / 2, Math.PI]; // the last one is right
 const TURNS_NEED = 3;
 const TURN_SLIPS = 2;
 const TURN_BLINK = 0.2; // seconds after a turn when a tap was meant for the one before
+const PUNCH = 0.62; // seconds from one punch to the next
+const PUNCHES_NEED = 3;
+const OPEN_TIME = 1.05;
+const BLOCK_SLIPS = 2;
+export const GATE = { x: 215, half: 92, wide: 34, count: 7, apart: 330, speed: 310 };
+const FLOAT_SLIPS = 2;
 const KNOCKS = [[0, 0.5, 1], [0, 0.5, 0.75, 1, 1.5]]; // seconds
 const KNOCK_SLACK = 0.17; // seconds early or late that still count
 const KNOCK_SLIPS = 2; // mistakes until it slams
@@ -74,6 +82,8 @@ export class BossTricks {
     else if (boss.bossType === "don") this.startPet(boss);
     else if (boss.bossType === "honkleberry") this.startTower(boss);
     else if (boss.bossType === "lord_doze") this.startWhirl(boss);
+    else if (boss.bossType === "big_pecks") this.startBox(boss);
+    else if (boss.bossType === "overlord_omelet") this.startFloat(boss);
     else this.startStare(boss);
     return true;
   }
@@ -134,6 +144,20 @@ export class BossTricks {
     boss.trick = { kind: "whirl", steers: true, angle: 0, wait: 2.4, since: 0, tapped: true, good: 0, slips: 0, turns: 0, missing: 0 };
     this.ctx.sfx.worldFlip();
     this.shout("WHICH WAY IS UP?", "#ffd98a", 66);
+  }
+
+  // left: punches still to come before he has to catch his breath. punch: how close the next one is, 0 to 1.
+  startBox(boss) {
+    boss.trick = { kind: "box", steers: true, left: 2, punch: 0, wait: 1.7, open: 0, hits: 0, slips: 0, rounds: 0 };
+    this.ctx.sfx.ringBell();
+    this.shout("HOLD TO BLOCK!", "#ffe047", 66);
+  }
+
+  startFloat(boss) {
+    const gates = Array.from({ length: GATE.count }, (_, i) => ({ x: GAME_W + 230 + i * GATE.apart, gap: 160 + random() * 230, done: false }));
+    boss.trick = { kind: "float", steers: true, gates, vy: 0, slips: 0, passed: 0 };
+    this.ctx.sfx.beam();
+    this.shout("HOLD TO FLOAT!", "#8dff6a", 66);
   }
 
   // The trick worked: a big hit, and time for more.
@@ -197,6 +221,7 @@ export class BossTricks {
     if (!t) return false;
     const { state: s, sfx } = this.ctx;
     const p = s.player;
+    if (t.kind === "box" || t.kind === "float") return true; // these care about holding
     if (t.kind === "egg" && t.dir < 0 && Math.hypot(t.x - p.x, t.y - p.y) < PARRY_RADIUS + 46) {
       this.returnEgg(t);
     } else if (t.kind === "stare" && t.watching) {
@@ -232,6 +257,31 @@ export class BossTricks {
       return true;
     }
     return false;
+  }
+
+  // The button came up.
+  onRelease() {
+    const t = this.trick;
+    if (t?.kind !== "box" || t.open <= 0) return;
+    const { state: s, sfx, fx, game } = this.ctx;
+    const { boss } = s.encounter;
+    const { x, y } = boss;
+    t.open = 0;
+    t.hits++;
+    t.left = 2 + t.hits;
+    t.wait = 0.8;
+    s.player.x += 130;
+    s.feedback.hitstop = 0.09;
+    boss.squash = 2;
+    boss.hitFlash = 0.15;
+    game.addScore(600 * t.hits);
+    sfx.smashHit(t.hits);
+    fx.triggerShake(0.35, 13);
+    fx.spawnImpact(x - boss.r * 0.6, y - 20, 90, "#ffe047");
+    fx.spawnPopup(x - 60, y - boss.r - 10, ["POW!", "WHAM!", "KAPOW!"][t.hits - 1], "#ffe047", 56);
+    if (t.hits < PUNCHES_NEED) return;
+    sfx.ringBell();
+    this.win(boss, "KNOCKOUT!", "#ffe047", 4000);
   }
 
   returnEgg(t) {
@@ -358,6 +408,8 @@ export class BossTricks {
     else if (t.kind === "pet") this.updatePet(boss, t, dt);
     else if (t.kind === "tower") this.updateTower(boss, t, dt);
     else if (t.kind === "whirl") this.updateWhirl(boss, t, dt);
+    else if (t.kind === "box") this.updateBox(boss, t, dt);
+    else if (t.kind === "float") this.updateFloat(boss, t, dt);
     else this.updateMash(boss, t, dt);
     return true;
   }
@@ -591,6 +643,77 @@ export class BossTricks {
       Object.assign(t, { tapped: false, since: 0, wait: 1.05 - t.good * 0.12 });
       this.ctx.sfx.slip();
     }
+  }
+
+  updateBox(boss, t, dt) {
+    const { state: s, sfx, fx, game } = this.ctx;
+    const { player: p } = s;
+    this.steer(boss, 250, dt);
+    t.wait -= dt;
+    if (t.open > 0) {
+      t.open -= dt;
+      if (t.open > 0) return;
+      t.left = 2;
+      t.wait = 0.5;
+    }
+    if (t.rounds > 6) {
+      boss.trick = null;
+      this.shout("DRAW!", "#ff5fd2", 64);
+      return;
+    }
+    if (t.wait > 0) return;
+    t.punch += dt / PUNCH;
+    if (t.punch < 1) return;
+    t.punch = 0;
+    t.side = !t.side;
+    p.x -= 26;
+    if (p.holding) {
+      sfx.pan(1);
+      fx.triggerShake(0.12, 5);
+      fx.spawnRing(p.x + 40, p.y, 12, 70, "#8fe8ff", 0.25);
+      game.addScore(200);
+    } else {
+      sfx.smashHit(0);
+      fx.triggerShake(0.3, 11);
+      fx.triggerEdgeFlash("#ff3b5c", 0.2);
+      fx.spawnImpact(p.x + 20, p.y, 60, "#ff5c77");
+      if (++t.slips >= BLOCK_SLIPS) return this.lose(boss, "DOWN YOU GO!");
+    }
+    if (--t.left > 0) return;
+    t.open = OPEN_TIME;
+    t.rounds++;
+    sfx.shapeUp();
+  }
+
+  updateFloat(boss, t, dt) {
+    const { state: s, sfx, fx, game } = this.ctx;
+    const { player: p } = s;
+    boss.y += (GAME_H / 2 - boss.y) * Math.min(1, dt * 5);
+    p.x += (GATE.x - p.x) * Math.min(1, dt * 9);
+    t.vy = Math.max(-270, Math.min(270, t.vy + (p.holding ? -950 : 750) * dt));
+    p.y += t.vy * dt;
+    if (p.y < 80 || p.y > GAME_H - 52) {
+      p.y = Math.max(80, Math.min(GAME_H - 52, p.y));
+      t.vy = 0;
+    }
+    if (p.holding) fx.spawnParticles(p.x - 6, p.y + 20, "#8dff6a", 1, 90);
+    for (const gate of t.gates) {
+      gate.x -= GATE.speed * dt;
+      if (gate.done || gate.x > p.x + GATE.wide) continue;
+      if (Math.abs(p.y - gate.gap) > GATE.half - 14) {
+        gate.done = gate.hit = true;
+        sfx.bonk();
+        fx.triggerShake(0.3, 12);
+        fx.spawnImpact(p.x + 20, p.y, 60, "#ff5c77");
+        if (++t.slips >= FLOAT_SLIPS) return this.lose(boss, "SPUD FACE!");
+      } else if (gate.x < p.x - GATE.wide) {
+        gate.done = true;
+        t.passed++;
+        sfx.starChange(t.passed);
+        game.addScore(400);
+      }
+    }
+    if (t.gates.at(-1).done) this.win(boss, "OVER EASY!", "#ffd23f", 4000);
   }
 
   updateMash(boss, t, dt) {

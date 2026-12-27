@@ -149,7 +149,15 @@ export const SPECIALS = {
   switcheroo: { hp: 2, r: 26 }, // knock it out and the room turns over
   cuckoo: { hp: 2.8, r: 28 }, // fires where its hand points, tick by tick
   moth: { hp: 1.4, r: 24 }, // you shine, so it wants you
-  snorer: { hp: 4, r: 28 } // snores big Zs; wake it up and it comes for you
+  snorer: { hp: 4, r: 28 }, // snores big Zs; wake it up and it comes for you
+  southpaw: { hp: 3, r: 28 }, // hides behind its gloves, then throws one that comes back
+  punchbag: { hp: 3.6, r: 29 }, // swings on its chain; knock it out and it bowls over its friends
+  lifter: { hp: 3, r: 28 }, // throws barbells that fall on you
+  ref_hen: { hp: 2.2, r: 26 }, // counts to three, then it is a red card
+  space_cow: { hp: 3, r: 29, shoots: true }, // no gravity: every hit sends her floating off
+  beamer: { hp: 2.6, r: 29 }, // its beam pulls you to its row
+  holly: { hp: 2.4, r: 26, shoots: true }, // two of the three are not really there
+  gulp: { hp: 5, r: 28 } // pulls your shots off course
 };
 
 // Gold coins all flip back; these also do something extra.
@@ -180,7 +188,9 @@ export const STICKERS = [
   [["muffin", "Muffin"], ["donut", "Loopy"], ["popcorn", "Poppy Corn"], ["dough", "Doughy"], ["layer_cake", "Big Cake"], ["chef", "Chef Peckish"]],
   [["wiseguy", "Wise Guy"], ["violin", "Not a Violin"], ["stool_pigeon", "Stool Pigeon"], ["al_dente", "Al Dente"], ["meatball", "Big Meatball"], ["don", "Don Pecorino"]],
   [["giggles", "Giggles"], ["twisty", "Twisty"], ["seal", "Sir Arf"], ["kaboomer", "Kaboomer"], ["pie_eyes", "Pie Eyes"], ["honkleberry", "Honkleberry"]],
-  [["bellbat", "Bell Bat"], ["switcheroo", "Switcheroo"], ["cuckoo", "Cuckoo"], ["moth", "Auntie Moth"], ["snorer", "Snorey"], ["lord_doze", "Lord Doze"]]
+  [["bellbat", "Bell Bat"], ["switcheroo", "Switcheroo"], ["cuckoo", "Cuckoo"], ["moth", "Auntie Moth"], ["snorer", "Snorey"], ["lord_doze", "Lord Doze"]],
+  [["jabber", "Jabs"], ["southpaw", "Southpaw"], ["punchbag", "Mr. Punchbag"], ["lifter", "Dumb Bill"], ["ref_hen", "The Ref"], ["big_pecks", "Big Pecks"]],
+  [["zorp", "Zorp"], ["space_cow", "Moonica"], ["beamer", "Beamer"], ["holly", "Holly Gram"], ["gulp", "Gulp"], ["overlord_omelet", "Overlord Omelet"]]
 ];
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
@@ -250,6 +260,10 @@ export const GOALS = [
   { id: "honk1", icon: "honkleberry", text: "Beat Honkleberry", foe: "honkleberry", need: 1, fruit: 80 },
   { id: "switch1", icon: "switcheroo", text: "Turn the room over 5 times", foe: "switcheroo", need: 5, fruit: 60 },
   { id: "doze1", icon: "lord_doze", text: "Wake Lord Doze", foe: "lord_doze", need: 1, fruit: 80 },
+  { id: "bag1", icon: "punchbag", text: "Knock out 8 punching bags", foe: "punchbag", need: 8, fruit: 60 },
+  { id: "pecks1", icon: "big_pecks", text: "Beat Big Pecks", foe: "big_pecks", need: 1, fruit: 80 },
+  { id: "cow1", icon: "space_cow", text: "Bump 12 space cows", foe: "space_cow", need: 12, fruit: 60 },
+  { id: "omelet1", icon: "overlord_omelet", text: "Beat Overlord Omelet", foe: "overlord_omelet", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
   { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
@@ -433,6 +447,24 @@ export const ERAS = [
     bossName: "LORD DOZE",
     accent: "#a58bff",
     bpm: 120
+  },
+  {
+    id: 11,
+    name: "PECKING ORDER",
+    flock: { walker: "jabber", flyer: "jabber", core: "punchbag" },
+    bossType: "big_pecks",
+    bossName: "BIG PECKS",
+    accent: "#ff5a4a",
+    bpm: 132
+  },
+  {
+    id: 12,
+    name: "FRYING SAUCERS",
+    flock: { walker: "zorp", flyer: "zorp", core: "space_cow" },
+    bossType: "overlord_omelet",
+    bossName: "OVERLORD OMELET",
+    accent: "#8dff6a",
+    bpm: 126
   }
 ];
 

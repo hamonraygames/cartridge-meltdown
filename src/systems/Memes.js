@@ -29,7 +29,7 @@ const NUMBERS = [
   ["fruit", 69, "NICE.", "#ff8fc4"]
 ];
 const WOW = [["SUCH CORNER", 250, 130, "#ff8fc4"], ["MUCH TAP", 660, 170, "#8fe8ff"], ["VERY BIRD", 330, 400, "#ffd23f"], ["WOW", 720, 370, "#7dff6a"]];
-const NOT_A_PIGEON = ["tiki", "shelly", "jelly", "soap", "plunger", "cauldron", "cobra", "sphinx", "donut", "popcorn", "dough", "meatball", "cuckoo", "gift", "scarab"];
+const NOT_A_PIGEON = ["tiki", "shelly", "jelly", "soap", "plunger", "cauldron", "cobra", "sphinx", "donut", "popcorn", "dough", "meatball", "cuckoo", "gift", "scarab", "punchbag", "space_cow", "beamer", "holly", "gulp"];
 
 export function createMemes() {
   return {
