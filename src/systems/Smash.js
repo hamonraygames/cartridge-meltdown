@@ -78,7 +78,6 @@ export class Smash {
     const p = s.player;
     const form = FORMS[p.tier];
     const { uppercut } = this.ctx.moves;
-    if (uppercut) this.ctx.moves.found("uppercuts");
     p.dash = { form, uppercut, lifts: [], tier: p.tier, perfect, out: true, hits: 0, met: new Set(), nextTrail: p.x + 120, damage: (perfect ? 34 : 22) + p.tier * 6 };
     p.recoilX = 0;
     s.run.smashes++;
@@ -188,6 +187,7 @@ export class Smash {
   impact(x, y, dash) {
     const { state: s, fx, sfx, game } = this.ctx;
     const n = dash.hits++;
+    if (dash.uppercut && !n) this.ctx.moves.found("uppercuts");
     s.feedback.hitstop = Math.max(s.feedback.hitstop, dash.perfect ? 0.06 : 0.04);
     sfx.smashHit(n);
     game.addScore(250 * (n + 1));

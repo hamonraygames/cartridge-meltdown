@@ -1,8 +1,8 @@
 // Moves hidden in the rhythm of the one button.
 //   tap, tap, hold          uppercut: the smash lifts everyone above and below what it hits
 //   three quick taps, rest  spin kick: sends the spikes around you back
-//   flip at the last moment    counter: the spike goes back and the same tap fires a huge shot
-import { GAME_H } from "../config.js";
+//   flip at the last moment counter: the spike goes back and the same tap fires a huge shot
+import { GAME_H, isEnemyVulnerable } from "../config.js";
 import { SLOWED } from "./Smash.js";
 
 const QUICK = 0.22; // seconds between taps that belong together
@@ -31,8 +31,21 @@ export class Moves {
     moves.kickRest -= dt;
     moves.counterRest -= dt;
     const free = !tutorial && !p.holding && !p.dash && p.giant < 0.05 && !p.weapon?.head;
-    if (moves.taps === 3 && moves.since > QUICK && moves.kickRest <= 0 && free) this.kick();
+    if (moves.taps === 3 && moves.since > QUICK && moves.kickRest <= 0 && free && this.kickable) this.kick();
     if (moves.since > QUICK && !p.holding) moves.taps = 0;
+  }
+
+  near(x, y, r = 0) {
+    const { player: p } = this.ctx.state;
+    return Math.hypot(x - p.x, y - p.y) < KICK.reach + r;
+  }
+
+  // Fast tapping with nobody around is just fast tapping.
+  get kickable() {
+    const { entities, encounter: { boss } } = this.ctx.state;
+    return entities.enemyBullets.some((b) => !b.isParryOrb && this.near(b.x, b.y, b.r))
+      || entities.enemies.some((e) => isEnemyVulnerable(e) && this.near(e.x, e.y, e.r))
+      || (!!boss && !boss.dying && this.near(boss.x, boss.y, boss.r));
   }
 
   get uppercut() {
@@ -55,7 +68,6 @@ export class Moves {
   kick() {
     const { state: s, combat, fx, sfx, game } = this.ctx;
     const { player: p } = s;
-    const near = (o) => Math.hypot(o.x - p.x, o.y - p.y) < KICK.reach + (o.r || 0);
     p.moves.kick = 1;
     p.moves.kickRest = KICK.rest;
     p.invuln = Math.max(p.invuln, 0.12);
@@ -63,12 +75,12 @@ export class Moves {
     const spikes = s.entities.enemyBullets;
     for (let i = spikes.length - 1; i >= 0; i--) {
       const b = spikes[i];
-      if (b.isParryOrb || !near(b)) continue;
+      if (b.isParryOrb || !this.near(b.x, b.y, b.r)) continue;
       spikes.splice(i, 1);
       this.sendBack(b, 5 + p.tier);
       game.addScore(150);
     }
-    combat.hitAll((x, y, r) => near({ x, y, r }), 8 + p.tier * 2, "#8dff8a");
+    combat.hitAll((x, y, r) => this.near(x, y, r), 8 + p.tier * 2, "#8dff8a");
     sfx.spinKick();
     fx.triggerShake(0.16, 7);
     fx.spawnRing(p.x, p.y, 20, KICK.reach, "#8dff8a", 0.3);

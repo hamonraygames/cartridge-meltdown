@@ -43,7 +43,7 @@ import {
   random
 } from "../config.js";
 
-// Shown until you have done each one, in this order.
+// In this order, each at most twice a run, until you have done it.
 const LESSONS = [
   ["smashes", "hero_3", "NEW: HOLD, THEN LET GO!"],
   ["counters", "hero_4", "NEW: FLIP AT THE LAST MOMENT!"],
@@ -379,8 +379,7 @@ export class EncounterSystem {
     }
 
     this.addCast(cmd, makeEnemy);
-    const lesson = LESSONS.find(([what]) => !s.meta.data.counts[what]);
-    if (lesson && this.ctx.director.beatIndex % 2) this.ctx.game.toast(lesson[1], lesson[2], 0);
+    this.teach();
 
     if (spawned.length > 0) {
       // Register with the count that ACTUALLY spawned — never cmd count —
@@ -388,6 +387,17 @@ export class EncounterSystem {
       s.encounter.activeFormations.set(fid, { remaining: spawned.length, escaped: false });
       for (const e of spawned) enemies.push(e);
     }
+  }
+
+  teach() {
+    const { state: s, director, game } = this.ctx;
+    if (director.beatIndex % 2 === 0) return;
+    const { taught } = s.run;
+    const lesson = LESSONS.find(([what]) => !s.meta.data.counts[what] && (taught[what] || 0) < 2 && !(what === "kicks" && s.player.weapon?.head));
+    if (!lesson) return;
+    const [what, icon, text] = lesson;
+    taught[what] = (taught[what] || 0) + 1;
+    game.toast(icon, text, 0);
   }
 
   // Special enemies: spread out alone, or lined up behind a formation.

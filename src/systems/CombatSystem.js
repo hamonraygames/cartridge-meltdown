@@ -48,6 +48,7 @@ export function buddySpot(p, i) {
   const lag = p.trail[Math.max(0, 3 - i * 3)] || p;
   return { x: p.x - (38 + i * 28) * (1 + p.giant * 2), y: lag.y - lag.dir * 8 };
 }
+const SAW_PULL = 2.1; // brings a saw back to your row just as it reaches you
 
 /** Creates the fresh player object used at the start of every run. */
 export function createPlayer() {
@@ -302,6 +303,7 @@ export class CombatSystem {
       this.keepGroove();
       const before = new Set(s.entities.playerBullets);
       this.fireShapeBlast(superheated || p.groove >= GROOVE);
+      if (counter && p.weapon && p.weapon.id !== "twin") this.fireShape(p.x + 22, p.y, getEdgeAimTilt({ y: p.y })); // many weapons fire no bullets
       if (counter) for (const b of s.entities.playerBullets) if (!before.has(b)) {
         b.dmg *= 2.2;
         b.r *= 1.9;
@@ -829,8 +831,12 @@ export class CombatSystem {
       }
       return;
     }
+    this.fireShape(bx, by, tilt);
+  }
 
-    // Every shape has its own shot, see drawShapeShot() in Scene3D.js for the looks.
+  // Every shape has its own shot, see shapeShot() in Scene3D.js for the looks.
+  fireShape(bx, by, tilt) {
+    const t = this.ctx.state.player.tier;
     const { color } = SHAPE_TIERS[t];
     const fire = (angle, speed, dmg, r, kind, pierce = false, homing = 0, knock = 1) =>
       this.addPlayerBullet(bx, by, Math.cos(angle + tilt) * speed, Math.sin(angle + tilt) * speed, dmg, r, color, kind, pierce, homing, knock);
@@ -959,6 +965,7 @@ export class CombatSystem {
       if (b.met && b.kind === "saw") {
         const out = b.vx > 0;
         b.vx -= 1080 * dt;
+        b.vy += (s.player.y - b.y) * SAW_PULL * dt; // swings out and back to you
         if (out && b.vx <= 0) b.met.clear(); // cuts them again on its way home
       }
       b.x += b.vx * dt;
@@ -1002,7 +1009,7 @@ export class CombatSystem {
       }
       if (consumed) continue;
 
-      if (b.x > GAME_W + 35 || b.x < -35 || b.y < -35 || b.y > GAME_H + 35) pBullets.splice(i, 1);
+      if (b.x > GAME_W + 35 || b.x < -35 || (!b.met && (b.y < -35 || b.y > GAME_H + 35))) pBullets.splice(i, 1);
     }
   }
 

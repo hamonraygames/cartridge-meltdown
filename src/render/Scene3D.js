@@ -1260,7 +1260,7 @@ export class Scene3D {
     if (ringed) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
     if (ringed || (cramped && danger && !p.dash)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
 
-    if (p.invuln > 0 && !state.memes.cut && Math.floor(p.invuln * 18) % 2 === 0) return;
+    if (p.invuln > 0 && !p.moves.kick && !state.memes.cut && Math.floor(p.invuln * 18) % 2 === 0) return;
 
     const big = r / p.visualR;
     const length = (18 + p.flipAnim * 20 + p.exhaustJit) * big;

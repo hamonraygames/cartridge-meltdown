@@ -127,6 +127,7 @@ function createGameState() {
       uppercuts: 0, // these three: see Moves.js
       kicks: 0,
       counters: 0,
+      taught: {}, // how often each lesson was shown
       bestJuggle: 0,
       busted: 0,
       letters: 0, // of S-H-A-P-E
@@ -601,6 +602,7 @@ export class Game {
     s.run.smashed = 0;
     s.run.dizzied = 0;
     s.run.uppercuts = s.run.kicks = s.run.counters = 0;
+    s.run.taught = {};
     s.run.bestJuggle = 0;
     s.run.busted = 0;
     s.run.letters = 0;
