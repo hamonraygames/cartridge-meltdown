@@ -24,6 +24,7 @@ html, body {
   font-weight: 600;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
 }
 
@@ -290,7 +291,7 @@ html, body {
 [data-focus] .hud { opacity: 0; transition: none; }
 
 /* ---------- practice ---------- */
-#hand, #keys, #steps, #skipBtn { position: absolute; display: none; }
+#hand, #keys, #skipBtn { position: absolute; display: none; }
 [data-tutorial] #hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
 #hand img { width: 100%; rotate: -20deg; filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); animation: tap 0.75s ease-in-out infinite; }
 #hand.press img { animation: hold 1.5s ease-in-out infinite; }
@@ -302,11 +303,7 @@ html, body {
 #keys kbd { padding: calc(8 * var(--u)) calc(34 * var(--u)) calc(10 * var(--u)); font: 700 calc(15 * var(--u)) var(--calm); color: var(--ink); background: #fff; border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(9 * var(--u)); animation: key 0.75s ease-in-out infinite; }
 #keys svg { width: calc(28 * var(--u)); fill: #fff; stroke: var(--ink); stroke-width: 3; }
 #keys .press { fill: var(--pink); }
-[data-tutorial] #steps { display: flex; gap: calc(10 * var(--u)); left: 50%; top: calc(18 * var(--u)); translate: -50% 0; }
-#steps i { width: calc(16 * var(--u)); height: calc(16 * var(--u)); border: calc(3 * var(--u)) solid var(--ink); border-radius: 50%; background: #ffffff88; }
-#steps i.done { background: var(--green); }
-[data-tutorial] #skipBtn { display: grid; right: calc(16 * var(--u)); top: calc(14 * var(--u)); }
-[data-tutorial] :is(.life, .track, .points, .abilities, .basket) { display: none; }
+[data-tutorial] #skipBtn { display: grid; right: calc(16 * var(--u)); top: calc(58 * var(--u)); }
 
 /* ---------- world card ---------- */
 .card { position: absolute; left: -100vw; right: -100vw; top: 34%; display: grid; place-items: center; background: var(--ink); clip-path: inset(50% 0); rotate: -3deg; transition: clip-path 0.25s ease-in; }

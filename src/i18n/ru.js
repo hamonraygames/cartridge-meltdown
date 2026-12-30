@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "НОВОЕ: ПОВЕРНИ В ПОСЛЕДНИЙ МИГ!",
   "Do # uppercuts": "Сделай # апперкотов",
   "Do # spin kicks": "Сделай # ударов с разворота",
-  "Counter # spikes": "Отбей # шипов в последний миг"
+  "Counter # spikes": "Отбей # шипов в последний миг",
+  "TAP TO TURN!": "ЖМИ, ЧТОБЫ ПОВЕРНУТЬ!",
+  "TAP TO DODGE!": "ЖМИ, ЧТОБЫ УВЕРНУТЬСЯ!",
+  "TAP TO SHOOT!": "ЖМИ, ЧТОБЫ СТРЕЛЯТЬ!",
+  "A HIT COSTS A CORNER!": "УДАР ОТНИМАЕТ УГОЛ!",
+  "TAP TO CATCH GOLD!": "ЖМИ, ЧТОБЫ ПОЙМАТЬ ЗОЛОТО!",
+  "HOLD, THEN LET GO!": "ДЕРЖИ И ОТПУСТИ!",
+  "BIRDS GIVE CORNERS BACK!": "ПТИЦЫ ВОЗВРАЩАЮТ УГЛЫ!"
 };

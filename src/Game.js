@@ -19,7 +19,7 @@
  *    (fix F) instead of flooding the console forever.
  * ---------------------------------------------------------------------------
  */
-import { Tutorial, createTutorial, tutorialDone, setTutorialDone } from "./systems/Tutorial.js";
+import { Tutorial, createTutorial, tutorialDone, setTutorialDone, LESSON_SPEED } from "./systems/Tutorial.js";
 import {
   GAME_W,
   GAME_H,
@@ -286,7 +286,7 @@ export class Game {
     this.state.run.bestScore = this.shareCard.loadBestScore();
 
     for (const [id, action] of [["learnBtn", () => { setTutorialDone(false); this.startRun(); }],
-      ["skipBtn", () => { setTutorialDone(true); this.startRun(); }], ["settingsBtn", () => this.setPanel("settings")],
+      ["skipBtn", () => { this.tutorial.finish(); this.learned(); }], ["settingsBtn", () => this.setPanel("settings")],
       ["albumBtn", () => this.setPanel("album")], ["closeSettings", () => this.setPanel(null)], ["closeAlbum", () => this.setPanel(null)],
       ["homeBtn", () => this.showTitle()], ["dailyBtn", () => this.startRun(true)], ["wardrobeBtn", () => this.setPanel("wardrobe")],
       ["closeWardrobe", () => this.setPanel(null)], ["prizeRow", () => this.setPanel("wardrobe")], ["wearBtn", () => this.wearNew()],
@@ -652,11 +652,18 @@ export class Game {
 
     s.era = ERAS[START_WORLD];
     s.tutorial = daily || tutorialDone() ? null : createTutorial();
+    if (s.tutorial) this.director.playerSpeed = LESSON_SPEED;
+    s.run.learning = !!s.tutorial; // until the first wave is survived; die before that and the lessons repeat
     s.player.hasBubble = !s.tutorial;
-    if (!s.tutorial) this.showCard();
+    this.showCard();
     s.phase = "PLAYING";
     if (!daily && !s.tutorial) this.machine.giveHeadStart();
     if (!s.tutorial) this.pickups.spawnPresent();
+  }
+
+  learned() {
+    this.state.run.learning = false;
+    setTutorialDone(true);
   }
 
   // The same run goes on where it ended.
@@ -988,6 +995,7 @@ export class Game {
       if (s.phase !== "PLAYING") return;
     }
     s.encounter.beatIndex = this.director.beatIndex;
+    if (s.run.learning && s.encounter.beatIndex > 1) this.learned();
 
     // 2. Wild swooper warning chevrons
     this.encounters.updateSwoopWarnings(dt);

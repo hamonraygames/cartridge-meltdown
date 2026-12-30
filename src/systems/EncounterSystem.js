@@ -391,7 +391,7 @@ export class EncounterSystem {
 
   teach() {
     const { state: s, director, game } = this.ctx;
-    if (director.beatIndex % 2 === 0) return;
+    if (director.beatIndex % 2 === 0 || s.run.learning) return;
     const { taught } = s.run;
     const lesson = LESSONS.find(([what]) => !s.meta.data.counts[what] && (taught[what] || 0) < 2 && !(what === "kicks" && s.player.weapon?.head));
     if (!lesson) return;

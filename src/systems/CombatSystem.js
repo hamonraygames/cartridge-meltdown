@@ -34,6 +34,7 @@ import {
   random
 } from "../config.js";
 import { SLOWED } from "./Smash.js";
+import { STEP } from "./Tutorial.js";
 
 export const GIANT_TIME = 4.6;
 const REGROW = [20, 15, 11]; // seconds until a lost shield is back
@@ -470,6 +471,9 @@ export class CombatSystem {
 
     if (s.tutorial) {
       s.tutorial.hit = true;
+      s.tutorial.wait = 0;
+    }
+    if (s.tutorial && s.tutorial.step !== STEP.hit) {
       p.invuln = 0.8;
       sfx.heavyHurt();
       fx.triggerEdgeFlash("#ff2a55", 0.3);

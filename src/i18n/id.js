@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "BARU: BALIK DI DETIK TERAKHIR!",
   "Do # uppercuts": "Lakukan # uppercut",
   "Do # spin kicks": "Lakukan # tendangan putar",
-  "Counter # spikes": "Balas # duri"
+  "Counter # spikes": "Balas # duri",
+  "TAP TO TURN!": "KETUK UNTUK BERBALIK!",
+  "TAP TO DODGE!": "KETUK UNTUK MENGHINDAR!",
+  "TAP TO SHOOT!": "KETUK UNTUK MENEMBAK!",
+  "A HIT COSTS A CORNER!": "KENA SEKALI, HILANG SATU SUDUT!",
+  "TAP TO CATCH GOLD!": "KETUK UNTUK TANGKAP EMAS!",
+  "HOLD, THEN LET GO!": "TAHAN, LALU LEPAS!",
+  "BIRDS GIVE CORNERS BACK!": "BURUNG MENGEMBALIKAN SUDUT!"
 };

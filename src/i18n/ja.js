@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "新ワザ：ギリギリでターン！",
   "Do # uppercuts": "アッパーカットを#回",
   "Do # spin kicks": "回転キックを#回",
-  "Counter # spikes": "トゲを#回カウンター"
+  "Counter # spikes": "トゲを#回カウンター",
+  "TAP TO TURN!": "タップでターン！",
+  "TAP TO DODGE!": "タップでよける！",
+  "TAP TO SHOOT!": "タップでショット！",
+  "A HIT COSTS A CORNER!": "当たるとカドが1つなくなる！",
+  "TAP TO CATCH GOLD!": "タップで金をキャッチ！",
+  "HOLD, THEN LET GO!": "長押しして離す！",
+  "BIRDS GIVE CORNERS BACK!": "鳥をたおすとカドがもどる！"
 };

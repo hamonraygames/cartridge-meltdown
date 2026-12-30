@@ -3,6 +3,7 @@ import { ITEMS, NEEDS } from "../wardrobe.js";
 import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, TOKEN_FRUIT, formatTime } from "../config.js";
 import { GIANT_TIME } from "../systems/CombatSystem.js";
 import { CALM } from "../systems/springs.js";
+import { STEP, lessonText } from "../systems/Tutorial.js";
 import { today } from "../systems/Meta.js";
 import { t } from "../i18n.js";
 import { WAVES } from "../director/EvilGenius.js";
@@ -209,16 +210,14 @@ export class Overlay {
 
   // A hand taps beside the ship whenever the game is waiting for you.
   practice(t, p) {
-    const holding = t.step === 4 && t.spawned && !t.tapped;
-    const asking = t.frozen || t.step === 0 || (t.step === 2 && t.spawned) || holding;
-    $("hand").classList.toggle("press", holding);
+    const asking = !!lessonText(t, p) || (t.step === STEP.smash && p.charge > 0);
+    $("hand").classList.toggle("press", t.step === STEP.smash);
     $("hand").classList.toggle("show", asking);
     $("keys").classList.toggle("show", asking);
     if (asking) {
       style($("hand"), "--y", String(Math.round(p.y)));
       style($("keys"), "--y", String(Math.round(p.y)));
     }
-    [...$("steps").children].forEach((dot, i) => dot.classList.toggle("done", i < t.step));
   }
 
   gameOver({ run, feedback, encounter, era: world, meta, ui, funny }) {

@@ -158,6 +158,9 @@ export const WAVES = [
 // Every world also has one old game, right after its mid boss.
 WAVES.forEach((waves, world) => waves.splice(waves.findIndex((w) => w.pattern === "mid") + 1, 0, { pattern: FLOCK_GAMES[world % 3] }));
 
+// Whichever world comes first, a run opens as gently as the stone age.
+if (START_WORLD) WAVES[START_WORLD].unshift(...WAVES[0].slice(0, 3));
+
 const LATER = { every: 0.88, bullet: 1.07, hold: 0.88, count: 1.15, shooters: 1.15, speed: 1.12, gap: 0.86, warn: 0.86 };
 
 // Per stage, not per world.
@@ -310,7 +313,7 @@ export class EvilGenius {
     this.elapsed += dt;
     // The ship speeds up through the first world, then stays at full speed.
     const firstWorld = this.stage === 0 && this.loopCount === 0;
-    this.playerSpeed = (firstWorld ? 200 + 45 * Math.min(1, this.beatIndex / WAVES[0].length) : 245) * (this.twist.speed || 1);
+    this.playerSpeed = (firstWorld ? 175 + 70 * Math.min(1, this.beatIndex / WAVES[this.world].length) : 245) * (this.twist.speed || 1);
     this.activeLaserLocks = this.activeLaserLocks.filter((l) => l.until >= this.elapsed);
 
     if (this.graceTimer > 0) {

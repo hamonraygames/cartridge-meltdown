@@ -22,6 +22,7 @@ import {
 import { PUMP } from "../systems/BossTricks.js";
 import { RESCUE_WINDOW } from "../systems/CombatSystem.js";
 import { CHARGE, LESSONS, FORMS } from "../systems/Smash.js";
+import { STEP, lessonText } from "../systems/Tutorial.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
 import { t as say, FONT, isRightToLeft } from "../i18n.js";
 import { Scene3D } from "./Scene3D.js";
@@ -153,7 +154,7 @@ export class Renderer {
       if (inReach) this.circle(b.x, b.y, b.r + 9, "#ffffff", 4);
       if (b.isClusterBomb) this.crosshair(b.x, b.y, b.r + 14 + Math.sin(now * 0.01) * 2);
     }
-    if (state.tutorial && state.tutorial.step === 2) {
+    if (state.tutorial?.step === STEP.shoot) {
       for (const e of state.entities.enemies) this.crosshair(e.x, e.y, e.r + 16 + Math.sin(now * 0.01) * 3);
     }
 
@@ -209,6 +210,8 @@ export class Renderer {
     // 7. Player heat pips & direction arrow
     if (state.phase === "PLAYING") {
       this.drawCharge(state);
+      const lesson = state.tutorial && lessonText(state.tutorial, state.player);
+      if (lesson) this.word(lesson, GAME_W / 2, 116, 46 + Math.sin(performance.now() * 0.006) * 2, "#ffe047");
       this.drawPlayer(state);
     }
 

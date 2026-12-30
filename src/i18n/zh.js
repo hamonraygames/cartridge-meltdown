@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "新招：最后一刻翻转！",
   "Do # uppercuts": "打出#次上勾拳",
   "Do # spin kicks": "打出#次回旋踢",
-  "Counter # spikes": "反击#个尖刺"
+  "Counter # spikes": "反击#个尖刺",
+  "TAP TO TURN!": "点一下翻转！",
+  "TAP TO DODGE!": "点一下躲开！",
+  "TAP TO SHOOT!": "点一下射击！",
+  "A HIT COSTS A CORNER!": "被打中会少一个角！",
+  "TAP TO CATCH GOLD!": "点一下接住金币！",
+  "HOLD, THEN LET GO!": "按住，再松开！",
+  "BIRDS GIVE CORNERS BACK!": "打鸟能把角赢回来！"
 };

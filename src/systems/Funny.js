@@ -102,7 +102,7 @@ export class Funny {
   }
 
   onGameOver() {
-    this.fun.quip = ONE_MORE[++this.runs] || null;
+    this.fun.quip = this.ctx.state.run.learning ? null : ONE_MORE[++this.runs] || null;
   }
 
   /** Returns true when a title character was hit. */

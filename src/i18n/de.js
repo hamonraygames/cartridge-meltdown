@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "NEU: IM LETZTEN MOMENT DREHEN!",
   "Do # uppercuts": "Schlage # Kinnhaken",
   "Do # spin kicks": "Mache # Drehkicks",
-  "Counter # spikes": "Kontere # Stacheln"
+  "Counter # spikes": "Kontere # Stacheln",
+  "TAP TO TURN!": "TIPPEN ZUM DREHEN!",
+  "TAP TO DODGE!": "TIPPEN ZUM AUSWEICHEN!",
+  "TAP TO SHOOT!": "TIPPEN ZUM SCHIESSEN!",
+  "A HIT COSTS A CORNER!": "EIN TREFFER KOSTET EINE ECKE!",
+  "TAP TO CATCH GOLD!": "TIPPEN UND GOLD FANGEN!",
+  "HOLD, THEN LET GO!": "HALTEN, DANN LOSLASSEN!",
+  "BIRDS GIVE CORNERS BACK!": "VÖGEL GEBEN ECKEN ZURÜCK!"
 };

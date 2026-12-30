@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "جديد: اقلب في آخر لحظة!",
   "Do # uppercuts": "نفّذ # لكمات صاعدة",
   "Do # spin kicks": "نفّذ # ركلات دوّارة",
-  "Counter # spikes": "ردّ # أشواك في آخر لحظة"
+  "Counter # spikes": "ردّ # أشواك في آخر لحظة",
+  "TAP TO TURN!": "اضغط لتقلب!",
+  "TAP TO DODGE!": "اضغط لتتفادى!",
+  "TAP TO SHOOT!": "اضغط لتطلق!",
+  "A HIT COSTS A CORNER!": "كل ضربة تكلفك زاوية!",
+  "TAP TO CATCH GOLD!": "اضغط لتمسك الذهب!",
+  "HOLD, THEN LET GO!": "اضغط مطولًا ثم أفلت!",
+  "BIRDS GIVE CORNERS BACK!": "الطيور تعيد لك الزوايا!"
 };

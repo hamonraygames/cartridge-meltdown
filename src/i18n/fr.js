@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "NOUVEAU : TOURNE AU DERNIER MOMENT !",
   "Do # uppercuts": "Fais # uppercuts",
   "Do # spin kicks": "Fais # coups de pied tournants",
-  "Counter # spikes": "Contre # piques"
+  "Counter # spikes": "Contre # piques",
+  "TAP TO TURN!": "TOUCHE POUR TOURNER !",
+  "TAP TO DODGE!": "TOUCHE POUR ESQUIVER !",
+  "TAP TO SHOOT!": "TOUCHE POUR TIRER !",
+  "A HIT COSTS A CORNER!": "UN COUP COÛTE UN COIN !",
+  "TAP TO CATCH GOLD!": "TOUCHE POUR ATTRAPER L'OR !",
+  "HOLD, THEN LET GO!": "MAINTIENS, PUIS LÂCHE !",
+  "BIRDS GIVE CORNERS BACK!": "LES OISEAUX RENDENT DES COINS !"
 };

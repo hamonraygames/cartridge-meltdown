@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "NOVO: VIRE NO ÚLTIMO INSTANTE!",
   "Do # uppercuts": "Dê # ganchos",
   "Do # spin kicks": "Dê # chutes giratórios",
-  "Counter # spikes": "Contra-ataque # espinhos"
+  "Counter # spikes": "Contra-ataque # espinhos",
+  "TAP TO TURN!": "TOQUE PARA VIRAR!",
+  "TAP TO DODGE!": "TOQUE PARA DESVIAR!",
+  "TAP TO SHOOT!": "TOQUE PARA ATIRAR!",
+  "A HIT COSTS A CORNER!": "CADA GOLPE CUSTA UM CANTO!",
+  "TAP TO CATCH GOLD!": "TOQUE PARA PEGAR O OURO!",
+  "HOLD, THEN LET GO!": "SEGURE E SOLTE!",
+  "BIRDS GIVE CORNERS BACK!": "PÁSSAROS DEVOLVEM CANTOS!"
 };

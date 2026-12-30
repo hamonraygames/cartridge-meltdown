@@ -693,5 +693,12 @@ export default {
   "NEW: FLIP AT THE LAST MOMENT!": "NUEVO: ¡GIRA EN EL ÚLTIMO MOMENTO!",
   "Do # uppercuts": "Haz # ganchos",
   "Do # spin kicks": "Haz # patadas giratorias",
-  "Counter # spikes": "Contraataca # púas"
+  "Counter # spikes": "Contraataca # púas",
+  "TAP TO TURN!": "¡TOCA PARA GIRAR!",
+  "TAP TO DODGE!": "¡TOCA PARA ESQUIVAR!",
+  "TAP TO SHOOT!": "¡TOCA PARA DISPARAR!",
+  "A HIT COSTS A CORNER!": "¡CADA GOLPE CUESTA UNA ESQUINA!",
+  "TAP TO CATCH GOLD!": "¡TOCA PARA ATRAPAR EL ORO!",
+  "HOLD, THEN LET GO!": "¡MANTÉN Y SUELTA!",
+  "BIRDS GIVE CORNERS BACK!": "¡LOS PÁJAROS DEVUELVEN ESQUINAS!"
 };
