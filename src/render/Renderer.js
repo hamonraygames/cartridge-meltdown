@@ -135,9 +135,6 @@ export class Renderer {
     this.drawBossWings(state.encounter.boss);
 
     for (const b of state.entities.enemyBullets) {
-      const distance = Math.hypot(b.x - p.x, b.y - p.y);
-      const inReach = state.phase === "PLAYING" && distance <= PARRY_RADIUS;
-
       if (b.isRicochet && b.bouncesLeft > 0) {
         const wallY = b.vy < 0 ? TOP_BOUND + 6 : BOTTOM_BOUND - 6;
         const t = (wallY - b.y) / b.vy;
@@ -146,12 +143,6 @@ export class Renderer {
           this.dashes([[b.x, b.y, hitX, wallY], [hitX, wallY, hitX + b.vx * 0.45, wallY - b.vy * 0.45]], "rgba(255, 90, 120, 0.6)", 1.5);
         }
       }
-      // The ring closes on the coin; when it touches, flip.
-      if (b.isParryOrb && b.x > p.x - 20 && !inReach && distance < 270) {
-        const gap = Math.min(60, (distance - PARRY_RADIUS) * 0.28);
-        this.circle(b.x, b.y, b.r + 9 + gap, "#ffcf3f", 3, 1 - gap / 80);
-      }
-      if (inReach) this.circle(b.x, b.y, b.r + 9, "#ffffff", 4);
       if (b.isClusterBomb) this.crosshair(b.x, b.y, b.r + 14 + Math.sin(now * 0.01) * 2);
     }
     if (state.tutorial?.step === STEP.dodge) {

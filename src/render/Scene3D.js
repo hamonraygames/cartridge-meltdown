@@ -1107,7 +1107,7 @@ export class Scene3D {
     }
   }
 
-  // Red spikes hurt. Gold coins can be flipped back.
+  // Red spikes hurt. Gold coins are prizes.
   enemyBullet(b) {
     const { spike, halo, ring } = this.batch;
     const mode = b.hitFlash > 0 ? "flash" : "";

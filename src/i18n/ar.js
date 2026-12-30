@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "المقلوب",
   "LORD DOZE": "اللورد نعسان",
   "Knock out #": "أسقط #",
-  "Flip # gold coins": "اقلب # عملات ذهبية",
+  "Catch # gold coins": "اجمع # عملات ذهبية",
   "Fly through a door": "اعبر بابًا",
   "Beat Rex-Cluck": "اهزم ريكس كوكو",
   "Turn giant # times": "تعملق # مرات",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "فاكهة",
   "Play": "العب",
   "Knock-outs": "ضربات قاضية",
-  "Gold coins flipped": "عملات ذهبية مقلوبة",
+  "Gold coins caught": "عملات ذهبية جمعتها",
   "Doors": "أبواب",
   "Turn giant": "تعملق",
   "Strikes": "ضربات كاملة",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "اضغط لتتفادى!",
   "TAP TO SHOOT!": "اضغط لتطلق!",
   "CATCH ME IF YOU CAN, LOSER!": "أمسكني إن استطعت يا خاسر!",
-  "TAP TO CATCH GOLD!": "اضغط لتمسك الذهب!",
   "HOLD, THEN LET GO!": "اضغط مطولًا ثم أفلت!",
   "BIRDS GIVE CORNERS BACK!": "الطيور تعيد لك الزوايا!"
 };

@@ -135,7 +135,7 @@ export const NEEDS = {
   fruit: ["fruit_cherry", "Fruit"],
   runs: ["hero_4", "Play"],
   kills: ["skull", "Knock-outs"],
-  perfectFlips: ["coin", "Gold coins flipped"],
+  perfectFlips: ["coin", "Gold coins caught"],
   doors: ["bolt", "Doors"],
   giants: ["hero_8", "Turn giant"],
   strikes: ["trophy", "Strikes"],

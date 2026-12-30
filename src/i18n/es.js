@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "PATAS ARRIBA",
   "LORD DOZE": "LORD SIESTA",
   "Knock out #": "Noquea a #",
-  "Flip # gold coins": "Devuelve # monedas de oro",
+  "Catch # gold coins": "Atrapa # monedas de oro",
   "Fly through a door": "Cruza una puerta",
   "Beat Rex-Cluck": "Vence a Rex-Kikirikí",
   "Turn giant # times": "Hazte gigante # veces",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "Fruta",
   "Play": "Juega",
   "Knock-outs": "Noqueos",
-  "Gold coins flipped": "Monedas devueltas",
+  "Gold coins caught": "Monedas atrapadas",
   "Doors": "Puertas",
   "Turn giant": "Hazte gigante",
   "Strikes": "Plenos",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "¡TOCA PARA ESQUIVAR!",
   "TAP TO SHOOT!": "¡TOCA PARA DISPARAR!",
   "CATCH ME IF YOU CAN, LOSER!": "¡ATRÁPAME SI PUEDES, PERDEDOR!",
-  "TAP TO CATCH GOLD!": "¡TOCA PARA ATRAPAR EL ORO!",
   "HOLD, THEN LET GO!": "¡MANTÉN Y SUELTA!",
   "BIRDS GIVE CORNERS BACK!": "¡LOS PÁJAROS DEVUELVEN ESQUINAS!"
 };

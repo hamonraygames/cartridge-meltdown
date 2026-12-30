@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "BAŞ AŞAĞI",
   "LORD DOZE": "LORD UYKUCU",
   "Knock out #": "# kişiyi nakavt et",
-  "Flip # gold coins": "# altın parayı geri çevir",
+  "Catch # gold coins": "# altın para yakala",
   "Fly through a door": "Bir kapıdan geç",
   "Beat Rex-Cluck": "Rex-Gıdak'ı yen",
   "Turn giant # times": "# kez dev ol",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "Meyve",
   "Play": "Oyna",
   "Knock-outs": "Nakavt",
-  "Gold coins flipped": "Çevrilen altınlar",
+  "Gold coins caught": "Yakalanan altınlar",
   "Doors": "Kapılar",
   "Turn giant": "Dev ol",
   "Strikes": "Strike",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "KAÇMAK İÇİN DOKUN!",
   "TAP TO SHOOT!": "ATEŞ İÇİN DOKUN!",
   "CATCH ME IF YOU CAN, LOSER!": "YAKALAYABİLİRSEN YAKALA, EZİK!",
-  "TAP TO CATCH GOLD!": "ALTINI YAKALAMAK İÇİN DOKUN!",
   "HOLD, THEN LET GO!": "BASILI TUT, SONRA BIRAK!",
   "BIRDS GIVE CORNERS BACK!": "KUŞLAR KÖŞELERİ GERİ VERİR!"
 };

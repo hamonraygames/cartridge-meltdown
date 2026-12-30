@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "KOPFÜBER",
   "LORD DOZE": "LORD SCHLUMMER",
   "Knock out #": "# K.O. schlagen",
-  "Flip # gold coins": "# Goldmünzen zurückschlagen",
+  "Catch # gold coins": "# Goldmünzen fangen",
   "Fly through a door": "Durch eine Tür fliegen",
   "Beat Rex-Cluck": "Rex-Gacker besiegen",
   "Turn giant # times": "# Mal Riese werden",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "Obst",
   "Play": "Spielen",
   "Knock-outs": "K.O.s",
-  "Gold coins flipped": "Goldmünzen zurück",
+  "Gold coins caught": "Goldmünzen gefangen",
   "Doors": "Türen",
   "Turn giant": "Riese werden",
   "Strikes": "Strikes",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "TIPPEN ZUM AUSWEICHEN!",
   "TAP TO SHOOT!": "TIPPEN ZUM SCHIESSEN!",
   "CATCH ME IF YOU CAN, LOSER!": "FANG MICH DOCH, DU LUSCHE!",
-  "TAP TO CATCH GOLD!": "TIPPEN UND GOLD FANGEN!",
   "HOLD, THEN LET GO!": "HALTEN, DANN LOSLASSEN!",
   "BIRDS GIVE CORNERS BACK!": "VÖGEL GEBEN ECKEN ZURÜCK!"
 };

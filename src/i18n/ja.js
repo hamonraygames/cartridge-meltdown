@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "さかさまの家",
   "LORD DOZE": "うたたね卿",
   "Knock out #": "#体ノックアウト",
-  "Flip # gold coins": "金貨を#枚はね返す",
+  "Catch # gold coins": "金貨を#枚捕まえる",
   "Fly through a door": "ドアを通る",
   "Beat Rex-Cluck": "レックス・コッコを倒す",
   "Turn giant # times": "#回巨大化する",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "フルーツ",
   "Play": "プレイ",
   "Knock-outs": "ノックアウト",
-  "Gold coins flipped": "返した金貨",
+  "Gold coins caught": "捕まえた金貨",
   "Doors": "ドア",
   "Turn giant": "巨大化",
   "Strikes": "ストライク",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "タップでよける！",
   "TAP TO SHOOT!": "タップでショット！",
   "CATCH ME IF YOU CAN, LOSER!": "つかまえてみな、よわむし！",
-  "TAP TO CATCH GOLD!": "タップで金をキャッチ！",
   "HOLD, THEN LET GO!": "長押しして離す！",
   "BIRDS GIVE CORNERS BACK!": "鳥をたおすとカドがもどる！"
 };

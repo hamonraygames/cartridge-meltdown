@@ -3,7 +3,7 @@
 The world is being rounded off. You are the last thing with corners. A one-button 3D shoot-'em-up. Play: https://hamonraygames.github.io/cartridge-meltdown/
 
 - Tap / click / Space: flip direction and fire. You only shoot when you flip.
-- **Dodge red spikes.** Only gold coins can be flipped back: they fire a beam, and three make a shield. A gem coin is a whole shield, an ice coin freezes everyone.
+- **Dodge red spikes.** Gold coins are prizes: touch one and it fires a beam, and three make a shield. A gem coin is a whole shield, an ice coin freezes everyone.
 - **Bowling.** Knocked-out enemies tumble into the others. Five in a row is a strike.
 - **Giant.** Fill the bolt and charge through everything. Spikes turn into fruit.
 - **Last Corner.** The hit that would end your run freezes time. Tap when the ring turns green to survive it. One chance per boss.

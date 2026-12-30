@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "ВВЕРХ ДНОМ",
   "LORD DOZE": "ЛОРД ДРЁМА",
   "Knock out #": "Нокаутируй: #",
-  "Flip # gold coins": "Отбей золотых монет: #",
+  "Catch # gold coins": "Поймай золотых монет: #",
   "Fly through a door": "Пролети в дверь",
   "Beat Rex-Cluck": "Победи Рекс-Кудаха",
   "Turn giant # times": "Стань гигантом: #",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "Фрукты",
   "Play": "Играй",
   "Knock-outs": "Нокауты",
-  "Gold coins flipped": "Отбитые монеты",
+  "Gold coins caught": "Пойманные монеты",
   "Doors": "Двери",
   "Turn giant": "Стань гигантом",
   "Strikes": "Страйки",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "ЖМИ, ЧТОБЫ УВЕРНУТЬСЯ!",
   "TAP TO SHOOT!": "ЖМИ, ЧТОБЫ СТРЕЛЯТЬ!",
   "CATCH ME IF YOU CAN, LOSER!": "ДОГОНИ, ЕСЛИ СМОЖЕШЬ, НЕУДАЧНИК!",
-  "TAP TO CATCH GOLD!": "ЖМИ, ЧТОБЫ ПОЙМАТЬ ЗОЛОТО!",
   "HOLD, THEN LET GO!": "ДЕРЖИ И ОТПУСТИ!",
   "BIRDS GIVE CORNERS BACK!": "ПТИЦЫ ВОЗВРАЩАЮТ УГЛЫ!"
 };

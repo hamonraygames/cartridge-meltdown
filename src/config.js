@@ -160,7 +160,7 @@ export const SPECIALS = {
   gulp: { hp: 5, r: 28 } // pulls your shots off course
 };
 
-// Gold coins all flip back; these also do something extra.
+// Every coin fires a beam; these also do something extra.
 export const COINS = { star: "coin", gem: "coin_gem", ice: "coin_ice" };
 export const FREEZE_TIME = 2.6;
 
@@ -229,7 +229,7 @@ export const PERKS = [
 // foe: counts how often you beat that enemy or boss instead.
 export const GOALS = [
   { id: "ko1", icon: "bandit", text: "Knock out 60", stat: "kills", need: 60, fruit: 20 },
-  { id: "coin1", icon: "coin", text: "Flip 5 gold coins", stat: "perfectFlips", need: 5, fruit: 20 },
+  { id: "coin1", icon: "coin", text: "Catch 5 gold coins", stat: "perfectFlips", need: 5, fruit: 20 },
   { id: "door1", icon: "bolt", text: "Fly through a door", stat: "doors", need: 1, fruit: 20 },
   { id: "smash1", icon: "hero_3", text: "Smash 10 birds: hold, let go", stat: "smashed", need: 10, fruit: 30 },
   { id: "boss1", icon: "rex_cluck", text: "Beat Rex-Cluck", stat: "bossesCracked", need: 1, once: true, fruit: 40 },

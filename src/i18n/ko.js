@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "거꾸로 집",
   "LORD DOZE": "쿨쿨 경",
   "Knock out #": "#마리 쓰러뜨리기",
-  "Flip # gold coins": "금화 #개 튕기기",
+  "Catch # gold coins": "금화 #개 잡기",
   "Fly through a door": "문 통과하기",
   "Beat Rex-Cluck": "렉스 꼬꼬 이기기",
   "Turn giant # times": "거대화 #번",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "과일",
   "Play": "플레이",
   "Knock-outs": "쓰러뜨리기",
-  "Gold coins flipped": "튕긴 금화",
+  "Gold coins caught": "잡은 금화",
   "Doors": "문",
   "Turn giant": "거대화",
   "Strikes": "스트라이크",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "탭해서 피하기!",
   "TAP TO SHOOT!": "탭해서 발사!",
   "CATCH ME IF YOU CAN, LOSER!": "잡을 수 있으면 잡아 봐, 바보야!",
-  "TAP TO CATCH GOLD!": "탭해서 금 잡기!",
   "HOLD, THEN LET GO!": "길게 눌렀다 떼세요!",
   "BIRDS GIVE CORNERS BACK!": "새를 잡으면 모서리가 돌아와요!"
 };

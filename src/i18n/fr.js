@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "SENS DESSUS DESSOUS",
   "LORD DOZE": "LORD RONFLETTE",
   "Knock out #": "Assomme # ennemis",
-  "Flip # gold coins": "Renvoie # pièces d'or",
+  "Catch # gold coins": "Attrape # pièces d'or",
   "Fly through a door": "Passe une porte",
   "Beat Rex-Cluck": "Bats Rex-Cot-Cot",
   "Turn giant # times": "Deviens géant # fois",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "Fruits",
   "Play": "Joue",
   "Knock-outs": "K.-O.",
-  "Gold coins flipped": "Pièces d'or renvoyées",
+  "Gold coins caught": "Pièces d'or attrapées",
   "Doors": "Portes",
   "Turn giant": "Deviens géant",
   "Strikes": "Strikes",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "TOUCHE POUR ESQUIVER !",
   "TAP TO SHOOT!": "TOUCHE POUR TIRER !",
   "CATCH ME IF YOU CAN, LOSER!": "ATTRAPE-MOI SI TU PEUX, NUL !",
-  "TAP TO CATCH GOLD!": "TOUCHE POUR ATTRAPER L'OR !",
   "HOLD, THEN LET GO!": "MAINTIENS, PUIS LÂCHE !",
   "BIRDS GIVE CORNERS BACK!": "LES OISEAUX RENDENT DES COINS !"
 };

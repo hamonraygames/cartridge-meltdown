@@ -20,7 +20,6 @@ import {
   PLAYER_X,
   TOP_BOUND,
   BOTTOM_BOUND,
-  PARRY_RADIUS,
   GRAZE_PAD,
   MAX_PLAYER_BULLETS,
   MAX_ENEMY_BULLETS,
@@ -38,6 +37,7 @@ import { STEP } from "./Tutorial.js";
 
 export const GIANT_TIME = 4.6;
 const REGROW = [20, 15, 11]; // seconds until a lost shield is back
+const COIN_REACH = 26; // catching gold is generous
 const BOOM_REST = 1.6; // seconds between two wall booms
 const GIANT_X = 520; // how far off its rail the giant charges
 // The LAST CORNER ring takes this long to close; a tap saves you once it is inside the window.
@@ -260,7 +260,7 @@ export class CombatSystem {
   }
 
   // ===================================================================
-  // ONE-BUTTON INPUT: SNAP-SQUASH DODGE JUICE + LEGENDARY PERFECT FLIP
+  // ONE-BUTTON INPUT: SNAP-SQUASH DODGE JUICE
   // ===================================================================
   handleTap() {
     const s = this.ctx.state;
@@ -269,8 +269,7 @@ export class CombatSystem {
     const sfx = this.ctx.sfx;
 
     this.ctx.moves.onTap();
-    const perfectParry = this.tryPerfectFlipParry();
-    const counter = !perfectParry && this.ctx.moves.counter();
+    const counter = this.ctx.moves.counter();
 
     const oldDir = p.dir;
     p.dir *= -1;
@@ -311,7 +310,7 @@ export class CombatSystem {
         b.r *= 1.9;
         b.pierce = true;
       }
-    } else if (!perfectParry) {
+    } else {
       sfx.dodgeSnap();
     }
   }
@@ -334,23 +333,7 @@ export class CombatSystem {
     else fx.spawnPopup(p.x + 40, p.y - 40, "♪", "#ff8ad8", 26);
   }
 
-  // Only gold can be flipped back. Red spikes have to be dodged.
-  tryPerfectFlipParry() {
-    const s = this.ctx.state;
-    const p = s.player;
-    const eBullets = s.entities.enemyBullets;
-
-    const coins = [];
-    for (let i = eBullets.length - 1; i >= 0; i--) {
-      const b = eBullets[i];
-      if (!b.isParryOrb || Math.hypot(b.x - p.x, b.y - p.y) > PARRY_RADIUS) continue;
-      eBullets.splice(i, 1);
-      coins.push(b.coin);
-    }
-    if (coins.length) this.catchCoins(coins);
-    return coins.length > 0;
-  }
-
+  // Gold is a prize: touching it is enough. Red spikes have to be dodged.
   catchCoins(coins) {
     const { state: s, fx } = this.ctx;
     const p = s.player;
@@ -527,7 +510,7 @@ export class CombatSystem {
       fx.spawnLostCorner(p.x, p.y);
       if (s.tutorial) fx.spawnPopup(p.x + 190, p.y - 70, "HIT! -1 LIFE", "#ff5c77", 58);
       else fx.spawnPopup(p.x + 80, p.y - 46, "-1 CORNER!", "#ff5c77", 34);
-      p.tier -= 1;
+      p.tier = s.tutorial ? 1 : p.tier - 1;
       p.tierKills = 0;
       p.momentum = Math.max(0, p.momentum - 45);
       p.invuln = 1.5;
@@ -1113,6 +1096,11 @@ export class CombatSystem {
       }
 
       const dist = Math.hypot(b.x - p.x, b.y - p.y);
+      if (b.isParryOrb && dist < b.r + COIN_REACH) {
+        eBullets.splice(i, 1);
+        this.catchCoins([b.coin]);
+        continue;
+      }
       const hitDist = b.r + p.hurtR;
 
       if (dist < hitDist) {
@@ -1122,7 +1110,7 @@ export class CombatSystem {
         continue;
       }
 
-      if (!b.grazed && p.invuln <= 0 && dist < hitDist + GRAZE_PAD) {
+      if (!b.grazed && !b.isParryOrb && p.invuln <= 0 && dist < hitDist + GRAZE_PAD) {
         b.grazed = true;
         s.run.grazes++;
         this.ctx.game.addScore(100);

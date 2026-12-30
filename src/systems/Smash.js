@@ -138,7 +138,7 @@ export class Smash {
     }
     for (const t of s.entities.tumblers) if (touches(t.x, t.y, t.r)) this.keepUp(t);
 
-    // Spikes go back where they came from, gold ones count as flipped.
+    // Spikes go back where they came from, gold ones are caught.
     const coins = [];
     const spikes = s.entities.enemyBullets;
     for (let i = spikes.length - 1; i >= 0; i--) {

@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "उल्टा घर",
   "LORD DOZE": "लॉर्ड झपकी",
   "Knock out #": "# को नॉकआउट करो",
-  "Flip # gold coins": "# सोने के सिक्के पलटो",
+  "Catch # gold coins": "# सोने के सिक्के पकड़ो",
   "Fly through a door": "एक दरवाज़े से गुज़रो",
   "Beat Rex-Cluck": "रेक्स-कुक्कू को हराओ",
   "Turn giant # times": "# बार विशाल बनो",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "फल",
   "Play": "खेलो",
   "Knock-outs": "नॉकआउट",
-  "Gold coins flipped": "पलटे सोने के सिक्के",
+  "Gold coins caught": "पकड़े सोने के सिक्के",
   "Doors": "दरवाज़े",
   "Turn giant": "विशाल बनो",
   "Strikes": "स्ट्राइक",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "बचने के लिए टैप करो!",
   "TAP TO SHOOT!": "मारने के लिए टैप करो!",
   "CATCH ME IF YOU CAN, LOSER!": "पकड़ सको तो पकड़ो, लूज़र!",
-  "TAP TO CATCH GOLD!": "सोना पकड़ने के लिए टैप करो!",
   "HOLD, THEN LET GO!": "दबाए रखो, फिर छोड़ो!",
   "BIRDS GIVE CORNERS BACK!": "पक्षी मारो, कोने वापस पाओ!"
 };

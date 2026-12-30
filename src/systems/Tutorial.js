@@ -6,6 +6,7 @@ const DONE_KEY = "lastCorner_tutorialDone";
 const FLOOR = 470;
 const HOP = 0.46; // seconds
 const SPIKE_SPEED = 300;
+const COIN_SPEED = 420;
 const NEAR = 50; // time stops when the spike is this close
 const CHICK = 21;
 const AWAY = 1.5; // how far the boss turns to look the other way
@@ -32,7 +33,8 @@ export function setTutorialDone(done) {
   }
 }
 
-export const STEP = { play: 0, ambush: 1, dodge: 2, shoot: 3, smash: 4, taunt: 5 };
+export const STEP = { play: 0, ambush: 1, dodge: 2, gold: 3, shoot: 4, smash: 5, taunt: 6 };
+export const PROUD_TIER = 3; // the hero opens the film big and yellow, until the first hit
 export const LESSON_SPEED = 150; // the ship is slower while you learn
 const PATIENCE = 14; // seconds before the smash lesson lets you go without a smash
 
@@ -100,7 +102,7 @@ export class Tutorial {
     for (const b of s.entities.enemyBullets) pickups.spawnBurst(b.x, b.y, 1);
     game.clearEnemyThreats();
     for (const e of s.entities.enemies) encounters.launch(e, 500, -200);
-    if (s.player.tier === 0) combat.gainTier();
+    s.player.tier = 1; // skipped before the hit
     combat.grantBubble();
     pickups.spawnPresent();
     game.showCard();
@@ -192,7 +194,7 @@ export class Tutorial {
     t.wait += dt;
     if (this.puppet) this.playAround(dt);
     this.moveChicks(dt);
-    this[["play", "ambush", "dodge", "shoot", "smash", "taunt"][t.step]](dt);
+    this[Object.keys(STEP)[t.step]](dt);
     const { villain: v, snack } = t;
     if (!v) return;
     v.phase += dt;
@@ -299,6 +301,22 @@ export class Tutorial {
     }
   }
 
+  // Red hurts, gold is yours. It needs no words: it flies right to you.
+  gold(dt) {
+    const { state: s, combat } = this.ctx;
+    const { tutorial: t, player: p } = s;
+    const [coin] = s.entities.enemyBullets;
+    if (!t.spawned) {
+      if (t.wait > 0.25) t.spawned = combat.addEnemyBullet({ x: GAME_W, y: p.y, vx: -COIN_SPEED, vy: 0, r: 13, isParryOrb: true });
+    } else if (coin) {
+      coin.y += (p.y - coin.y) * Math.min(1, dt * 9);
+    } else if (t.beat === 0) {
+      this.beat(1);
+    } else if (t.wait > 0.8) {
+      this.next();
+    }
+  }
+
   shoot() {
     const { state: s, sfx, fx } = this.ctx;
     const { tutorial: t } = s;
@@ -323,7 +341,7 @@ export class Tutorial {
   }
 
   smash() {
-    const { state: s, sfx, fx, combat, encounters } = this.ctx;
+    const { state: s, sfx, fx, encounters } = this.ctx;
     const { tutorial: t, player: p } = s;
     const { enemies } = s.entities;
     if (!t.spawned) return this.chicks([520, 610, 700], 20);
@@ -347,11 +365,7 @@ export class Tutorial {
       fx.triggerShake(0.4, 12);
       sfx.strike();
       this.beat(2);
-    } else if (t.beat === 2) {
-      if (t.wait < 0.7 || p.dash) return;
-      if (p.tier === 0) combat.gainTier(); // what the boss took is back
-      this.beat(3);
-    } else if (t.wait > 0.7) {
+    } else if (t.wait > 0.9 && !p.dash) {
       this.next();
     }
   }

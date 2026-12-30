@@ -45,7 +45,6 @@ import {
 
 // In this order, each at most twice a run, until you have done it.
 const LESSONS = [
-  ["perfectFlips", "coin", "TAP TO CATCH GOLD!"],
   ["smashes", "hero_3", "NEW: HOLD, THEN LET GO!"],
   ["counters", "hero_4", "NEW: FLIP AT THE LAST MOMENT!"],
   ["uppercuts", "hero_5", "NEW: TAP, TAP, HOLD!"],

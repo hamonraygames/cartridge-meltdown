@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "خانهٔ وارونه",
   "LORD DOZE": "لرد چُرتی",
   "Knock out #": "# تا رو ناک‌اوت کن",
-  "Flip # gold coins": "# سکهٔ طلا رو برگردون",
+  "Catch # gold coins": "# سکهٔ طلا بگیر",
   "Fly through a door": "از یک در رد شو",
   "Beat Rex-Cluck": "رکس قدقد رو شکست بده",
   "Turn giant # times": "# بار غول شو",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "میوه",
   "Play": "بازی کن",
   "Knock-outs": "ناک‌اوت",
-  "Gold coins flipped": "سکهٔ طلای برگشته",
+  "Gold coins caught": "سکهٔ طلای گرفته‌شده",
   "Doors": "درها",
   "Turn giant": "غول شو",
   "Strikes": "استرایک",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "بزن تا جاخالی بدی!",
   "TAP TO SHOOT!": "بزن تا شلیک کنی!",
   "CATCH ME IF YOU CAN, LOSER!": "اگه می‌تونی منو بگیر، بازنده!",
-  "TAP TO CATCH GOLD!": "بزن تا طلا را بگیری!",
   "HOLD, THEN LET GO!": "نگه دار، بعد ول کن!",
   "BIRDS GIVE CORNERS BACK!": "پرنده‌ها گوشه پس می‌دهند!"
 };

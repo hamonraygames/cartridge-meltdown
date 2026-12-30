@@ -32,7 +32,7 @@ export default {
   "THE WRONG WAY UP": "SERBA TERBALIK",
   "LORD DOZE": "LORD NGANTUK",
   "Knock out #": "Jatuhkan #",
-  "Flip # gold coins": "Balikkan # koin emas",
+  "Catch # gold coins": "Tangkap # koin emas",
   "Fly through a door": "Terbang lewat pintu",
   "Beat Rex-Cluck": "Kalahkan Rex-Petok",
   "Turn giant # times": "Jadi raksasa # kali",
@@ -225,7 +225,7 @@ export default {
   "Fruit": "Buah",
   "Play": "Main",
   "Knock-outs": "Dijatuhkan",
-  "Gold coins flipped": "Koin emas dibalik",
+  "Gold coins caught": "Koin emas ditangkap",
   "Doors": "Pintu",
   "Turn giant": "Jadi raksasa",
   "Strikes": "Strike",
@@ -698,7 +698,6 @@ export default {
   "TAP TO DODGE!": "KETUK UNTUK MENGHINDAR!",
   "TAP TO SHOOT!": "KETUK UNTUK MENEMBAK!",
   "CATCH ME IF YOU CAN, LOSER!": "KEJAR AKU KALAU BISA, PECUNDANG!",
-  "TAP TO CATCH GOLD!": "KETUK UNTUK TANGKAP EMAS!",
   "HOLD, THEN LET GO!": "TAHAN, LALU LEPAS!",
   "BIRDS GIVE CORNERS BACK!": "BURUNG MENGEMBALIKAN SUDUT!"
 };

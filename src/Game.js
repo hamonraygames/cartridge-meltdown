@@ -19,7 +19,7 @@
  *    (fix F) instead of flooding the console forever.
  * ---------------------------------------------------------------------------
  */
-import { Tutorial, createTutorial, tutorialDone, setTutorialDone, LESSON_SPEED } from "./systems/Tutorial.js";
+import { Tutorial, createTutorial, tutorialDone, setTutorialDone, LESSON_SPEED, PROUD_TIER } from "./systems/Tutorial.js";
 import {
   GAME_W,
   GAME_H,
@@ -654,7 +654,10 @@ export class Game {
 
     s.era = ERAS[START_WORLD];
     s.tutorial = daily || tutorialDone() ? null : createTutorial();
-    if (s.tutorial) this.director.playerSpeed = LESSON_SPEED;
+    if (s.tutorial) {
+      this.director.playerSpeed = LESSON_SPEED;
+      s.player.tier = PROUD_TIER;
+    }
     s.run.learning = !!s.tutorial; // until the first wave is survived; die before that and the lessons repeat
     s.player.hasBubble = !s.tutorial;
     if (!s.tutorial) this.showCard(); // else the lessons end with it

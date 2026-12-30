@@ -7,7 +7,7 @@
 import { tick } from "./headless.mjs";
 
 const { Game } = await import("../src/Game.js");
-const { TOP_BOUND, BOTTOM_BOUND, PARRY_RADIUS } = await import("../src/config.js");
+const { TOP_BOUND, BOTTOM_BOUND } = await import("../src/config.js");
 const { predictPlayerY } = await import("../src/director/EvilGenius.js");
 const { RESCUE_WINDOW } = await import("../src/systems/CombatSystem.js");
 
@@ -37,7 +37,7 @@ function rate(game, plan, horizon) {
     const y = shipY(game, plan, t);
     const hit = (x, by, r) => Math.hypot(x - p.x, by - y) < r + p.hurtR + 5;
     const danger =
-      entities.enemyBullets.some((b) => hit(b.x + b.vx * t, b.waveAmp ? b.baseY + Math.sin(b.wavePhase + t * b.waveFreq) * b.waveAmp : b.y + b.vy * t + (b.ay || 0) * t * t / 2, b.r)) ||
+      entities.enemyBullets.some((b) => !b.isParryOrb && hit(b.x + b.vx * t, b.waveAmp ? b.baseY + Math.sin(b.wavePhase + t * b.waveFreq) * b.waveAmp : b.y + b.vy * t + (b.ay || 0) * t * t / 2, b.r)) ||
       entities.enemies.some((e) => (e.x < 480 || e.stage === "DASH") && hit(e.x + e.exitVx * t, e.vy ? e.y + e.vy * t : e.stage === "SNAKE" ? e.slotY + Math.sin((960 - e.x - e.exitVx * t) * 0.0098) * e.waveAmp : e.y, e.r)) ||
       hazards.lasers.some((l) => t > l.telegraph && t < l.telegraph + l.duration + 0.05 && Math.abs(l.y - y) < 28) ||
       hazards.sweepingGates.some((g) => t > g.telegraph && t < g.telegraph + g.duration &&
@@ -47,7 +47,7 @@ function rate(game, plan, horizon) {
   const y = shipY(game, plan, 0.3);
   const target = encounter.boss || entities.enemies[0];
   if (target) score -= Math.abs(target.y - y) * 0.012;
-  for (const k of entities.pickups) {
+  for (const k of [...entities.pickups, ...entities.enemyBullets.filter((b) => b.isParryOrb)]) {
     const t = (k.x - p.x) / Math.max(1, -k.vx);
     if (t > 0 && t < horizon && Math.abs(shipY(game, plan, t) - k.y) < 34) score += 5;
   }
@@ -112,8 +112,7 @@ function play(bot, limit, middle) {
     } else if (frames % bot.think === 0) {
       planned = null;
       if (Math.random() >= bot.lapse) {
-        const gold = s.entities.enemyBullets.some((b) => b.isParryOrb && Math.hypot(b.x - s.player.x, b.y - s.player.y) < PARRY_RADIUS - 8);
-        const rated = PLANS.map((plan) => [rate(game, plan, bot.horizon) + (gold && plan[0] === 0 ? 30 : 0), plan]);
+        const rated = PLANS.map((plan) => [rate(game, plan, bot.horizon), plan]);
         rated.sort((a, b) => b[0] - a[0]);
         planned = rated[0][1][0] === 0;
         if (planned) game.onTap();
