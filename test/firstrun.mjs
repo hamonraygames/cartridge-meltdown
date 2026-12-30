@@ -18,12 +18,13 @@ function lessons(holds) {
     assert(i < 60 * 60, `stuck in lesson ${s.tutorial.step}`);
     hit ||= s.player.tier === 0;
     if (holds && s.tutorial.step === STEP.smash) {
-      if (i % 90 === 0) game.smash.hold(true);
+      if (i % 90 === 0) { game.smash.hold(true); game.onTap(); };
       if (i % 90 === 45) game.smash.hold(false);
     } else if (i % 30 === 0) game.onTap();
     frame();
   }
-  assert(hit, "it shows what a hit costs");
+  assert(hit, "the ambush costs a life");
+  assert(s.ui.cardTimer > 0, "the first world is announced");
   assert(s.phase === "PLAYING" && s.player.tier >= 1 && s.player.hasBubble, "the run goes on, whole again");
 }
 

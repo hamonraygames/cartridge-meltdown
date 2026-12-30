@@ -1,10 +1,17 @@
-// The first run opens with one small lesson per rule, then simply goes on. Time freezes when it is your turn.
-import { GAME_W, TOP_BOUND, BOTTOM_BOUND, PARRY_RADIUS } from "../config.js";
+// The first run opens with a short film you can play: the last boss steals your snack, and every trick of his teaches one of yours.
+import { GAME_W, TOP_BOUND, BOTTOM_BOUND, PLAYER_X, FRUITS } from "../config.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 
 const DONE_KEY = "lastCorner_tutorialDone";
-const MIDDLE = 270;
+const FLOOR = 470;
+const HOP = 0.46; // seconds
 const SPIKE_SPEED = 300;
+const NEAR = 50; // time stops when the spike is this close
+const CHICK = 21;
+const AWAY = 1.5; // how far the boss turns to look the other way
+const AT_YOU = -0.7;
+// How each of the three chicks flies off.
+const FLIGHTS = [{ vx: 700, vy: -330 }, { vx: 300, vy: -640 }, { vx: 940, vy: -170 }];
 let doneThisVisit = false; // still works when site storage is blocked
 
 export function tutorialDone() {
@@ -25,55 +32,81 @@ export function setTutorialDone(done) {
   }
 }
 
-export const STEP = { flip: 0, dodge: 1, shoot: 2, hit: 3, gold: 4, smash: 5, done: 6 };
+export const STEP = { play: 0, ambush: 1, dodge: 2, shoot: 3, smash: 4, taunt: 5 };
 export const LESSON_SPEED = 150; // the ship is slower while you learn
 const PATIENCE = 14; // seconds before the smash lesson lets you go without a smash
 
 // What to do right now, or null while there is nothing to do.
 export function lessonText({ step, spawned, frozen, tapped, wait }, p) {
-  if (step === STEP.flip) return wait > 0 ? "TAP TO TURN!" : null;
-  if (step === STEP.shoot && spawned) return "TAP TO SHOOT!";
-  if (step === STEP.smash && spawned && !tapped && !p.charge) return "HOLD, THEN LET GO!";
-  if (!frozen) return null;
-  return { [STEP.dodge]: "TAP TO DODGE!", [STEP.hit]: "A HIT COSTS A CORNER!", [STEP.gold]: "TAP TO CATCH GOLD!" }[step];
+  if (step === STEP.dodge && frozen) return "TAP TO DODGE!";
+  if (!spawned || tapped || wait < 0.9) return null;
+  if (step === STEP.shoot) return "TAP TO SHOOT!";
+  return step === STEP.smash && !p.charge ? "HOLD, THEN LET GO!" : null;
 }
 
-// The first lesson waits for the name of the world to leave.
-export const createTutorial = () => ({ step: 0, flips: 0, frozen: false, tapped: false, hit: false, spawned: false, wait: -2.2 });
+const FRESH = { beat: 0, wait: 0, frozen: false, tapped: false, hit: false, spawned: false };
+export const createTutorial = () => ({
+  step: STEP.play, ...FRESH,
+  life: false, // the life bar is on screen
+  hush: false, // the band holds its breath
+  focus: null, // what the camera leans in on
+  villain: null,
+  say: null,
+  hops: 0,
+  snack: { model: FRUITS[0].model, x: -60, y: FLOOR, rot: 0, stolen: false }
+});
 
 export class Tutorial {
   constructor(ctx) {
     this.ctx = ctx;
   }
 
-  onTap() {
+  // Until the first hit the hero only plays: no rail, no shots.
+  get puppet() {
     const t = this.ctx.state.tutorial;
-    if (t.wait > 0) t.flips++;
+    return !!t && (t.step === STEP.play || (t.step === STEP.ambush && !t.hit));
+  }
+
+  /** Returns true when the tap was only for fun. */
+  onTap() {
+    const { state: s, sfx } = this.ctx;
+    const t = s.tutorial;
+    if (this.puppet) {
+      s.player.flipAnim = 1;
+      s.player.squash = 0.34;
+      sfx.dodgeSnap();
+      return true;
+    }
     if (t.frozen) t.tapped = true;
     t.frozen = false;
+    return false;
   }
 
   next() {
     const t = this.ctx.state.tutorial;
-    Object.assign(t, { step: t.step + 1, frozen: false, tapped: false, hit: false, spawned: false, wait: 0 });
-    this.ctx.sfx.shapeUp();
+    Object.assign(t, FRESH, { step: t.step + 1 });
   }
 
-  // The run goes on from here, with what every run starts with.
+  beat(n) {
+    Object.assign(this.ctx.state.tutorial, { beat: n, wait: 0 });
+  }
+
+  // The run goes on from here, with what every run starts with. Spikes left in the air turn into fruit.
   finish() {
-    const { state: s, combat, encounters, game, pickups } = this.ctx;
+    const { state: s, combat, encounters, game, pickups, fx, sfx } = this.ctx;
     if (!s.tutorial) return;
     s.tutorial = null;
+    s.player.look = 0;
+    for (const b of s.entities.enemyBullets) pickups.spawnBurst(b.x, b.y, 1);
     game.clearEnemyThreats();
     for (const e of s.entities.enemies) encounters.launch(e, 500, -200);
     if (s.player.tier === 0) combat.gainTier();
     combat.grantBubble();
     pickups.spawnPresent();
-  }
-
-  // Three in a row on your line.
-  flock() {
-    for (const x of [600, 690, 780]) this.dodo(x, 20, GAME_W + x - 560);
+    game.showCard();
+    fx.triggerShake(0.36, 9);
+    fx.triggerEdgeFlash(s.era.accent, 0.36);
+    sfx.cartridgeSlam();
   }
 
   // Where the ship will be when something flying at `speed` reaches it.
@@ -82,99 +115,309 @@ export class Tutorial {
     return predictPlayerY(p.y, p.dir, (fromX - p.x) / speed, this.ctx.director.playerSpeed, TOP_BOUND, BOTTOM_BOUND);
   }
 
-  dodo(slotX, hp, startX) {
-    this.ctx.state.entities.enemies.push({
-      formationId: -1, pattern: "tutorial", archetype: "clay_dodo", x: startX, y: MIDDLE, slotX, slotY: MIDDLE,
-      r: 26, hp, maxHp: hp, stage: "ENTER", holdTimer: Infinity, phase: 0, shootTimer: Infinity, fireInterval: Infinity,
-      bulletSpeed: 0, exitVx: -200, hitFlash: 0, knockX: 0, squash: 0
-    });
+  // ---- The cast ----
+
+  enter(x, y) {
+    this.ctx.state.tutorial.villain = { bossType: "perfect_circle", x, y, r: 58, beat: "ATTACK", phase: 0, hitFlash: 0, squash: 0, air: 0, spin: 0, pose: { yaw: AT_YOU } };
   }
 
-  update(dt) {
-    const s = this.ctx.state;
+  throwSpike(vx, r) {
+    const { state: s, combat, fx, sfx } = this.ctx;
+    const v = s.tutorial.villain;
+    const x = v ? v.x - v.r : GAME_W, y = v ? v.y : this.meetY(GAME_W, SPIKE_SPEED);
+    if (v) {
+      v.squash = -0.9;
+      v.tiltV = -9;
+      fx.spawnRing(x, y, 10, 90, "#ff2a4d", 0.3);
+    }
+    sfx.spit();
+    const thrown = combat.addEnemyBullet({ x, y, vx, vy: 0, r });
+    s.entities.enemyBullets.at(-1).grazed = true; // no praise for these: a big one comes with the dodge
+    return thrown;
+  }
+
+  chicks(slots, hp) {
+    slots.forEach((slotX, i) => {
+      this.ctx.state.entities.enemies.push({
+        formationId: -1, pattern: "tutorial", archetype: "chick", x: GAME_W + 60 + i * 60, y: 270, row: this.ctx.state.player.y, slotX, slotY: 270,
+        r: CHICK, hp, maxHp: hp, stage: "HOLD", holdTimer: Infinity, phase: i * 0.5, shootTimer: Infinity, fireInterval: Infinity,
+        bulletSpeed: 0, exitVx: -200, hitFlash: 0, knockX: 0, squash: 0, launch: hp === 1 ? { vx: 330, vy: -560 } : undefined
+      });
+    });
+    Object.assign(this.ctx.state.tutorial, { spawned: true, wait: 0 });
+    this.ctx.sfx.eep();
+  }
+
+  // They hop into place and stay on your row, so only the button matters.
+  moveChicks(dt) {
+    const { player: p, entities: { enemies } } = this.ctx.state;
+    for (const e of enemies) {
+      e.x += (e.slotX - e.x) * Math.min(1, dt * 5);
+      e.row += (p.y - e.row) * Math.min(1, dt * 9);
+      e.y = e.row - Math.abs(Math.sin(e.phase * 2.2)) * 11;
+    }
+  }
+
+  // Hops along with the snack bouncing on its head, a note for every bounce.
+  playAround(dt) {
+    const { state: s, sfx, fx } = this.ctx;
     const { tutorial: t, player: p } = s;
-    const { enemies, enemyBullets } = s.entities;
+    const { snack } = t;
+    p.trail.push({ x: p.x, y: p.y, dir: 0 });
+    if (p.trail.length > 7) p.trail.shift();
+    p.flipAnim = Math.max(0, p.flipAnim - dt * 5.8);
+    if (snack.stolen) {
+      p.y += (FLOOR - p.y) * Math.min(1, dt * 14);
+      return;
+    }
+    const before = Math.floor(t.hops);
+    t.hops += dt / HOP;
+    p.x = Math.min(PLAYER_X, -50 + (t.hops * (PLAYER_X + 50)) / 4);
+    const high = 4 * (t.hops % 1) * (1 - (t.hops % 1));
+    p.y = FLOOR - high * 34;
+    p.look = Math.sin(t.hops * 1.7) * 0.6;
+    Object.assign(snack, { x: p.x + 3, y: FLOOR - 44 - high * 130, rot: t.hops * 3 });
+    if (Math.floor(t.hops) === before) return;
+    p.squash = -0.3;
+    sfx.fruit(before);
+    fx.spawnParticles(p.x, FLOOR + 22, "#ffffff", 5, 110);
+  }
+
+  // ---- The story ----
+
+  update(dt) {
+    const { state: s } = this.ctx;
+    const { tutorial: t } = s;
     if (t.frozen) return;
-
-    // A short breather between steps.
     t.wait += dt;
-    if (t.wait < 0.8) return;
+    if (this.puppet) this.playAround(dt);
+    this.moveChicks(dt);
+    this[["play", "ambush", "dodge", "shoot", "smash", "taunt"][t.step]](dt);
+    const { villain: v, snack } = t;
+    if (!v) return;
+    v.phase += dt;
+    if (snack.stolen) Object.assign(snack, { x: v.x - 6, y: v.y - v.r * 2 - Math.abs(Math.sin(v.phase * 5)) * 9, rot: Math.sin(v.phase * 4) * 0.4 });
+  }
 
-    if (t.step === STEP.flip) {
-      if (t.flips >= 2) this.next();
-    } else if (t.step === STEP.dodge) {
-      const [spike] = enemyBullets;
-      if (!t.spawned) {
-        t.spawned = this.ctx.combat.addEnemyBullet({ x: GAME_W, y: this.meetY(GAME_W, SPIKE_SPEED), vx: -SPIKE_SPEED, vy: 0, r: 11 });
-      } else if (spike) {
-        if (!t.tapped) {
-          // Stays on a collision course however often you tap.
-          spike.y += (this.meetY(spike.x, SPIKE_SPEED) - spike.y) * Math.min(1, dt * 6);
-          // Not right after a wall bounce: a flip there would come straight back.
-          const room = p.dir > 0 ? p.y - TOP_BOUND : BOTTOM_BOUND - p.y;
-          if (spike.x - p.x < 115 && room > 40) {
-            spike.y = this.meetY(spike.x, SPIKE_SPEED);
-            t.frozen = true;
-          }
-        }
-      } else if (t.tapped && !t.hit) {
-        this.next();
-      } else {
-        Object.assign(t, { spawned: false, tapped: false, hit: false });
+  play() {
+    if (this.ctx.state.tutorial.hops > 6) this.next();
+  }
+
+  ambush(dt) {
+    const { state: s, sfx, fx } = this.ctx;
+    const { tutorial: t, player: p } = s;
+    if (!t.villain) {
+      this.enter(-170, 335);
+      t.villain.pose.yaw = AWAY;
+      sfx.spinKick();
+    }
+    const v = t.villain;
+    if (t.beat === 0) {
+      v.x += 1500 * dt;
+      if (!t.snack.stolen && v.x > p.x) {
+        t.snack.stolen = true;
+        p.flipAnim = 1;
+        p.squash = 0.5;
+        p.tiltV = 14;
+        p.look = 0.3;
+        fx.spawnParticles(p.x, p.y - 60, "#ffffff", 14, 300, 200);
+        fx.triggerShake(0.2, 7);
       }
-    } else if (t.step === STEP.shoot) {
-      if (!t.spawned) {
-        this.dodo(640, 3, GAME_W + 40);
-        t.spawned = true;
-      } else if (!enemies.length) {
-        this.next();
+      if (v.x < 690) return;
+      v.x = 690;
+      v.squash = 0.9;
+      v.tiltV = 12;
+      t.hush = true;
+      sfx.scratch();
+      fx.spawnParticles(v.x + 40, v.y + v.r, "#ffffff", 14, 220, 160);
+      this.beat(1);
+    } else if (t.beat === 1) {
+      // Slowly looks round, straight at you.
+      if (t.wait < 0.4) return;
+      if (!t.focus) {
+        t.focus = v;
+        sfx.gasp();
+        fx.spawnPopup(p.x, p.y - 62, "!", "#ffe047", 54);
+        p.squash = 0.4;
       }
-    } else if (t.step === STEP.hit) {
-      const [spike] = enemyBullets;
-      if (t.tapped) {
-        this.next();
-      } else if (t.hit) {
-        // Lets the lost corner fly off first.
-        if (t.wait > 0.7) t.frozen = true;
-      } else if (!spike) {
-        this.ctx.combat.addEnemyBullet({ x: GAME_W, y: p.y, vx: -260, vy: 0, r: 13 });
-      } else {
-        spike.y += (p.y - spike.y) * Math.min(1, dt * 20); // this one always gets you
+      v.pose.yaw += (AT_YOU - v.pose.yaw) * Math.min(1, dt * 9);
+      if (t.wait > 1.4) this.beat(2);
+    } else if (t.beat === 2) {
+      v.squash = Math.min(0.9, t.wait * 2.4);
+      if (t.wait < 0.4) return;
+      t.focus = null;
+      t.hush = false;
+      this.throwSpike(-520, 15);
+      this.beat(3);
+    } else if (!t.hit) {
+      const [spike] = s.entities.enemyBullets;
+      if (spike) spike.y += (p.y - spike.y) * Math.min(1, dt * 7); // this one always gets you
+      else this.throwSpike(-520, 15);
+    } else {
+      t.life = true;
+      if (t.beat === 3 && t.wait > 0.7) {
+        sfx.sneer();
+        v.tiltV = 16;
+        t.beat = 4;
       }
-    } else if (t.step === STEP.gold) {
-      const orb = enemyBullets.find((b) => b.isParryOrb);
-      if (!enemies.length && !t.tapped) this.flock();
-      if (!t.spawned) {
-        p.parryBubbleProgress = 2; // one more makes the shield
-        t.spawned = this.ctx.combat.addEnemyBullet({ x: 540, y: p.y, vx: -200, vy: 0, r: 12, isParryOrb: true });
-      } else if (orb) {
-        if (!t.tapped) {
-          // Coin and dodos line up with you, so only the timing matters.
-          orb.y += (p.y - orb.y) * Math.min(1, dt * 8);
-          for (const e of enemies) e.y += (orb.y - e.y) * Math.min(1, dt * 10);
-          if (Math.hypot(orb.x - p.x, orb.y - p.y) < PARRY_RADIUS - 4) t.frozen = true;
-        }
-      } else if (t.tapped && !t.hit) {
-        this.next();
-      } else {
-        Object.assign(t, { spawned: false, tapped: false, hit: false });
+      if (t.wait > 1.5) this.next();
+    }
+  }
+
+  dodge(dt) {
+    const { state: s, sfx, fx } = this.ctx;
+    const { tutorial: t, player: p } = s;
+    const v = t.villain;
+    if (v) {
+      v.pose.yaw += (AWAY - v.pose.yaw) * Math.min(1, dt * 7);
+      v.x += (t.spawned ? 620 : 150) * dt;
+      if (v.x > GAME_W + 170) t.villain = null;
+    }
+    const [spike] = s.entities.enemyBullets;
+    if (!t.spawned) {
+      if (t.wait > 0.45) t.spawned = this.throwSpike(-SPIKE_SPEED, 14);
+    } else if (!spike) {
+      if (t.tapped && !t.hit) this.next();
+      else Object.assign(t, FRESH);
+    } else if (!t.tapped) {
+      // Stays on a collision course however often you tap.
+      spike.y += (this.meetY(spike.x, SPIKE_SPEED) - spike.y) * Math.min(1, dt * 6);
+      if (spike.x - p.x > NEAR) return;
+      spike.x = p.x + NEAR;
+      // Not right after a wall bounce: a flip there would come straight back.
+      if ((p.dir > 0 ? p.y - TOP_BOUND : BOTTOM_BOUND - p.y) < 45) return;
+      spike.y = this.meetY(spike.x, SPIKE_SPEED);
+      t.frozen = true;
+    } else if (t.beat === 0) {
+      t.beat = 1;
+      fx.triggerSlowMo(0.45, 0.4);
+    } else if (t.beat === 1 && !t.hit && spike.x < p.x - 20) {
+      t.beat = 2;
+      sfx.graze();
+      fx.spawnGrazeArc(p.x, p.y, spike.x, spike.y, true);
+      fx.spawnPopup(p.x + 130, Math.max(120, p.y - 30), "CLOSE!", "#8ff0ff", 48);
+    }
+  }
+
+  shoot() {
+    const { state: s, sfx, fx } = this.ctx;
+    const { tutorial: t } = s;
+    const [chick] = s.entities.enemies;
+    if (!t.spawned) {
+      if (t.wait > 0.25) this.chicks([610], 1);
+    } else if (chick) {
+      t.last = { x: chick.x, y: chick.y };
+      for (const b of s.entities.playerBullets) b.homing = 14; // the first shot never misses
+    } else if (!t.tapped) {
+      Object.assign(t, { tapped: true, wait: 0 });
+      const { x, y } = t.last;
+      fx.spawnImpact(x, y, 58, "#ffe047");
+      fx.spawnPopup(x + 10, y - 50, "BONK!", "#ffe047", 46);
+      fx.spawnParticles(x, y, "#ffd84a", 26, 340, 120);
+      fx.triggerShake(0.18, 8);
+      s.feedback.hitstop = 0.08;
+      sfx.bonk();
+    } else if (t.wait > 0.75) {
+      this.next();
+    }
+  }
+
+  smash() {
+    const { state: s, sfx, fx, combat, encounters } = this.ctx;
+    const { tutorial: t, player: p } = s;
+    const { enemies } = s.entities;
+    if (!t.spawned) return this.chicks([520, 610, 700], 20);
+    if (t.beat === 0) {
+      if (p.dash?.hits || (t.tapped && !p.dash) || (t.wait > PATIENCE && !p.holding)) return this.beat(1);
+      t.tapped = !!p.dash;
+      if (!t.tapped) for (const e of enemies) e.hp = e.maxHp; // taps do not count
+    } else if (enemies.length) {
+      // One after the other, like dominoes.
+      if (t.wait < 0.09) return;
+      const n = 3 - enemies.length;
+      const first = enemies.reduce((a, b) => (a.x < b.x ? a : b));
+      first.smashed = true;
+      first.bowled = n;
+      fx.spawnImpact(first.x, first.y, 50 + n * 8, "#ffe047");
+      encounters.launch(first, FLIGHTS[n].vx, FLIGHTS[n].vy);
+      this.beat(1);
+    } else if (t.beat === 1) {
+      fx.spawnPopup(GAME_W / 2 + 60, 190, "STRIKE!", "#ff5fd2", 78);
+      fx.triggerSlowMo(0.3, 0.4);
+      fx.triggerShake(0.4, 12);
+      sfx.strike();
+      this.beat(2);
+    } else if (t.beat === 2) {
+      if (t.wait < 0.7 || p.dash) return;
+      if (p.tier === 0) combat.gainTier(); // what the boss took is back
+      this.beat(3);
+    } else if (t.wait > 0.7) {
+      this.next();
+    }
+  }
+
+  taunt(dt) {
+    const { state: s, sfx, fx, combat, game } = this.ctx;
+    const { tutorial: t } = s;
+    if (!t.villain) this.enter(GAME_W + 150, 290);
+    const v = t.villain;
+    this.shrugOff(v);
+    if (t.beat < 4) {
+      v.x += (700 - v.x) * Math.min(1, dt * 7);
+      t.focus = t.beat ? v : null;
+    }
+    const at = (n, time) => t.beat === n && t.wait > time;
+    if (at(0, 0.5)) {
+      t.say = "CATCH ME IF YOU CAN, LOSER!";
+      sfx.sneer();
+      v.tiltV = 14;
+      this.beat(1);
+    } else if (at(1, 1.1)) {
+      t.snack = { stolen: false };
+      sfx.chew();
+      v.squash = -0.8;
+      fx.spawnParticles(v.x - 10, v.y - v.r, FRUITS[0].color, 18, 220);
+      this.beat(2);
+    } else if (at(2, 0.55)) {
+      sfx.raspberry();
+      v.squash = 0.8;
+      v.tiltV = -16;
+      this.beat(3);
+    } else if (at(3, 0.75)) {
+      t.say = t.focus = null;
+      this.beat(4);
+    } else if (t.beat === 4) {
+      // Leans back, then he is gone.
+      v.x -= 150 * dt;
+      v.squash = 0.6;
+      v.pose.yaw += (AWAY - v.pose.yaw) * Math.min(1, dt * 9);
+      if (t.wait < 0.4) return;
+      t.next = v.x;
+      s.background.rush = 1500;
+      sfx.spinKick();
+      fx.triggerShake(0.3, 9);
+      this.beat(5);
+    } else if (t.beat === 5) {
+      v.x += 1300 * dt;
+      while (t.next < Math.min(v.x, GAME_W)) {
+        combat.addEnemyBullet({ x: t.next, y: v.y + Math.sin(t.next * 0.03) * 34, vx: 0, vy: 0, r: 12 });
+        t.next += 34;
       }
-    } else if (t.step === STEP.smash) {
-      // They stand on your row, and shots do nothing.
-      if (!t.spawned && !enemies.length) this.flock();
-      t.spawned = true;
-      if (p.dash) t.tapped = true;
-      else if (!t.tapped) for (const e of enemies) {
-        e.hp = e.maxHp;
-        e.y += (p.y - e.y) * Math.min(1, dt * 10);
-      }
-      if (!p.dash && (t.tapped || (t.wait > PATIENCE && !p.holding))) {
-        if (p.tier === 0) this.ctx.combat.gainTier();
-        this.next();
-      }
-    } else if (t.wait > 1.6) {
+      if (v.x < GAME_W + 260) return;
       this.finish();
-      this.ctx.game.toast("hero_3", "BIRDS GIVE CORNERS BACK!", 0);
+      game.toast("hero_3", "BIRDS GIVE CORNERS BACK!", 0);
+    }
+  }
+
+  // Your shots bounce off. Not yet!
+  shrugOff(v) {
+    const { state: { entities: { playerBullets } }, sfx, fx } = this.ctx;
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+      const b = playerBullets[i];
+      if (Math.hypot(b.x - v.x, b.y - v.y) > v.r + b.r) continue;
+      playerBullets.splice(i, 1);
+      sfx.shieldClink();
+      fx.spawnParticles(b.x, b.y, "#d8c8ff", 3, 200);
     }
   }
 }

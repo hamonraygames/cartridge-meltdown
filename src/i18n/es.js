@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "Haz # ganchos",
   "Do # spin kicks": "Haz # patadas giratorias",
   "Counter # spikes": "Contraataca # púas",
-  "TAP TO TURN!": "¡TOCA PARA GIRAR!",
+  "HIT! -# LIFE": "¡AY! -# VIDA",
   "TAP TO DODGE!": "¡TOCA PARA ESQUIVAR!",
   "TAP TO SHOOT!": "¡TOCA PARA DISPARAR!",
-  "A HIT COSTS A CORNER!": "¡CADA GOLPE CUESTA UNA ESQUINA!",
+  "CATCH ME IF YOU CAN, LOSER!": "¡ATRÁPAME SI PUEDES, PERDEDOR!",
   "TAP TO CATCH GOLD!": "¡TOCA PARA ATRAPAR EL ORO!",
   "HOLD, THEN LET GO!": "¡MANTÉN Y SUELTA!",
   "BIRDS GIVE CORNERS BACK!": "¡LOS PÁJAROS DEVUELVEN ESQUINAS!"

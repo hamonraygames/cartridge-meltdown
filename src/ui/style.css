@@ -292,6 +292,11 @@ html, body {
 [data-focus] .hud { opacity: 0; transition: none; }
 
 /* ---------- practice ---------- */
+/* The opening starts with a clean screen; the lives appear with the first hit. */
+.hud :is(.life, .basket, .track, .points, .abilities) { transition: opacity 0.5s; }
+[data-tutorial] .hud :is(.basket, .track, .points, .abilities), [data-tutorial]:not([data-lives]) .life { opacity: 0; }
+[data-tutorial][data-lives] .life { transform-origin: 0 0; animation: showLives 1.6s; }
+@keyframes showLives { 0% { scale: 0.6; } 20%, 70% { scale: 1.7; } 100% { scale: 1; } }
 #hand, #keys, #skipBtn { position: absolute; display: none; }
 [data-tutorial] #hand.show { display: block; left: calc(250 * var(--u)); top: calc((var(--y) + 4) * var(--u)); width: calc(78 * var(--u)); }
 #hand img { width: 100%; rotate: -20deg; filter: drop-shadow(0 calc(3 * var(--u)) 0 var(--ink)); animation: tap 0.75s ease-in-out infinite; }

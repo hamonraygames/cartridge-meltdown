@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "# آپرکات بزن",
   "Do # spin kicks": "# لگد چرخشی بزن",
   "Counter # spikes": "به # خار ضدحمله بزن",
-  "TAP TO TURN!": "بزن تا بچرخی!",
+  "HIT! -# LIFE": "آخ! -# جون",
   "TAP TO DODGE!": "بزن تا جاخالی بدی!",
   "TAP TO SHOOT!": "بزن تا شلیک کنی!",
-  "A HIT COSTS A CORNER!": "هر ضربه یک گوشه کم می‌کند!",
+  "CATCH ME IF YOU CAN, LOSER!": "اگه می‌تونی منو بگیر، بازنده!",
   "TAP TO CATCH GOLD!": "بزن تا طلا را بگیری!",
   "HOLD, THEN LET GO!": "نگه دار، بعد ول کن!",
   "BIRDS GIVE CORNERS BACK!": "پرنده‌ها گوشه پس می‌دهند!"

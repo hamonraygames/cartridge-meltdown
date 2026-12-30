@@ -216,6 +216,7 @@ function createGameState() {
       discoPulse: 0,
       sway: createSway(),
       pulse: 0, // 1 on every beat of the music
+      rush: 0, // extra speed, dying down
       shed: 0 // seconds snow still falls from the trees
     },
 
@@ -398,7 +399,7 @@ export class Game {
     this.buzz(8);
     if (this.tricks.onTap()) return;
     this.funny.onTap();
-    if (s.tutorial) this.tutorial.onTap();
+    if (s.tutorial && this.tutorial.onTap()) return;
     this.memes.payRespects();
     this.combat.handleTap();
   }
@@ -639,6 +640,7 @@ export class Game {
     s.feedback.gameOverLockout = 0;
     s.feedback.flipped = false;
     s.feedback.roll = 0;
+    s.background.rush = 0;
     s.ui.paused = false;
     s.ui.panel = null;
     s.ui.newItems.length = 0;
@@ -655,7 +657,7 @@ export class Game {
     if (s.tutorial) this.director.playerSpeed = LESSON_SPEED;
     s.run.learning = !!s.tutorial; // until the first wave is survived; die before that and the lessons repeat
     s.player.hasBubble = !s.tutorial;
-    this.showCard();
+    if (!s.tutorial) this.showCard(); // else the lessons end with it
     s.phase = "PLAYING";
     if (!daily && !s.tutorial) this.machine.giveHeadStart();
     if (!s.tutorial) this.pickups.spawnPresent();
@@ -870,7 +872,8 @@ export class Game {
 
     // ---- Background (dt-based, per frame as before) ----
     const frameDt = realDt * dtScale;
-    s.background.bgScroll += frameDt * (115 + this.director.getDifficulty() * 55);
+    s.background.bgScroll += frameDt * (115 + this.director.getDifficulty() * 55 + s.background.rush);
+    s.background.rush = Math.max(0, s.background.rush - frameDt * 900);
     s.background.discoPulse += frameDt * (Math.PI * 2 * (s.era.bpm / 60));
     this.updateStars(frameDt * (s.phase === "PLAYING" ? 1.55 : 0.55));
 
@@ -937,7 +940,7 @@ export class Game {
   musicMood() {
     const { phase, era, player: p, encounter, combat, tutorial } = this.state;
     if (phase !== "PLAYING") return { world: era.id, energy: 0 };
-    if (combat.rescue || this.state.memes.cut || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
+    if (combat.rescue || tutorial?.hush || this.state.memes.cut || this.tricks.trick?.watching || encounter.boss?.dying) return { world: era.id, energy: -1 };
     let energy = tutorial || encounter.beatIndex < 2 ? 1 : 2;
     if (encounter.boss || p.overdriveTimer > 0) energy = 3;
     return { world: era.id, energy, giant: p.overdriveTimer > 0 };
@@ -966,7 +969,7 @@ export class Game {
     if (s.tutorial) {
       this.tutorial.update(dt);
       if (!s.tutorial || s.tutorial.frozen) return;
-      this.combat.updatePlayer(dt, rawStep);
+      if (!this.tutorial.puppet) this.combat.updatePlayer(dt, rawStep);
       this.combat.updatePlayerProjectiles(dt);
       this.encounters.updateEnemies(dt, rawStep);
       this.combat.updateEnemyProjectiles(dt, rawStep);

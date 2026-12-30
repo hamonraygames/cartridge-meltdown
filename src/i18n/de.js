@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "Schlage # Kinnhaken",
   "Do # spin kicks": "Mache # Drehkicks",
   "Counter # spikes": "Kontere # Stacheln",
-  "TAP TO TURN!": "TIPPEN ZUM DREHEN!",
+  "HIT! -# LIFE": "TREFFER! -# LEBEN",
   "TAP TO DODGE!": "TIPPEN ZUM AUSWEICHEN!",
   "TAP TO SHOOT!": "TIPPEN ZUM SCHIESSEN!",
-  "A HIT COSTS A CORNER!": "EIN TREFFER KOSTET EINE ECKE!",
+  "CATCH ME IF YOU CAN, LOSER!": "FANG MICH DOCH, DU LUSCHE!",
   "TAP TO CATCH GOLD!": "TIPPEN UND GOLD FANGEN!",
   "HOLD, THEN LET GO!": "HALTEN, DANN LOSLASSEN!",
   "BIRDS GIVE CORNERS BACK!": "VÖGEL GEBEN ECKEN ZURÜCK!"

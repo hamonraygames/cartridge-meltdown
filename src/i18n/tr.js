@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "# aparkat at",
   "Do # spin kicks": "# döner tekme at",
   "Counter # spikes": "# dikene karşılık ver",
-  "TAP TO TURN!": "DÖNMEK İÇİN DOKUN!",
+  "HIT! -# LIFE": "İSABET! -# CAN",
   "TAP TO DODGE!": "KAÇMAK İÇİN DOKUN!",
   "TAP TO SHOOT!": "ATEŞ İÇİN DOKUN!",
-  "A HIT COSTS A CORNER!": "HER DARBE BİR KÖŞE GÖTÜRÜR!",
+  "CATCH ME IF YOU CAN, LOSER!": "YAKALAYABİLİRSEN YAKALA, EZİK!",
   "TAP TO CATCH GOLD!": "ALTINI YAKALAMAK İÇİN DOKUN!",
   "HOLD, THEN LET GO!": "BASILI TUT, SONRA BIRAK!",
   "BIRDS GIVE CORNERS BACK!": "KUŞLAR KÖŞELERİ GERİ VERİR!"

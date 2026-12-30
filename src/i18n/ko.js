@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "어퍼컷 #번 하기",
   "Do # spin kicks": "돌려차기 #번 하기",
   "Counter # spikes": "가시 #개 반격하기",
-  "TAP TO TURN!": "탭해서 뒤집기!",
+  "HIT! -# LIFE": "맞았다! -# 목숨",
   "TAP TO DODGE!": "탭해서 피하기!",
   "TAP TO SHOOT!": "탭해서 발사!",
-  "A HIT COSTS A CORNER!": "맞으면 모서리가 하나 없어져요!",
+  "CATCH ME IF YOU CAN, LOSER!": "잡을 수 있으면 잡아 봐, 바보야!",
   "TAP TO CATCH GOLD!": "탭해서 금 잡기!",
   "HOLD, THEN LET GO!": "길게 눌렀다 떼세요!",
   "BIRDS GIVE CORNERS BACK!": "새를 잡으면 모서리가 돌아와요!"

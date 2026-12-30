@@ -634,6 +634,7 @@ export class Scene3D {
       const frozen = state.combat.freeze > 0;
       this.each(entities.enemies, (e) => this.enemy(e, frozen));
       if (encounter.boss) this.each([encounter.boss], (b) => this.boss(b, frozen, state.player));
+      if (state.tutorial) this.opening(state.tutorial, state.player);
       this.each(entities.enemyBullets, (b) => this.enemyBullet(b));
       this.each(entities.playerBullets, (b) => this.playerBullet(b));
       this.each(entities.tumblers, (t) => this.tumbler(t));
@@ -918,6 +919,11 @@ export class Scene3D {
       const partner = WEAPONS.find(({ id }) => COMBOS[id].perk === perk.id);
       if (partner) this.model(`pow_${partner.id}`, x + 50, y - 78, 44, 13, { tint: partner.color, rot: Math.sin(this.time * 3) * 0.2 });
     }
+  }
+
+  opening({ villain, snack }, player) {
+    if (villain) this.each([villain], (v) => this.boss(v, false, player));
+    if (snack.model) this.each([snack], (k) => this.model(k.model, k.x, k.y, 40, 21, { rot: k.rot }));
   }
 
   boss(boss, frozen, player) {
@@ -1296,7 +1302,7 @@ export class Scene3D {
       costume: p.weapon?.head, face: p.weapon?.face, big: p.giant > 0.05, hurt: p.invuln > 0 || p.tier === 0,
       sx: pop * (1 - p.squash) * (1 + p.full * 0.1) * (punch.sx || 1 - p.charge * 0.28), sy: pop * (1 + p.squash) * (punch.sy || 1 + p.charge * 0.16),
       rot: aim * 0.65 + p.dir * 0.14 * (1 - p.charge) + (p.tilt || 0) + (punch.rot || 0) + p.moves.kick ** 2 * Math.PI * 4, lag: p.hat.squash, lagTilt: p.hat.tilt,
-      yaw: 0.2 + p.flipAnim * 0.5, pitch: p.dir * 0.2 + (punch.pitch || 0),
+      yaw: 0.2 + p.flipAnim * 0.5 + p.look, pitch: p.dir * 0.2 + (punch.pitch || 0),
       mode: state.feedback.rgbGlitchTimer > 0 && !state.memes.cut ? "flash" : "", hatSize: p.weapon?.head ? 1.4 : 1
     });
     if (p.weapon?.held) this.arms(p, px, r * 1.25);

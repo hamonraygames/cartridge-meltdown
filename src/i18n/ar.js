@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "نفّذ # لكمات صاعدة",
   "Do # spin kicks": "نفّذ # ركلات دوّارة",
   "Counter # spikes": "ردّ # أشواك في آخر لحظة",
-  "TAP TO TURN!": "اضغط لتقلب!",
+  "HIT! -# LIFE": "إصابة! -# حياة",
   "TAP TO DODGE!": "اضغط لتتفادى!",
   "TAP TO SHOOT!": "اضغط لتطلق!",
-  "A HIT COSTS A CORNER!": "كل ضربة تكلفك زاوية!",
+  "CATCH ME IF YOU CAN, LOSER!": "أمسكني إن استطعت يا خاسر!",
   "TAP TO CATCH GOLD!": "اضغط لتمسك الذهب!",
   "HOLD, THEN LET GO!": "اضغط مطولًا ثم أفلت!",
   "BIRDS GIVE CORNERS BACK!": "الطيور تعيد لك الزوايا!"

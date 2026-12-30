@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "# अपरकट मारो",
   "Do # spin kicks": "# घूमती लात मारो",
   "Counter # spikes": "# काँटों पर पलटवार करो",
-  "TAP TO TURN!": "पलटने के लिए टैप करो!",
+  "HIT! -# LIFE": "लगी! -# जान",
   "TAP TO DODGE!": "बचने के लिए टैप करो!",
   "TAP TO SHOOT!": "मारने के लिए टैप करो!",
-  "A HIT COSTS A CORNER!": "हर चोट से एक कोना कम!",
+  "CATCH ME IF YOU CAN, LOSER!": "पकड़ सको तो पकड़ो, लूज़र!",
   "TAP TO CATCH GOLD!": "सोना पकड़ने के लिए टैप करो!",
   "HOLD, THEN LET GO!": "दबाए रखो, फिर छोड़ो!",
   "BIRDS GIVE CORNERS BACK!": "पक्षी मारो, कोने वापस पाओ!"

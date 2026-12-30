@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "Lakukan # uppercut",
   "Do # spin kicks": "Lakukan # tendangan putar",
   "Counter # spikes": "Balas # duri",
-  "TAP TO TURN!": "KETUK UNTUK BERBALIK!",
+  "HIT! -# LIFE": "KENA! -# NYAWA",
   "TAP TO DODGE!": "KETUK UNTUK MENGHINDAR!",
   "TAP TO SHOOT!": "KETUK UNTUK MENEMBAK!",
-  "A HIT COSTS A CORNER!": "KENA SEKALI, HILANG SATU SUDUT!",
+  "CATCH ME IF YOU CAN, LOSER!": "KEJAR AKU KALAU BISA, PECUNDANG!",
   "TAP TO CATCH GOLD!": "KETUK UNTUK TANGKAP EMAS!",
   "HOLD, THEN LET GO!": "TAHAN, LALU LEPAS!",
   "BIRDS GIVE CORNERS BACK!": "BURUNG MENGEMBALIKAN SUDUT!"

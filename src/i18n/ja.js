@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "アッパーカットを#回",
   "Do # spin kicks": "回転キックを#回",
   "Counter # spikes": "トゲを#回カウンター",
-  "TAP TO TURN!": "タップでターン！",
+  "HIT! -# LIFE": "ヒット！-#ライフ",
   "TAP TO DODGE!": "タップでよける！",
   "TAP TO SHOOT!": "タップでショット！",
-  "A HIT COSTS A CORNER!": "当たるとカドが1つなくなる！",
+  "CATCH ME IF YOU CAN, LOSER!": "つかまえてみな、よわむし！",
   "TAP TO CATCH GOLD!": "タップで金をキャッチ！",
   "HOLD, THEN LET GO!": "長押しして離す！",
   "BIRDS GIVE CORNERS BACK!": "鳥をたおすとカドがもどる！"

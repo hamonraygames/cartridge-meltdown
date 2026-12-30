@@ -154,6 +154,9 @@ export class Renderer {
       if (inReach) this.circle(b.x, b.y, b.r + 9, "#ffffff", 4);
       if (b.isClusterBomb) this.crosshair(b.x, b.y, b.r + 14 + Math.sin(now * 0.01) * 2);
     }
+    if (state.tutorial?.step === STEP.dodge) {
+      for (const b of state.entities.enemyBullets) this.dashes([[b.x, b.y, -GAME_W, b.y]], "rgba(255, 31, 74, 0.7)", 3);
+    }
     if (state.tutorial?.step === STEP.shoot) {
       for (const e of state.entities.enemies) this.crosshair(e.x, e.y, e.r + 16 + Math.sin(now * 0.01) * 3);
     }
@@ -211,7 +214,11 @@ export class Renderer {
     if (state.phase === "PLAYING") {
       this.drawCharge(state);
       const lesson = state.tutorial && lessonText(state.tutorial, state.player);
-      if (lesson) this.word(lesson, GAME_W / 2, 116, 46 + Math.sin(performance.now() * 0.006) * 2, "#ffe047");
+      // Out of the way of whoever is up there.
+      if (state.player.y < 215) this.low = true;
+      else if (state.player.y > 340) this.low = false;
+      if (lesson) this.word(lesson, GAME_W / 2, this.low ? 440 : 116, 46 + Math.sin(performance.now() * 0.006) * 2, "#ffe047");
+      if (state.tutorial?.say) this.speech(state.tutorial.say, state.tutorial.villain);
       this.drawPlayer(state);
     }
 
@@ -254,9 +261,9 @@ export class Renderer {
   }
 
   // Leans in on the ship while its life hangs on one tap, and on a boss that is going down.
-  zoom({ combat, player, encounter: { boss }, feedback, memes }) {
+  zoom({ combat, player, encounter: { boss }, feedback, memes, tutorial }) {
     const { cut } = memes;
-    const focus = cut ? this.cutFocus(cut, player, boss) : combat.rescue ? player : boss?.dying && !boss.gone ? boss : null;
+    const focus = cut ? this.cutFocus(cut, player, boss) : combat.rescue ? player : boss?.dying && !boss.gone ? boss : tutorial?.focus || null;
     const target = cut ? 2 : combat.rescue ? 1.5 : focus ? 1.25 : 1;
     this.scale = cut?.kind === "drama" ? 2 + cut.shot * 0.25 : (this.scale || 1) + (target - (this.scale || 1)) * 0.14;
     const filter = cut?.kind === "story" ? "grayscale(1)" : "";
@@ -456,6 +463,24 @@ export class Renderer {
     ctx.strokeText(text, x, y + size * 0.04);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
+  }
+
+  // A comic bubble beside whoever speaks.
+  speech(text, { x, y, r }) {
+    const ctx = this.ctx;
+    const w = 330, h = 58, left = x - w - 34, top = y - r - 62;
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, 22);
+    ctx.moveTo(left + w - 62, top + h - 2);
+    ctx.lineTo(x - 44, y - r * 0.6);
+    ctx.lineTo(left + w - 26, top + h - 2);
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = "#2b1650";
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    this.word(text, left + w / 2, top + h / 2, 25, "#ffe047", w - 36);
   }
 
   // Stays readable while the world is upside down.

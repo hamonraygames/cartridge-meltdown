@@ -86,7 +86,8 @@ export class EffectsSystem {
   }
 
   updateWobbles(dt) {
-    const { player: p, entities, encounter: { boss }, background: bg } = this.ctx.state;
+    const { player: p, entities, encounter, tutorial, background: bg } = this.ctx.state;
+    const boss = encounter.boss || tutorial?.villain;
     for (const material of [JELLY, STIFF, SCENERY]) material.prepare(dt);
     JELLY.move(p);
     JELLY.move(p.hat);

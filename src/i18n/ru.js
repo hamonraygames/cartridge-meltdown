@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "Сделай # апперкотов",
   "Do # spin kicks": "Сделай # ударов с разворота",
   "Counter # spikes": "Отбей # шипов в последний миг",
-  "TAP TO TURN!": "ЖМИ, ЧТОБЫ ПОВЕРНУТЬ!",
+  "HIT! -# LIFE": "ПОПАЛ! -# ЖИЗНЬ",
   "TAP TO DODGE!": "ЖМИ, ЧТОБЫ УВЕРНУТЬСЯ!",
   "TAP TO SHOOT!": "ЖМИ, ЧТОБЫ СТРЕЛЯТЬ!",
-  "A HIT COSTS A CORNER!": "УДАР ОТНИМАЕТ УГОЛ!",
+  "CATCH ME IF YOU CAN, LOSER!": "ДОГОНИ, ЕСЛИ СМОЖЕШЬ, НЕУДАЧНИК!",
   "TAP TO CATCH GOLD!": "ЖМИ, ЧТОБЫ ПОЙМАТЬ ЗОЛОТО!",
   "HOLD, THEN LET GO!": "ДЕРЖИ И ОТПУСТИ!",
   "BIRDS GIVE CORNERS BACK!": "ПТИЦЫ ВОЗВРАЩАЮТ УГЛЫ!"

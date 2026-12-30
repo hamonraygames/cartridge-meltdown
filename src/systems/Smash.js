@@ -2,6 +2,7 @@
 // Let go just as the ring is full and it hits much harder. Each shape has its own punch, see FORMS.
 // Smashed birds stay in the air as long as you keep hitting them. Bosses get dizzy.
 import { GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, isEnemyVulnerable } from "../config.js";
+import { STEP } from "./Tutorial.js";
 
 export const CHARGE = { wait: 0.2, time: 0.55, perfect: 0.24, longest: 1.8 }; // seconds
 const SPEED = 2300;
@@ -48,8 +49,8 @@ export class Smash {
   }
 
   get busy() {
-    const { player: p, encounter: { boss } } = this.ctx.state;
-    return p.overdriveTimer > 0 || p.giant > 0.05 || p.smashRest > 0 || !!boss?.trick;
+    const { player: p, tutorial, encounter: { boss } } = this.ctx.state;
+    return (tutorial && tutorial.step !== STEP.smash) || p.overdriveTimer > 0 || p.giant > 0.05 || p.smashRest > 0 || !!boss?.trick;
   }
 
   /** Returns true while the ship is off its rail and must not be moved by anything else. */

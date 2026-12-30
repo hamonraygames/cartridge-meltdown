@@ -68,6 +68,7 @@ export function createPlayer() {
     burstCooldown: 0,
     flipAnim: 0,
     squash: 0, // above 0: tall and thin, see springs.js
+    look: 0, // turns the head
     hat: {}, // hat and eyes lag behind
     trailFlashTimer: 0,
     recoilX: 0,
@@ -473,7 +474,7 @@ export class CombatSystem {
       s.tutorial.hit = true;
       s.tutorial.wait = 0;
     }
-    if (s.tutorial && s.tutorial.step !== STEP.hit) {
+    if (s.tutorial && s.tutorial.step !== STEP.ambush) {
       p.invuln = 0.8;
       sfx.heavyHurt();
       fx.triggerEdgeFlash("#ff2a55", 0.3);
@@ -524,7 +525,8 @@ export class CombatSystem {
 
     if (p.tier > 0) {
       fx.spawnLostCorner(p.x, p.y);
-      fx.spawnPopup(p.x + 80, p.y - 46, "-1 CORNER!", "#ff5c77", 34);
+      if (s.tutorial) fx.spawnPopup(p.x + 190, p.y - 70, "HIT! -1 LIFE", "#ff5c77", 58);
+      else fx.spawnPopup(p.x + 80, p.y - 46, "-1 CORNER!", "#ff5c77", 34);
       p.tier -= 1;
       p.tierKills = 0;
       p.momentum = Math.max(0, p.momentum - 45);

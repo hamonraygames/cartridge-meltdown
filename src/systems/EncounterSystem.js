@@ -45,6 +45,7 @@ import {
 
 // In this order, each at most twice a run, until you have done it.
 const LESSONS = [
+  ["perfectFlips", "coin", "TAP TO CATCH GOLD!"],
   ["smashes", "hero_3", "NEW: HOLD, THEN LET GO!"],
   ["counters", "hero_4", "NEW: FLIP AT THE LAST MOMENT!"],
   ["uppercuts", "hero_5", "NEW: TAP, TAP, HOLD!"],
@@ -393,7 +394,7 @@ export class EncounterSystem {
     const { state: s, director, game } = this.ctx;
     if (director.beatIndex % 2 === 0 || s.run.learning) return;
     const { taught } = s.run;
-    const lesson = LESSONS.find(([what]) => !s.meta.data.counts[what] && (taught[what] || 0) < 2 && !(what === "kicks" && s.player.weapon?.head));
+    const lesson = LESSONS.find(([what]) => !s.meta.data.counts[what] && !s.run[what] && (taught[what] || 0) < 2 && !(what === "kicks" && s.player.weapon?.head));
     if (!lesson) return;
     const [what, icon, text] = lesson;
     taught[what] = (taught[what] || 0) + 1;

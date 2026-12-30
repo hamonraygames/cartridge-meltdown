@@ -132,6 +132,7 @@ export class Overlay {
   hud(state) {
     const { player: p, run, era, ui, feedback: fb, tutorial } = state;
     this.root.toggleAttribute("data-tutorial", !!tutorial);
+    this.root.toggleAttribute("data-lives", !!tutorial?.life);
     if (tutorial) this.practice(tutorial, p);
 
     // The shapes you still have, one per hit you can take.

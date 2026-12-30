@@ -694,10 +694,10 @@ export default {
   "Do # uppercuts": "Fais # uppercuts",
   "Do # spin kicks": "Fais # coups de pied tournants",
   "Counter # spikes": "Contre # piques",
-  "TAP TO TURN!": "TOUCHE POUR TOURNER !",
+  "HIT! -# LIFE": "AÏE ! -# VIE",
   "TAP TO DODGE!": "TOUCHE POUR ESQUIVER !",
   "TAP TO SHOOT!": "TOUCHE POUR TIRER !",
-  "A HIT COSTS A CORNER!": "UN COUP COÛTE UN COIN !",
+  "CATCH ME IF YOU CAN, LOSER!": "ATTRAPE-MOI SI TU PEUX, NUL !",
   "TAP TO CATCH GOLD!": "TOUCHE POUR ATTRAPER L'OR !",
   "HOLD, THEN LET GO!": "MAINTIENS, PUIS LÂCHE !",
   "BIRDS GIVE CORNERS BACK!": "LES OISEAUX RENDENT DES COINS !"
