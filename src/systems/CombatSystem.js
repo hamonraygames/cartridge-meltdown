@@ -722,7 +722,7 @@ export class CombatSystem {
   }
 
   awardKillProgress(isHeavy = false) {
-    this.gainMomentum(isHeavy ? 8 : 3.4);
+    this.gainMomentum(isHeavy ? 6 : 2.5);
     this.advanceShapeProgress(isHeavy ? 2 : 1);
   }
 

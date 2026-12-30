@@ -167,8 +167,9 @@ html, body {
 [data-phase="PLAYING"]:not([data-paused]) .corner, [data-phase="PLAYING"] .corner .round:not(#settingsBtn), [data-phase="TITLE"] #homeBtn { display: none; }
 [data-paused] .corner { z-index: 4; }
 [data-paused] #settingsBtn { pointer-events: auto; }
-#albumBtn { position: relative; }
-#albumCount { position: absolute; bottom: calc(-9 * var(--u)); font: 400 max(11px, calc(13 * var(--u))) var(--loud); color: #ffe9a8; -webkit-text-stroke: calc(4 * var(--u)) var(--ink); paint-order: stroke fill; }
+#albumBtn, #learnBtn { position: relative; }
+#learnBtn span { right: 0; white-space: nowrap; }
+#albumCount, #learnBtn span { position: absolute; bottom: calc(-9 * var(--u)); font: 400 max(11px, calc(13 * var(--u))) var(--loud); color: #ffe9a8; -webkit-text-stroke: calc(4 * var(--u)) var(--ink); paint-order: stroke fill; }
 .corner { position: absolute; z-index: 1; right: max(calc(16 * var(--u)), env(safe-area-inset-right)); top: calc(14 * var(--u)); display: flex; gap: calc(10 * var(--u)); }
 .best {
   position: absolute;

@@ -339,10 +339,10 @@ export const STYLE_RANKS = [
 // ---------------------------------------------------------------------------
 export const SHAPE_TIERS = [
   { name: "LAST CORNER", blast: "SPARKS!", sides: 1, killsToNext: 8, color: "#ff5c77" },
-  { name: "TRIANGLE", blast: "DARTS!", sides: 3, killsToNext: 16, color: "#4ef2ff" },
-  { name: "SQUARE", blast: "BIG BLOCKS!", sides: 4, killsToNext: 24, color: "#52ff9c" },
-  { name: "PENTAGON", blast: "SHOCKWAVE!", sides: 5, killsToNext: 32, color: "#ffe047" },
-  { name: "HEXAGON", blast: "BUZZSAWS!", sides: 6, killsToNext: 42, color: "#b678ff" },
+  { name: "TRIANGLE", blast: "DARTS!", sides: 3, killsToNext: 20, color: "#4ef2ff" },
+  { name: "SQUARE", blast: "BIG BLOCKS!", sides: 4, killsToNext: 32, color: "#52ff9c" },
+  { name: "PENTAGON", blast: "SHOCKWAVE!", sides: 5, killsToNext: 44, color: "#ffe047" },
+  { name: "HEXAGON", blast: "BUZZSAWS!", sides: 6, killsToNext: 58, color: "#b678ff" },
   { name: "STAR", blast: "STARFALL!", sides: 8, killsToNext: 99, color: "#ffffff" }
 ];
 

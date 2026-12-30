@@ -158,22 +158,36 @@ export const WAVES = [
 // Every world also has one old game, right after its mid boss.
 WAVES.forEach((waves, world) => waves.splice(waves.findIndex((w) => w.pattern === "mid") + 1, 0, { pattern: FLOCK_GAMES[world % 3] }));
 
+// Five more waves per world: an early one, two after the old game, and two before the last, with the world's own specials.
+WAVES.forEach((waves, world) => {
+  const [first, second = first] = waves.filter((w) => w.cast).map((w) => Object.keys(w.cast)[0]);
+  const wheel = { pattern: "orbit_wheel", shooters: 5, bloaters: 1, gold: 1, every: 1.4, bullet: 210, hold: 11, aimed: 0.6 };
+  const wedge = { pattern: "v_wedge", count: 6, shooters: 4, bloaters: 1, gold: 1, every: 1.45, bullet: 200, hold: 11, aimed: 0.6 };
+  const stand = { pattern: "line", count: 5, shooters: 3, bloaters: 1, gold: 1, every: 1.4, bullet: 215, hold: 12, aimed: 0.6, cast: { [first]: 1, [second]: 1 } };
+  const duo = { pattern: "cast", cast: { [first]: 2, [second]: 2 }, every: 1.6, bullet: 210, hold: 13, aimed: 0.6 };
+  const row = { pattern: "firing_line", shooters: 5, bloaters: 1, gold: 1, every: 1.4, bullet: 210, hold: 11, aimed: 0.6 };
+  waves.splice(-1, 0, row, stand);
+  waves.splice(waves.findIndex((w) => FLOCK_GAMES.includes(w.pattern)) + 1, 0, wheel, duo);
+  if (world !== START_WORLD || !world) waves.splice(world ? 2 : 4, 0, wedge);
+});
+
 // Whichever world comes first, a run opens as gently as the stone age.
 if (START_WORLD) WAVES[START_WORLD].unshift(...WAVES[0].slice(0, 3));
 
+// What one step of intensity does to a wave.
 const LATER = { every: 0.88, bullet: 1.07, hold: 0.88, count: 1.15, shooters: 1.15, speed: 1.12, gap: 0.86, warn: 0.86 };
 
 // Per stage, not per world.
-const BOSS_PACE = [0.82, 0.95, 1.04, 1.12];
-const BOSS_HP = [190, 330, 440, 620];
+const BOSS_PACE = [START_WORLD ? 0.66 : 0.82, 0.95, 1.04, 1.12]; // the holiday opens with a boss made for later
+const BOSS_HP = [START_WORLD ? 160 : 190, 330, 440, 620];
 
 // Every run starts and ends in the same world and has two others in between.
 const FINALE = 3;
 const middle = ERAS.filter(({ id }) => id !== START_WORLD && id !== FINALE);
 
-function harder(wave) {
+function harder(wave, steps) {
   const copy = { ...wave };
-  for (const key in LATER) if (copy[key]) copy[key] *= LATER[key];
+  for (const key in LATER) if (copy[key]) copy[key] *= LATER[key] ** steps;
   for (const key of ["count", "shooters"]) if (copy[key]) copy[key] = Math.round(copy[key]);
   return copy;
 }
@@ -288,6 +302,12 @@ export class EvilGenius {
     return Math.min(2.4, stageProgress + Math.min(0.35, this.elapsed / 180));
   }
 
+  // How many steps harder than written a wave is. Rises with every wave of a world.
+  get intensity() {
+    const start = [START_WORLD ? -2 : -1.4, -0.4, 0.6, 0.2][this.stage]; // the holiday's and the finale's own waves are harder to begin with
+    return start + (this.beatIndex / WAVES[this.world].length) * 1.2 + Math.min(1.5, this.loopCount * 0.75);
+  }
+
   getCurrentEra() {
     return ERAS[this.world];
   }
@@ -299,7 +319,7 @@ export class EvilGenius {
 
   getEnemyHP(baseHP, weaponTier, isCore) {
     const tierFactor = 1 + weaponTier * 0.16;
-    const diffFactor = 1 + this.getDifficulty() * 0.34 + this.doors * 0.07;
+    const diffFactor = 1 + this.getDifficulty() * 0.34 + this.doors * 0.07 + Math.max(0, this.intensity) * 0.4;
     const val = Math.round(baseHP * tierFactor * diffFactor);
     return isCore ? Math.max(22, val) : Math.max(3, val);
   }
@@ -355,7 +375,7 @@ export class EvilGenius {
       if (this.waveDelayTimer <= 0) {
         const beats = WAVES[this.world];
         if (this.beatIndex < beats.length) {
-          const beat = this.stage === 2 ? harder(beats[this.beatIndex]) : beats[this.beatIndex];
+          const beat = harder(beats[this.beatIndex], this.intensity);
           this.wave = beat;
           this.reseed(this.beatIndex);
           if (beat.pattern === "mid") {
@@ -376,7 +396,7 @@ export class EvilGenius {
           this.bossSpawnedInEra = true;
           const type = this.getCurrentEra().bossType;
           const winged = type === "mecha_rooster" || type === "perfect_circle";
-          commands.push(this._bossCommand(type, BOSS_HP[this.stage] + weaponTier * 26, winged ? 68 + weaponTier * 10 : 0, {}));
+          commands.push(this._bossCommand(type, BOSS_HP[this.stage] + weaponTier * 26, winged ? (this.stage ? 68 : 45) + weaponTier * 10 : 0, {}));
           return commands;
         }
       }
