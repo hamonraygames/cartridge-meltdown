@@ -14,6 +14,7 @@ for (const [world, waves] of WAVES.entries()) for (const stage of places[world] 
     const game = new Game({}, {});
     const s = game.state;
     game.startRun();
+    game.director.graceTimer = 0;
     game.director.route.splice(0, 9, ...Array(stage).fill(0), world);
     Object.assign(game.director, { beatIndex: i, waveDelayTimer: 0 });
     s.era = game.director.getCurrentEra();
@@ -34,6 +35,7 @@ for (const kind of Object.keys(MIDS)) for (let stage = 0; stage < STAGES; stage+
   const game = new Game({}, {});
   const s = game.state;
   game.startRun();
+  game.director.graceTimer = 0;
   game.director.route.splice(0, 9, ...Array(stage).fill(0), 0);
   game.director.metMids = Object.keys(MIDS).filter((other) => other !== kind);
   Object.assign(game.director, { beatIndex: WAVES[0].findIndex((w) => w.pattern === "mid"), waveDelayTimer: 0 });

@@ -1,7 +1,7 @@
 // Title screen, HUD and game-over card (HTML). Read-only, like Renderer.
 import { ITEMS, NEEDS } from "../wardrobe.js";
 import { SHAPE_TIERS, ERAS, STAGES, PERKS, LETTERS, STICKERS, TOKEN_FRUIT, formatTime } from "../config.js";
-import { GIANT_TIME } from "../systems/CombatSystem.js";
+import { bellySize } from "../systems/CombatSystem.js";
 import { CALM } from "../systems/springs.js";
 import { STEP, lessonText } from "../systems/Tutorial.js";
 import { today } from "../systems/Meta.js";
@@ -48,7 +48,7 @@ export class Overlay {
     this.tier = 1;
     this.count = 0;
     this.kills = 0;
-    this.momentum = 0;
+    this.belly = 0;
     this.coins = 0;
     this.frame = 0;
   }
@@ -145,10 +145,8 @@ export class Overlay {
     $("hearts").classList.toggle("danger", p.tier === 0 && !p.hasBubble);
 
     if (p.tierKills > this.kills) bump($("nextShape"));
-    if (p.momentum > this.momentum + 2) bump($("boost").firstElementChild);
     if (p.parryBubbleProgress > this.coins) bump($("shield").firstElementChild);
     this.kills = p.tierKills;
-    this.momentum = p.momentum;
     this.coins = p.parryBubbleProgress;
 
     const last = SHAPE_TIERS.length - 1;
@@ -158,8 +156,11 @@ export class Overlay {
     $("shield").classList.toggle("ready", p.hasBubble);
     style($("shield"), "--fill", (p.hasBubble ? 1 : p.parryBubbleProgress / 3).toFixed(2));
     const boost = p.overdriveTimer > 0;
-    $("boost").classList.toggle("ready", boost);
-    style($("boost"), "--fill", (boost ? p.overdriveTimer / (GIANT_TIME + (p.perks.titan || 0)) : p.momentum / 100).toFixed(2));
+    html($("belly"), img("drumstick").repeat(bellySize(p)));
+    [...$("belly").children].forEach((snack, i) => snack.classList.toggle("on", boost || i < p.full));
+    $("belly").classList.toggle("ready", boost);
+    if (p.full > this.belly) bump($("belly"));
+    this.belly = p.full;
 
     // It never stops counting, and every new number is a new page layout.
     if (this.frame++ % 4 === 0) text($("score"), Math.floor(run.score).toLocaleString());
@@ -177,6 +178,7 @@ export class Overlay {
 
     html($("perks"), PERKS.filter((k) => p.perks[k.id]).map((k) => `<span>${img(k.model)}${p.perks[k.id] > 1 ? `<b>${p.perks[k.id]}</b>` : ""}</span>`).join(""));
     $("cinema").classList.toggle("show", !!ui.cinema);
+    $("cinema").classList.toggle("film", ui.film || (!!tutorial && !tutorial.life));
     if (ui.cinema) {
       const [quote, critic] = ui.cinema.review;
       text($("quote"), `“${t(quote)}”`);
@@ -211,7 +213,7 @@ export class Overlay {
 
   // A hand taps beside the ship whenever the game is waiting for you.
   practice(t, p) {
-    const asking = !!lessonText(t, p) || (t.step === STEP.smash && p.charge > 0);
+    const asking = (!!lessonText(t, p) && t.step !== STEP.risk) || (t.step === STEP.smash && p.charge > 0);
     $("hand").classList.toggle("press", t.step === STEP.smash);
     $("hand").classList.toggle("show", asking);
     $("keys").classList.toggle("show", asking);

@@ -1,4 +1,5 @@
 // The 3D world, filling the window behind the 2D canvas. Read-only, like Renderer.
+import { ROLLERS } from "../systems/Obstacles.js";
 import { CRATE } from "../systems/FlockGames.js";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -7,7 +8,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { World, WORLDS } from "./World.js";
 import { swayAt, createSway } from "../systems/springs.js";
-import { buddySpot } from "../systems/CombatSystem.js";
+import { buddySpot, GLIDE } from "../systems/CombatSystem.js";
 import { DEATH_TIME } from "../systems/BossDeaths.js";
 import { CLOWNS, clownAt, GATE } from "../systems/BossTricks.js";
 import { DOOR_SPLIT } from "../systems/PickupSystem.js";
@@ -634,6 +635,7 @@ export class Scene3D {
       const frozen = state.combat.freeze > 0;
       this.each(entities.enemies, (e) => this.enemy(e, frozen));
       if (encounter.boss) this.each([encounter.boss], (b) => this.boss(b, frozen, state.player));
+      if (encounter.villain) this.each([encounter.villain], (v) => this.boss(v, false, state.player));
       if (state.tutorial) this.opening(state.tutorial, state.player);
       this.each(entities.enemyBullets, (b) => this.enemyBullet(b));
       this.each(entities.playerBullets, (b) => this.playerBullet(b));
@@ -883,6 +885,18 @@ export class Scene3D {
       this.model("present", k.x, k.y, 20, 27, { sx, sy, rot: tilt + Math.sin(this.time * 9) * 0.12, yaw: Math.sin(this.time * 2) * 0.4 });
       return;
     }
+    if (k.type === "risk") {
+      const size = k.r + Math.sin(this.time * 14) * 2;
+      const color = k.spoiled ? "#6a5a80" : "#ff2fc2";
+      halo.add(color, k.x, k.y, -10, 120);
+      if (!k.spoiled) for (let i = 0; i < 3; i++) {
+        const a = this.time * 5 + i * 2.1;
+        this.bolt(k.x, k.y, k.x + Math.cos(a) * 58, k.y + Math.sin(a) * 58, "#ff9af0", 2.5, 8);
+      }
+      this.put(GEO.saw, color, k.x, k.y, 4, size * 1.5, size * 1.5, 8, { rot: this.time * 4, glow: 0.7 });
+      this.model("skull", k.x, k.y, 26, size * 0.95, { rot: Math.sin(this.time * 8) * 0.15 });
+      return;
+    }
     if (k.type === "token") {
       const size = 22 + Math.sin(this.time * 6) * 1.5;
       halo.add("#5ff0d0", k.x, k.y, -10, 70);
@@ -978,6 +992,7 @@ export class Scene3D {
     if (boss.bossType === "hoo_door") item.head.rotation.x = -boss.squash * 0.9;
     // The cat jumps off his lap to be petted.
     if (boss.bossType === "don") item.head.visible = boss.trick?.kind !== "pet";
+    if (boss.wounded) for (const turn of [-0.6, 0.6]) this.put(GEO.box, "#ffd9b0", x + r * 0.35, y - r * 0.62, r * 1.1, r * 0.62, r * 0.18, 5, { rot: turn + rot, glow: 0.3 });
     if (boss.dying) {
       const k = 1 - boss.deathTimer / DEATH_TIME;
       if (boss.bossType === "dj_mirror") this.discoBeams(x, y, k);
@@ -1265,6 +1280,20 @@ export class Scene3D {
     const ringed = cramped && !p.weapon?.head && !p.dash; // a costume has its timer ring
     if (ringed) this.batch.ring.add("#2b1650", px, p.y, 3, r + 14);
     if (ringed || (cramped && danger && !p.dash)) this.batch.ring.add(danger ? (Math.sin(this.time * 14) > 0 ? "#ff2a55" : "#ffffff") : "#ffffff", px, p.y, 4, r + 12.5);
+
+    // Whatever you wear, what lasts for a while glows the same way.
+    const auras = [[p.double, "#52ff9c"], [p.magnet, "#ff8a7a"], [p.overheat, "#ff5a2a"], [p.jam && 3, "#8fa0ff"]].filter(([left]) => left > 0);
+    auras.forEach(([left, color], i) => {
+      if (left < 2 && left % 0.3 < 0.12) return;
+      this.batch.halo.add(color, px, p.y, -12, r * 3.4 + Math.sin(this.time * 6 + i) * 6);
+      if (cramped) this.batch.ring.add(color, px, p.y, 2, r + 18 + i * 5);
+    });
+    if (p.jam > 0.2) {
+      this.model("cloud", px, p.y - r - 44, 30, 22, { rot: Math.sin(this.time * 3) * 0.1 });
+      this.bolt(px, p.y - r - 34, px + Math.sin(this.time * 9) * 14, p.y - r * 0.4, "#b9c4ff", 2, 7);
+    } else if (p.glided > GLIDE && !p.overheat && !state.tutorial) {
+      this.batch.halo.add("#8fe8ff", px + r * 1.3, p.y, 14, 26 + Math.sin(this.time * 14) * 5);
+    }
 
     if (p.invuln > 0 && !p.moves.kick && !state.memes.cut && Math.floor(p.invuln * 18) % 2 === 0) return;
 
@@ -1727,7 +1756,21 @@ export class Scene3D {
     this.model("storm", x, y, 40, size, { mode: striking && Math.sin(this.time * 60) > 0.3 ? "flash" : "", rot: Math.sin(this.time * 9) * 0.06 });
   }
 
-  hazards({ hazards, player: p }) {
+  hazards({ hazards, player: p, era }) {
+    for (const k of hazards.rollers) {
+      if (k.warn > 0) continue;
+      this.batch.halo.add("#ff1f4a", k.x, k.y, -10, k.r * 2.6);
+      this.model(k.model, k.x, k.y, 24, k.r * 1.15, { rot: k.x * 0.03 });
+    }
+    for (const { x, gap, half, hit } of hazards.columns) {
+      if (x > GAME_W + this.side + 60) continue;
+      for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
+        const y = gap + side * (half + 22 + i * 54);
+        if (y < -this.over - 40 || y > GAME_H + this.over + 40) break;
+        this.model(ROLLERS[era.id], x + ((i * 37) % 3 - 1) * 5, y, 20, 34, { rot: hit ? this.time * 9 : Math.sin(this.time * 2 + i) * 0.1, yaw: i * 0.7 });
+      }
+      for (const side of [-1, 1]) this.put(GEO.beam, "#ff5c77", x, gap + side * half, 40, 76, 4, 4, { glow: 1 });
+    }
     for (const l of hazards.lasers) this.storm(l.y, 1 - Math.max(0, l.telegraph / l.maxTelegraph), l.duration);
     for (const g of hazards.sweepingGates) {
       for (const y of [g.centerY - g.halfGap, g.centerY + g.halfGap]) this.storm(y, 1 - Math.max(0, g.telegraph / g.maxTelegraph), g.duration);

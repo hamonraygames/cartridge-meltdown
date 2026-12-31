@@ -54,7 +54,7 @@ export class Costumes {
 
   update(dt) {
     const p = this.ctx.state.player;
-    if (p.weaponTimer > 0) {
+    if (p.weaponTimer > 0 && !p.jam) {
       p.weaponTimer -= dt;
       if (p.weaponTimer <= 0) this.disarm();
     }
@@ -73,7 +73,7 @@ export class Costumes {
     const p = s.player;
     p.armRest -= dt;
     // Boss tricks are won with the button, so the gun waits.
-    const target = s.encounter.boss?.trick ? null : combat.findNearestTargetAhead(p.x, p.y, 760);
+    const target = s.encounter.boss?.trick || p.jam ? null : combat.findNearestTargetAhead(p.x, p.y, 760);
     const turn = (target ? Math.atan2(target.y - p.y, target.x - p.x) : 0) - p.armAim;
     p.armAim += turn * Math.min(1, dt * 16);
     if (!target || p.armRest > 0 || Math.abs(turn) > 0.3) return;

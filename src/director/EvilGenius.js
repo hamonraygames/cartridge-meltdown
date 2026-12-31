@@ -171,6 +171,13 @@ WAVES.forEach((waves, world) => {
   if (world !== START_WORLD || !world) waves.splice(world ? 2 : 4, 0, wedge);
 });
 
+// Late in every world your gun is put away and you can only dodge.
+WAVES.forEach((waves) => {
+  waves.splice(-3, 0, { pattern: "gauntlet" });
+  waves.findLast((w) => w.pattern === "firing_line").jam = true;
+  waves[waves.findIndex((w) => FLOCK_GAMES.includes(w.pattern)) + 1].risk = true;
+});
+
 // Whichever world comes first, a run opens as gently as the stone age.
 if (START_WORLD) WAVES[START_WORLD].unshift(...WAVES[0].slice(0, 3));
 
@@ -183,6 +190,7 @@ const BOSS_HP = [START_WORLD ? 160 : 190, 330, 440, 620];
 
 // Every run starts and ends in the same world and has two others in between.
 const FINALE = 3;
+const BATH = 4;
 const middle = ERAS.filter(({ id }) => id !== START_WORLD && id !== FINALE);
 
 function harder(wave, steps) {
@@ -219,6 +227,7 @@ export class EvilGenius {
 
   reset() {
     this.elapsed = 0;
+    this.mood = 0; // how the player is doing, -1 to 1: see CombatSystem
     this.playerSpeed = 195;
     this.route.length = 1;
     this.loopCount = 0;
@@ -274,7 +283,7 @@ export class EvilGenius {
     const dice = random();
     if (this.wave?.star || this.twist.stars) pickups.spawnStar();
     else if (dice < 0.2) pickups.spawnCostume();
-    else if (dice < 0.5) pickups.spawnItem();
+    else if (dice < (this.mood < 0 ? 0.75 : 0.5)) pickups.spawnItem();
     else pickups.spawnTreasure();
   }
 
@@ -314,7 +323,7 @@ export class EvilGenius {
 
   getTelegraphTime() {
     const d = this.getDifficulty();
-    return 0.48 + (0.94 - 0.48) * Math.exp(-1.2 * d);
+    return (0.48 + (0.94 - 0.48) * Math.exp(-1.2 * d)) * (1 - this.mood * 0.12);
   }
 
   getEnemyHP(baseHP, weaponTier, isCore) {
@@ -380,6 +389,9 @@ export class EvilGenius {
           this.reseed(this.beatIndex);
           if (beat.pattern === "mid") {
             commands.push(this._bossCommand(nextMid(this.metMids), 90 + this.stage * 60 + weaponTier * 14, 20 + this.stage * 12 + weaponTier * 5, { mid: true }));
+          } else if (beat.pattern === "gauntlet") {
+            const tide = this.world === BATH || this.stage % 2 === 1;
+            commands.push({ type: "SPAWN_GAUNTLET", kind: tide ? "tide" : "dodge", visit: this.stage === 1 });
           } else if (beat.pattern === "snake") {
             commands.push(this._buildSnakeCommand(beat, weaponTier));
           } else if (FLOCK_GAMES.includes(beat.pattern)) {
@@ -389,6 +401,8 @@ export class EvilGenius {
           } else {
             commands.push(this._buildFormationCommand(beat, weaponTier));
           }
+          if (beat.jam && this.stage) commands.push({ type: "SPAWN_JAM" });
+          if (beat.risk) commands.push({ type: "SPAWN_RISK" });
           if (beat.bandit) commands.push({ type: "SPAWN_BANDIT", hp: this.getEnemyHP(3.4, weaponTier, false), size: this.twist.size || 1 });
           this.beatIndex++;
           this.waveDelayTimer = firstWorld ? 1.3 : 0.8;
@@ -494,7 +508,7 @@ export class EvilGenius {
       coreHp: this.getEnemyHP(23, weaponTier, true),
       bloaterHp: this.getEnemyHP(4, weaponTier, false),
       holdTime: wave.hold,
-      fireInterval: (wave.every || 3) / (1 + this.loopCount * 0.2 + this.doors * 0.09),
+      fireInterval: (wave.every || 3) / (1 + this.mood * 0.15 + this.loopCount * 0.2 + this.doors * 0.09),
       bulletSpeed: (wave.bullet || 130) * (1 + this.loopCount * 0.12 + this.doors * 0.03)
     };
   }

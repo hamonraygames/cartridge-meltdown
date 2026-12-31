@@ -43,6 +43,9 @@ import {
   random
 } from "../config.js";
 
+const GATES = [0.66, 0.33];
+const SHIFT_TIME = 0.9;
+
 // In this order, each at most twice a run, until you have done it.
 const LESSONS = [
   ["smashes", "hero_3", "NEW: HOLD, THEN LET GO!"],
@@ -89,7 +92,7 @@ export class EncounterSystem {
     } else if (cmd.type === "OVERDRIVE_LOOP") {
       s.era = cmd.era;
       s.run.loop = cmd.loop;
-      fx.spawnPopup(GAME_W / 2, GAME_H * 0.7, "THE CIRCLE IS BROKEN!", "#ffe047", 61);
+      fx.spawnPopup(GAME_W / 2, GAME_H * 0.7, "HE WILL BE BACK!", "#ffe047", 61);
       game.clearEnemyThreats();
       fx.triggerShake(0.42, 10);
       fx.triggerEdgeFlash("#ffe600", 0.4);
@@ -104,6 +107,12 @@ export class EncounterSystem {
       this.spawnSnake(cmd);
     } else if (cmd.type === "SPAWN_GAME") {
       this.ctx.flock.start(cmd);
+    } else if (cmd.type === "SPAWN_GAUNTLET") {
+      this.ctx.obstacles.start(cmd);
+    } else if (cmd.type === "SPAWN_JAM") {
+      this.ctx.obstacles.jam();
+    } else if (cmd.type === "SPAWN_RISK") {
+      this.ctx.pickups.spawnRisk();
     } else if (cmd.type === "SPAWN_BANDIT") {
       this.spawnBandit(cmd);
     } else if (cmd.type === "SPAWN_LASER") {
@@ -135,6 +144,8 @@ export class EncounterSystem {
         r,
         hp: cmd.hp,
         maxHp: cmd.hp,
+        gates: [...GATES],
+        shift: 0,
         wings,
         phase: 0,
         phaseBroken: false,
@@ -531,7 +542,6 @@ export class EncounterSystem {
         // bonus matches the score actually granted by addScore().
         this.ctx.game.bumpNoHitMultiplier();
         this.ctx.game.addScore(1000);
-        this.ctx.combat.gainMomentum(6);
         this.ctx.director.rewardWave(this.ctx.pickups);
         this.ctx.sfx.waveClear();
         this.ctx.fx.triggerEdgeFlash("#52ff9c", 0.22);
@@ -784,7 +794,7 @@ export class EncounterSystem {
           }
         }
 
-        if (s.run.kills % MEAL_EVERY === 0 && !e.isBloater && !e.roped) {
+        if (s.run.kills % MEAL_EVERY === 0 && !s.tutorial && !e.isBloater && !e.roped) {
           this.ctx.pickups.spawnMeal(e.x, e.y);
         } else if (!e.isBloater && s.entities.tumblers.length < 26) {
           const { vx, vy } = e.launch || { vx: 260 + Math.random() * 160, vy: -160 - Math.random() * 160 };
@@ -899,7 +909,7 @@ export class EncounterSystem {
       } else {
         l.duration -= dt;
         if (Math.abs(p.y - l.y) < 13 + p.hurtR) {
-          this.ctx.combat.damagePlayer();
+          this.ctx.combat.damagePlayer(true);
           if (s.phase !== "PLAYING") return;
         }
         if (l.duration <= 0) lasers.splice(i, 1);
@@ -931,7 +941,7 @@ export class EncounterSystem {
         const yTop = g.centerY - g.halfGap;
         const yBot = g.centerY + g.halfGap;
         if (Math.abs(p.y - yTop) < 12 + p.hurtR || Math.abs(p.y - yBot) < 12 + p.hurtR) {
-          this.ctx.combat.damagePlayer();
+          this.ctx.combat.damagePlayer(true);
           if (s.phase !== "PLAYING") return;
         }
         if (g.duration <= 0) gates.splice(i, 1);
@@ -956,7 +966,6 @@ export class EncounterSystem {
       wing.hp = 0;
       s.run.wingsDestroyed++;
       this.ctx.game.addScore(1500);
-      this.ctx.combat.gainMomentum(9);
       boss.hp = Math.max(1, boss.hp - boss.maxHp * (boss.mid ? 0.17 : 0.12));
       boss.hitFlash = 0.15;
       boss.squash = 1.0;
@@ -983,6 +992,23 @@ export class EncounterSystem {
         isParryOrb: true
       });
     }
+  }
+
+  // No burst takes more than a third of a boss: it shrugs off the rest and starts its next attack.
+  holdGate(boss) {
+    const { fx, sfx, memes } = this.ctx;
+    if (boss.shift > 0) boss.hp = Math.max(boss.hp, boss.shiftHp);
+    if (boss.shift > 0 || !(boss.hp < boss.maxHp * boss.gates[0])) return;
+    boss.hp = boss.shiftHp = boss.maxHp * boss.gates.shift();
+    boss.shift = SHIFT_TIME;
+    boss.hitFlash = 0.12;
+    sfx.shatter();
+    fx.triggerShake(0.25, 9);
+    fx.spawnRing(boss.x, boss.y, boss.r, boss.r + 120, "#4ef2ff", 0.4);
+    if (memes.once("gate")) fx.spawnPopup(boss.x - 60, boss.y - boss.r - 40, "NOT SO FAST!", "#8fe8ff", 40);
+    if (boss.dizzy || boss.trick) return;
+    boss.beat = "SHOWTIME";
+    boss.beatTimer = SHIFT_TIME;
   }
 
   updateBoss(dt, rawStep, activeCampSide) {
@@ -1015,6 +1041,8 @@ export class EncounterSystem {
     }
 
     boss.phase += dt;
+    boss.shift -= dt;
+    this.holdGate(boss);
     if (boss.hitFlash > 0) boss.hitFlash -= rawStep;
     if (boss.wings) {
       for (const w of boss.wings) {
@@ -1149,10 +1177,11 @@ export class EncounterSystem {
     }
 
     if (Math.hypot(boss.x - p.x, boss.y - p.y) < boss.r + p.hurtR) {
-      this.ctx.combat.damagePlayer();
+      this.ctx.combat.damagePlayer(true);
       if (s.phase !== "PLAYING") return;
     }
 
+    this.holdGate(boss);
     if (boss.hp <= 0 && !this.ctx.tricks.onLastHit(boss)) {
       boss.hp = 0;
       s.feedback.flipped = false;
@@ -1199,6 +1228,7 @@ export class EncounterSystem {
     };
 
     const fireBulletWall = (speed, gapHalf = 64, withSeeker = false, spacing = 46) => {
+      gapHalf -= combat.mood * 6;
       boss.wallGapY += (random() < 0.5 ? -1 : 1) * 76;
       boss.wallGapY = Math.max(TOP_BOUND + 76, Math.min(BOTTOM_BOUND - 76, boss.wallGapY));
       for (let y = TOP_BOUND + 18; y <= BOTTOM_BOUND - 18; y += spacing) {
@@ -1244,7 +1274,7 @@ export class EncounterSystem {
       sfx.laserWarn();
       this.addSweepingGate({
         centerY: startY,
-        halfGap: 88 + gapBonus,
+        halfGap: 88 + gapBonus - combat.mood * 8,
         sweepVy,
         telegraph: tele,
         maxTelegraph: tele,

@@ -50,7 +50,7 @@ export class Smash {
 
   get busy() {
     const { player: p, tutorial, encounter: { boss } } = this.ctx.state;
-    return (tutorial && tutorial.step !== STEP.smash) || p.overdriveTimer > 0 || p.giant > 0.05 || p.smashRest > 0 || !!boss?.trick;
+    return (tutorial && tutorial.step !== STEP.smash) || p.overdriveTimer > 0 || p.giant > 0.05 || p.smashRest > 0 || p.jam > 0 || !!boss?.trick;
   }
 
   /** Returns true while the ship is off its rail and must not be moved by anything else. */
@@ -107,7 +107,7 @@ export class Smash {
     p.x += SPEED * dt;
     this.sweep(dash);
     // Everything good on the row comes home with you.
-    for (const k of pickups.list) if (k.type !== "sleigh" && k.x < p.x && k.x > PLAYER_X && Math.abs(k.y - p.y) < dash.form.reach + 24) k.homing = Math.min(k.homing ?? 0, 0);
+    for (const k of pickups.list) if (k.type !== "sleigh" && k.type !== "risk" && k.x < p.x && k.x > PLAYER_X && Math.abs(k.y - p.y) < dash.form.reach + 24) k.homing = Math.min(k.homing ?? 0, 0);
     if (dash.form.trail && p.x > dash.nextTrail) {
       dash.nextTrail += dash.form.trail;
       this.quake(p.x, p.y, dash, "#ffe9a0");
@@ -310,7 +310,6 @@ export class Smash {
     fx.triggerShake(0.25, 9);
     sfx.bigBoom(4);
     pickups.spawnBurst(t.x, t.y, 5, 1);
-    this.ctx.combat.gainMomentum(10);
     for (const e of s.entities.enemies) {
       if (!isEnemyVulnerable(e) || Math.hypot(e.x - t.x, e.y - t.y) > 150) continue;
       e.hp -= t.power;

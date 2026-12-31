@@ -1,5 +1,6 @@
 // The first run opens with a short film you can play: the last boss steals your snack, and every trick of his teaches one of yours.
 import { GAME_W, TOP_BOUND, BOTTOM_BOUND, PLAYER_X, FRUITS } from "../config.js";
+import { RISK } from "./PickupSystem.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
 
 const DONE_KEY = "lastCorner_tutorialDone";
@@ -9,8 +10,8 @@ const SPIKE_SPEED = 300;
 const COIN_SPEED = 420;
 const NEAR = 50; // time stops when the spike is this close
 const CHICK = 21;
-const AWAY = 1.5; // how far the boss turns to look the other way
-const AT_YOU = -0.7;
+export const AWAY = 1.5; // how far the boss turns to look the other way
+export const AT_YOU = -0.7;
 // How each of the three chicks flies off.
 const FLIGHTS = [{ vx: 700, vy: -330 }, { vx: 300, vy: -640 }, { vx: 940, vy: -170 }];
 let doneThisVisit = false; // still works when site storage is blocked
@@ -33,7 +34,7 @@ export function setTutorialDone(done) {
   }
 }
 
-export const STEP = { play: 0, ambush: 1, dodge: 2, gold: 3, shoot: 4, smash: 5, taunt: 6 };
+export const STEP = { play: 0, ambush: 1, dodge: 2, gold: 3, shoot: 4, smash: 5, risk: 6, taunt: 7 };
 export const PROUD_TIER = 3; // the hero opens the film big and yellow, until the first hit
 export const LESSON_SPEED = 150; // the ship is slower while you learn
 const PATIENCE = 14; // seconds before the smash lesson lets you go without a smash
@@ -43,12 +44,21 @@ export function lessonText({ step, spawned, frozen, tapped, wait }, p) {
   if (step === STEP.dodge && frozen) return "TAP TO DODGE!";
   if (!spawned || tapped || wait < 0.9) return null;
   if (step === STEP.shoot) return "TAP TO SHOOT!";
+  if (step === STEP.risk) return "TAP RIGHT BEFORE IT HITS!";
   return step === STEP.smash && !p.charge ? "HOLD, THEN LET GO!" : null;
 }
+
+// Rows of chicks for the last lesson.
+const CROWD = Array.from({ length: 25 }, (_, i) => ({ x: 590 + (i % 5) * 72, y: 140 + Math.floor(i / 5) * 72 }));
+const RISK_SPEED = 290;
+const RISK_TRIES = 3;
+
+export const newVillain = (x, y, yaw, r = 58) => ({ bossType: "perfect_circle", x, y, r, beat: "ATTACK", phase: 0, hitFlash: 0, squash: 0, air: 0, spin: 0, pose: { yaw } });
 
 const FRESH = { beat: 0, wait: 0, frozen: false, tapped: false, hit: false, spawned: false };
 export const createTutorial = () => ({
   step: STEP.play, ...FRESH,
+  tries: 0,
   life: false, // the life bar is on screen
   hush: false, // the band holds its breath
   focus: null, // what the camera leans in on
@@ -79,7 +89,7 @@ export class Tutorial {
       sfx.dodgeSnap();
       return true;
     }
-    if (t.frozen) t.tapped = true;
+    if (t.frozen) t.tapped = t.step === STEP.dodge;
     t.frozen = false;
     return false;
   }
@@ -98,6 +108,7 @@ export class Tutorial {
     const { state: s, combat, encounters, game, pickups, fx, sfx } = this.ctx;
     if (!s.tutorial) return;
     s.tutorial = null;
+    s.entities.pickups.length = 0;
     s.player.look = 0;
     for (const b of s.entities.enemyBullets) pickups.spawnBurst(b.x, b.y, 1);
     game.clearEnemyThreats();
@@ -120,7 +131,7 @@ export class Tutorial {
   // ---- The cast ----
 
   enter(x, y) {
-    this.ctx.state.tutorial.villain = { bossType: "perfect_circle", x, y, r: 58, beat: "ATTACK", phase: 0, hitFlash: 0, squash: 0, air: 0, spin: 0, pose: { yaw: AT_YOU } };
+    this.ctx.state.tutorial.villain = newVillain(x, y, AT_YOU);
   }
 
   throwSpike(vx, r) {
@@ -155,7 +166,7 @@ export class Tutorial {
     const { player: p, entities: { enemies } } = this.ctx.state;
     for (const e of enemies) {
       e.x += (e.slotX - e.x) * Math.min(1, dt * 5);
-      e.row += (p.y - e.row) * Math.min(1, dt * 9);
+      e.row += ((e.stays ?? p.y) - e.row) * Math.min(1, dt * 9);
       e.y = e.row - Math.abs(Math.sin(e.phase * 2.2)) * 11;
     }
   }
@@ -319,11 +330,18 @@ export class Tutorial {
 
   shoot() {
     const { state: s, sfx, fx } = this.ctx;
-    const { tutorial: t } = s;
+    const { tutorial: t, player: p } = s;
     const [chick] = s.entities.enemies;
     if (!t.spawned) {
-      if (t.wait > 0.25) this.chicks([610], 1);
+      p.jam = 0.1; // no shots before there is something to see
+      if (t.wait > 0.25) this.chicks([690], 1);
     } else if (chick) {
+      if (t.wait < 0.9) p.jam = 0.1;
+      else if (t.beat === 0) {
+        t.beat = 1;
+        t.frozen = true;
+        p.jam = 0;
+      }
       t.last = { x: chick.x, y: chick.y };
       for (const b of s.entities.playerBullets) b.homing = 14; // the first shot never misses
     } else if (!t.tapped) {
@@ -367,6 +385,42 @@ export class Tutorial {
       this.beat(2);
     } else if (t.wait > 0.9 && !p.dash) {
       this.next();
+    }
+  }
+
+  // One ball, a crowd, and one right moment. A miss brings the next ball.
+  risk(dt) {
+    const { state: s, combat, encounters, fx, sfx } = this.ctx;
+    const { tutorial: t, player: p, entities: { enemies, pickups } } = s;
+    if (!t.spawned) {
+      this.chicks(CROWD.map(({ x }) => x), 60);
+      enemies.forEach((e, i) => Object.assign(e, { x: GAME_W + 60 + (i % 5) * 60, row: CROWD[i].y, stays: CROWD[i].y }));
+      return;
+    }
+    const at = pickups.findIndex((k) => k.type === "risk");
+    const ball = pickups[at];
+    if (t.beat === 1) {
+      if (t.wait > 1.3) this.next();
+    } else if (!enemies.length) {
+      fx.spawnPopup(GAME_W / 2, 330, "HIGH RISK, HIGH REWARD, BABY!", "#ffe047", 50);
+      this.beat(1);
+    } else if (t.tries === RISK_TRIES) {
+      for (const e of [...enemies]) encounters.launch(e, 500, -200);
+      this.beat(1);
+    } else if (!ball) {
+      if (t.wait < 0.9) return;
+      pickups.push({ type: "risk", x: GAME_W + 30, y: p.y, vx: 0, vy: 0, r: RISK.r, phase: 0 });
+      sfx.laserWarn();
+    } else {
+      for (const e of enemies) e.hp = e.maxHp; // only the ball counts
+      const far = Math.hypot(ball.x - p.x, ball.y - p.y);
+      ball.x -= RISK_SPEED * (far < RISK.ring + 15 ? 0.45 : 1) * dt;
+      ball.y += (p.y - ball.y) * Math.min(1, dt * 9);
+      if (far > ball.r + p.hurtR) return;
+      pickups.splice(at, 1);
+      combat.backfire();
+      t.tries++;
+      this.beat(0);
     }
   }
 

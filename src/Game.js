@@ -42,6 +42,7 @@ import { Regional } from "./systems/Regional.js";
 import { Smash } from "./systems/Smash.js";
 import { Moves } from "./systems/Moves.js";
 import { BossTricks } from "./systems/BossTricks.js";
+import { Obstacles } from "./systems/Obstacles.js";
 import { FlockGames } from "./systems/FlockGames.js";
 import { CapsuleMachine } from "./systems/CapsuleMachine.js";
 import { Funny, createFunny } from "./systems/Funny.js";
@@ -90,12 +91,17 @@ function createGameState() {
       lasers: [],
       sweepingGates: [],
       swoopWarnings: [],
-      playerBeams: []
+      playerBeams: [],
+      rollers: [], // these three: see Obstacles.js
+      columns: [],
+      water: 0
     },
 
     encounter: {
       boss: null,
       activeFormations: new Map(),
+      gauntlet: null,
+      villain: null, // the last boss, only passing through
       doors: null, // { x, top, bottom } a choice of two perks flying in
       beatIndex: 0 // mirror of director.beatIndex, read by the HUD
     },
@@ -200,6 +206,7 @@ function createGameState() {
       goals: null, // how the goals stood when the run ended
       panel: null, // "settings", "album" or "wardrobe" while one is open
       cinema: null, // { left, review } black bars and a review when a boss falls
+      film: false, // black bars without a review
       toasts: [], // { icon, text, fruit, left } shown one at a time
       muted: false
     },
@@ -272,6 +279,7 @@ export class Game {
     gameCtx.pickups = this.pickups;
     gameCtx.tricks = this.tricks;
     gameCtx.flock = this.flock = new FlockGames(gameCtx);
+    gameCtx.obstacles = this.obstacles = new Obstacles(gameCtx);
     gameCtx.costumes = this.costumes;
     gameCtx.regional = this.regional;
     gameCtx.smash = this.smash;
@@ -401,6 +409,7 @@ export class Game {
     this.funny.onTap();
     if (s.tutorial && this.tutorial.onTap()) return;
     this.memes.payRespects();
+    if (this.pickups.tapRisk()) return;
     this.combat.handleTap();
   }
 
@@ -573,6 +582,7 @@ export class Game {
     s.encounter.boss = null;
     s.encounter.doors = null;
     this.flock.game = null;
+    this.obstacles.reset();
     s.encounter.beatIndex = 0;
 
     s.combat.comboChain = 0;
@@ -648,6 +658,7 @@ export class Game {
     s.ui.bonus = null;
     s.ui.toasts.length = 0;
     s.ui.cinema = null;
+    s.ui.film = false;
     s.ui.cardTimer = 0;
     this.toasted = new Set();
     this.sfx.setCalm(false);
@@ -660,7 +671,7 @@ export class Game {
     }
     s.run.learning = !!s.tutorial; // until the first wave is survived; die before that and the lessons repeat
     s.player.hasBubble = !s.tutorial;
-    if (!s.tutorial) this.showCard(); // else the lessons end with it
+    if (!s.tutorial) this.obstacles.tease(); // the world is announced after it, or after the lessons
     s.phase = "PLAYING";
     if (!daily && !s.tutorial) this.machine.giveHeadStart();
     if (!s.tutorial) this.pickups.spawnPresent();
@@ -746,7 +757,7 @@ export class Game {
   // ===================================================================
 
   addScore(basePoints) {
-    const points = basePoints * this.state.run.noHitMult * (this.state.player.double > 0 ? 2 : 1) * (1 + this.combat.perk("danger") * 0.5);
+    const points = basePoints * this.state.run.noHitMult * (this.state.player.double > 0 ? 2 : 1) * (1 + this.combat.perk("danger") * 0.5) * (this.combat.mood > 0 ? 1.5 : 1);
     this.state.run.score += points;
     return points;
   }
@@ -902,12 +913,6 @@ export class Game {
     const p = s.player;
     s.run.runTime += realDt;
 
-    if (p.heatDecayTimer > 0) {
-      p.heatDecayTimer -= realDt;
-    } else if (p.heatPips > 0) {
-      p.heatPips = Math.max(0, p.heatPips - realDt * 2.4);
-    }
-
     if (s.combat.juiceChainTimer > 0) {
       s.combat.juiceChainTimer -= realDt;
       if (s.combat.juiceChainTimer <= 0) s.combat.juiceChainCount = 0;
@@ -960,8 +965,6 @@ export class Game {
 
     if (p.overdriveTimer > 0) {
       p.overdriveTimer = Math.max(0, p.overdriveTimer - dt);
-    } else {
-      p.momentum = Math.max(0, p.momentum - 1.6 * dt);
     }
 
     if (s.combat.comboChainTimer > 0) {
@@ -984,17 +987,18 @@ export class Game {
     if (s.memes.cut) return;
 
     this.combat.updateEdgeCamp(dt);
+    this.combat.updateMood(dt);
 
     // 1. Evil Genius director
     const commands = this.director.update(
       dt,
       p.tier,
       s.entities.enemies.length,
-      s.hazards.swoopWarnings.length,
+      s.hazards.swoopWarnings.length + (s.encounter.gauntlet ? 1 : 0),
       s.encounter.boss !== null,
       p.y,
       p.dir,
-      s.combat.activeCampSide
+      s.encounter.gauntlet ? 0 : s.combat.activeCampSide
     );
     for (const cmd of commands) {
       this.encounters.executeCommand(cmd);
@@ -1010,6 +1014,9 @@ export class Game {
     this.combat.updatePlayer(dt, rawStep);
 
     this.pickups.update(dt);
+    if (s.phase !== "PLAYING") return;
+    this.obstacles.update(dt);
+    if (s.phase !== "PLAYING") return;
 
     // 5. Player projectiles
     this.combat.updatePlayerProjectiles(dt);

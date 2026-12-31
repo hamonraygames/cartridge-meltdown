@@ -9,6 +9,7 @@ const QUICK = 0.22; // seconds between taps that belong together
 const KICK = { reach: 135, rest: 2.5 };
 const LAST_MOMENT = 0.17; // seconds before the hit
 const COUNTER_REST = 0.7;
+const MISSED = 0.5; // seconds a tap at nothing rules out a counter, so mashing never finds one
 
 export const createMoves = () => ({ taps: 0, since: 9, kickRest: 0, counterRest: 0, kick: 0 });
 
@@ -30,7 +31,7 @@ export class Moves {
     moves.kick = Math.max(0, moves.kick - dt * 2.6);
     moves.kickRest -= dt;
     moves.counterRest -= dt;
-    const free = !tutorial && !p.holding && !p.dash && p.giant < 0.05 && !p.weapon?.head;
+    const free = !tutorial && !p.jam && !p.holding && !p.dash && p.giant < 0.05 && !p.weapon?.head;
     if (moves.taps === 3 && moves.since > QUICK && moves.kickRest <= 0 && free && this.kickable) this.kick();
     if (moves.since > QUICK && !p.holding) moves.taps = 0;
   }
@@ -106,14 +107,16 @@ export class Moves {
     const { player: p } = s;
     if (s.tutorial || p.invuln > 0 || p.dash || p.giant > 0.05 || p.moves.counterRest > 0) return false;
     const spike = this.threat();
-    if (!spike) return false;
+    if (!spike) {
+      p.moves.counterRest = MISSED;
+      return false;
+    }
     const spikes = s.entities.enemyBullets;
     spikes.splice(spikes.indexOf(spike), 1);
     this.sendBack(spike, 9 + p.tier * 2);
     p.moves.counterRest = COUNTER_REST;
     this.found("counters");
     game.addScore(1000);
-    combat.gainMomentum(8);
     s.feedback.hitstop = 0.08;
     fx.triggerSlowMo(0.5, 0.35);
     fx.triggerEdgeFlash("#8ff0ff", 0.3);

@@ -247,7 +247,6 @@ html, body {
 }
 .ability img { width: 66%; filter: grayscale(0.9) brightness(0.65); transition: filter 0.2s; }
 #shield { --c: var(--cyan); }
-#boost { --c: var(--gold); }
 .ability.ready { animation: pulse 0.9s ease-in-out infinite; box-shadow: 0 0 0 calc(3 * var(--u)) var(--ink), 0 0 calc(22 * var(--u)) var(--c); }
 .ability.ready img { filter: none; scale: 1.15; }
 
@@ -309,7 +308,7 @@ html, body {
 #keys kbd { padding: calc(8 * var(--u)) calc(34 * var(--u)) calc(10 * var(--u)); font: 700 calc(15 * var(--u)) var(--calm); color: var(--ink); background: #fff; border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(9 * var(--u)); animation: key 0.75s ease-in-out infinite; }
 #keys svg { width: calc(28 * var(--u)); fill: #fff; stroke: var(--ink); stroke-width: 3; }
 #keys .press { fill: var(--pink); }
-[data-tutorial] #skipBtn { display: grid; right: calc(16 * var(--u)); top: calc(58 * var(--u)); }
+[data-tutorial] #skipBtn { display: grid; z-index: 4; right: calc(16 * var(--u)); top: calc(58 * var(--u)); }
 
 /* ---------- world card ---------- */
 .card { position: absolute; left: -100vw; right: -100vw; top: 34%; display: grid; place-items: center; background: var(--ink); clip-path: inset(50% 0); rotate: -3deg; transition: clip-path 0.25s ease-in; }
@@ -402,6 +401,10 @@ html, body {
 
 /* ---------- upgrades and goals ---------- */
 #letters { display: flex; gap: calc(2 * var(--u)); margin-top: calc(5 * var(--u)); }
+#belly { display: flex; margin: calc(4 * var(--u)) 0; }
+#belly img { width: calc(25 * var(--u)); filter: brightness(0) opacity(0.28); }
+#belly img.on { filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); }
+#belly.ready { animation: pulse 0.5s ease-in-out infinite; }
 #letters img { width: calc(27 * var(--u)); filter: brightness(0) opacity(0.28); }
 #letters img.on { filter: drop-shadow(0 calc(2 * var(--u)) 0 var(--ink)); animation: pop 0.4s; }
 #mult.double { background: linear-gradient(#9dffb9, #27c469); animation: pulse 0.5s ease-in-out infinite; }
@@ -414,9 +417,10 @@ html, body {
 #cinema::before, #cinema::after { content: ""; position: absolute; left: -100vw; right: -100vw; height: 50vh; background: #0b0716; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); }
 #cinema::before { bottom: calc(50% + 206 * var(--u)); transform: translateY(-100%); }
 #cinema::after { top: calc(50% + 246 * var(--u)); transform: translateY(100%); }
-#cinema.show::before, #cinema.show::after { transform: none; }
+#cinema:is(.show, .film)::before, #cinema:is(.show, .film)::after { transform: none; }
 #cinema p { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(50% + 212 * var(--u)); margin: 0; text-align: center; font: 400 calc(26 * var(--u)) var(--loud); color: #fff4e0; opacity: 0; transition: opacity 0.3s 0.5s; }
 #cinema.show p { opacity: 1; }
+.hud:has(> #cinema.film) > :is(.life, .basket, .track, .points, .abilities) { opacity: 0; }
 #cinema i { font-style: normal; font-size: calc(17 * var(--u)); color: #ffcf3f; margin-right: calc(12 * var(--u)); }
 #cinema small { display: block; font-size: calc(16 * var(--u)); color: #b9a8e0; }
 #cinema small::before { content: "— "; }

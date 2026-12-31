@@ -2,8 +2,8 @@
  * LAST CORNER: SHAPE UP! — systems/CombatSystem.js
  * ---------------------------------------------------------------------------
  * Owns the player: rail movement, weapons, both projectile pools, the gold
- * coin parry, damage/bubble handling, the LAST CORNER rescue and progression
- * (momentum, giant mode, shape tiers).
+ * coins, damage/bubble handling, the LAST CORNER rescue and progression
+ * (giant mode, shape tiers).
  *
  * Correctness fixes carried into this module:
  *  - addEnemyBullet() REFUSES new bullets at the cap instead of shift()ing.
@@ -35,7 +35,13 @@ import {
 import { SLOWED } from "./Smash.js";
 import { STEP } from "./Tutorial.js";
 
-export const GIANT_TIME = 4.6;
+export const GIANT_TIME = 4;
+/** Snacks until you turn giant. */
+export const bellySize = (p) => Math.max(3, 5 - (p.perks.titan || 0));
+// Every tap warms the gun, and it cools by `cool` a second: up to about 3.7 taps a second are fine.
+export const HEAT = { limit: 5, cool: 3.7, time: 1.5, again: 0.6 };
+export const GLIDE = 0.4; // seconds without a tap that charge the next shot
+const HARDCORE = { tier: 4, after: 12, rise: 6 }; // so many seconds up there and the game bites back
 const REGROW = [20, 15, 11]; // seconds until a lost shield is back
 const COIN_REACH = 26; // catching gold is generous
 const BOOM_REST = 1.6; // seconds between two wall booms
@@ -62,7 +68,6 @@ export function createPlayer() {
     grown: 0, // 1 when it has just grown a corner, then down to 0
     tier: 1,
     tierKills: 0,
-    momentum: 0,
     overdriveTimer: 0,
     invuln: 0,
     burstCooldown: 0,
@@ -74,10 +79,12 @@ export function createPlayer() {
     recoilX: 0,
     muzzleFlash: 0,
     trail: [],
-    heatPips: 0,
-    heatDecayTimer: 0,
-    lastFlipTime: -10,
-    hotTapCounter: 0,
+    heat: 0,
+    overheat: 0, // seconds left of a gun that only sputters
+    glided: 0, // seconds since the last tap
+    jam: 0, // seconds left without a gun
+    vy: 0, // only under water
+    comfort: 0, // seconds near full shape
     hasBubble: false,
     parryBubbleProgress: 0,
     giant: 0, // 0..1, eased while overdriveTimer runs
@@ -88,7 +95,7 @@ export function createPlayer() {
     armRest: 0,
     armFlash: 0,
     slash: null, // { left, from, y } while a cut is on screen
-    full: 0, // meals eaten
+    full: 0, // snacks eaten
     pianos: [], // on their way down
     pianosDropped: 0,
     rainbow: null, // { left, x, arc }
@@ -133,6 +140,29 @@ export class CombatSystem {
     return this.ctx.state.player.perks[id] || 0;
   }
 
+  get fullHull() {
+    return this.ctx.state.player.tier === SHAPE_TIERS.length - 1;
+  }
+
+  // From -1, when you are nearly out of corners, to 1, when you have had plenty for a while.
+  get mood() {
+    const { state: s } = this.ctx;
+    const { tier, comfort } = s.player;
+    if (s.tutorial) return 0;
+    return tier < 2 ? -1 : Math.max(0, Math.min(1, (comfort - HARDCORE.after) / HARDCORE.rise));
+  }
+
+  updateMood(dt) {
+    const { state: { player: p }, director, fx, sfx } = this.ctx;
+    const before = this.mood;
+    p.comfort = p.tier >= HARDCORE.tier ? p.comfort + dt : 0;
+    director.mood = this.mood;
+    if (before > 0 || this.mood <= 0) return;
+    fx.spawnPopup(GAME_W / 2, 150, "TOO EASY? HARDCORE!", "#ff5c77", 56);
+    fx.triggerEdgeFlash("#ff2a55", 0.4);
+    sfx.roar();
+  }
+
   // ===================================================================
   // EDGE-CAMP DETECTION (feeds the director's anti-camping lasers)
   // ===================================================================
@@ -174,7 +204,9 @@ export class CombatSystem {
 
     this.ctx.moves.update(rawStep);
     if (this.ctx.smash.update(dt)) return;
-    p.y += p.dir * this.ctx.director.playerSpeed * (p.charge ? SLOWED : 1) * dt;
+    this.coolDown(dt);
+    if (this.ctx.obstacles.swimming) this.ctx.obstacles.swim(dt);
+    else p.y += p.dir * this.ctx.director.playerSpeed * (p.charge ? SLOWED : 1) * dt;
     this.updateGiant(dt);
 
     p.hurtR = 9.5 * 0.82 ** this.perk("tiny");
@@ -213,6 +245,30 @@ export class CombatSystem {
     // Exhaust-flame jitter is decided here, in the simulation, so the
     // renderer stays free of Math.random().
     p.exhaustJit = Math.random() * 7;
+  }
+
+  coolDown(dt) {
+    const { player: p } = this.ctx.state;
+    p.glided += dt;
+    p.jam = Math.max(0, p.jam - dt);
+    if (p.overheat <= 0) p.heat = Math.max(0, p.heat - HEAT.cool * dt);
+    else if ((p.overheat -= dt) <= 0) p.heat = p.overheat = 0;
+  }
+
+  // Too many taps and the gun needs a rest. Tapping on makes it wait longer.
+  warmUp() {
+    const { state: { player: p }, fx, sfx, game, memes } = this.ctx;
+    if (p.overheat > 0) {
+      p.overheat = Math.max(p.overheat, HEAT.again);
+      return;
+    }
+    if (++p.heat < HEAT.limit) return;
+    p.heat = HEAT.limit;
+    p.overheat = HEAT.time;
+    sfx.deflate();
+    fx.spawnParticles(p.x + 20, p.y, "#cfc8e6", 18, 150);
+    fx.spawnPopup(p.x + 120, p.y - 30, "TOO HOT!", "#ff7a3c", 40);
+    if (memes.once("overheat")) game.toast("flame", "GLIDE TO COOL DOWN AND CHARGE", 0);
   }
 
   // The body has turned; the nose, hat and eyes follow.
@@ -268,8 +324,12 @@ export class CombatSystem {
     const fx = this.ctx.fx;
     const sfx = this.ctx.sfx;
 
+    if (this.ctx.obstacles.onTap()) return;
     this.ctx.moves.onTap();
-    const counter = this.ctx.moves.counter();
+    const stowed = p.jam > 0;
+    const counter = !stowed && this.ctx.moves.counter();
+    const charged = p.glided >= GLIDE;
+    p.glided = 0;
 
     const oldDir = p.dir;
     p.dir *= -1;
@@ -278,41 +338,39 @@ export class CombatSystem {
     this.lagBehind(p);
     fx.spawnDodgeRipple(p.x, p.y, oldDir, false);
 
-    if (p.burstCooldown <= 0 || counter) {
+    if (stowed) {
+      sfx.dodgeSnap();
+      return;
+    }
+    this.warmUp();
+    if (p.overheat > 0 && !counter) {
+      this.sputter();
+    } else if (p.burstCooldown <= 0 || counter) {
       p.burstCooldown = 0.21;
-
-      const nowSec = performance.now() / 1000;
-      if (nowSec - p.lastFlipTime <= 0.58) {
-        p.heatPips = Math.min(5, p.heatPips + 1);
-      } else {
-        p.heatPips = Math.max(1, p.heatPips - 1);
-      }
-      p.lastFlipTime = nowSec;
-      p.heatDecayTimer = 0.72;
-
-      let superheated = false;
-      if (p.heatPips >= 5) {
-        p.hotTapCounter++;
-        if (p.hotTapCounter >= 6) {
-          p.hotTapCounter = 0;
-          superheated = true;
-        }
-      } else {
-        p.hotTapCounter = 0;
-      }
 
       this.keepGroove();
       const before = new Set(s.entities.playerBullets);
-      this.fireShapeBlast(superheated || p.groove >= GROOVE);
+      this.fireShapeBlast(p.groove >= GROOVE);
       if (counter && p.weapon && p.weapon.id !== "twin") this.fireShape(p.x + 22, p.y, getEdgeAimTilt({ y: p.y })); // many weapons fire no bullets
-      if (counter) for (const b of s.entities.playerBullets) if (!before.has(b)) {
-        b.dmg *= 2.2;
-        b.r *= 1.9;
-        b.pierce = true;
+      const [dmg, size] = counter ? [2.2, 1.9] : charged ? [1.4, 1.25] : [1, 1];
+      for (const b of s.entities.playerBullets) if (!before.has(b)) {
+        b.dmg *= dmg;
+        b.r *= size;
+        b.pierce ||= counter;
       }
     } else {
       sfx.dodgeSnap();
     }
+  }
+
+  // All an overheated gun has left.
+  sputter() {
+    const { state: { player: p }, sfx, fx } = this.ctx;
+    if (p.burstCooldown > 0) return;
+    p.burstCooldown = 0.21;
+    this.addPlayerBullet(p.x + 22, p.y, 620, 0, 0.6, 4, "#b8a99a", "spark");
+    fx.spawnParticles(p.x + 26, p.y, "#cfc8e6", 3, 90);
+    sfx.dodgeSnap();
   }
 
   // A bonus for tapping along with the kick drum. Without music the beat stands still at a half.
@@ -349,9 +407,9 @@ export class CombatSystem {
     this.ctx.sfx.perfectFlip(s.combat.parryStyleRank);
 
     this.ctx.game.addScore(500 * caught);
-    this.gainMomentum(14);
     this.advanceShapeProgress(1);
     this.fireThunder(p.y);
+    if (this.fullHull) return;
     p.parryBubbleProgress += caught;
     if (p.parryBubbleProgress >= 3) this.grantBubble();
   }
@@ -392,19 +450,19 @@ export class CombatSystem {
     fx.triggerShake(0.32, 11);
     fx.triggerEdgeFlash("#ffe600", 0.32);
     fx.spawnRing(p.x, y, 16, 134, "#ffe600", 0.34);
-    this.beam(y, 32 + p.tier * 6, "#ffe600", 32);
+    this.beam(y, 32 + p.tier * 6, "#ffe600", 32, 0.5);
   }
 
-  /** Hits everything on the ship's row at once. */
-  beam(y, dmg, color, half) {
+  /** Hits everything on the ship's row at once. A boss only feels its share of it. */
+  beam(y, dmg, color, half, bossShare = 1) {
     const { player: p, hazards } = this.ctx.state;
-    const hits = this.hitAll((x, ey, r) => x > p.x - 10 && Math.abs(ey - y) < r + half, dmg, color);
+    const hits = this.hitAll((x, ey, r) => x > p.x - 10 && Math.abs(ey - y) < r + half, dmg, color, bossShare);
     // Visual beam (capped); the lightning runs through the hits.
     if (hazards.playerBeams.length < MAX_PLAYER_BEAMS) hazards.playerBeams.push({ y, color, hits, life: 0.3, maxLife: 0.3 });
   }
 
   /** Hurts everything that is inside(x, y, r), and says what it hit. */
-  hitAll(inside, dmg, color) {
+  hitAll(inside, dmg, color, bossShare = 1) {
     const s = this.ctx.state;
     const fx = this.ctx.fx;
     const hits = [];
@@ -424,7 +482,7 @@ export class CombatSystem {
 
     const boss = s.encounter.boss;
     if (!boss || boss.dying) return hits;
-    const mult = boss.beat === "SHOWTIME" ? 0.35 : 1;
+    const mult = (boss.beat === "SHOWTIME" ? 0.35 : 1) * bossShare;
     for (const w of boss.wings || []) {
       if (!w.destroyed && inside(boss.x + w.dx, boss.y + w.dy, w.r)) {
         this.ctx.encounters.damageBossWing(w, dmg * mult, boss.x + w.dx, boss.y + w.dy, color);
@@ -445,7 +503,8 @@ export class CombatSystem {
   // ===================================================================
   // DAMAGE / HURT FEEDBACK
   // ===================================================================
-  damagePlayer() {
+  // heavy: what you saw coming. In hardcore it goes through your shield, or takes two corners.
+  damagePlayer(heavy = false) {
     const s = this.ctx.state;
     const p = s.player;
     const fx = this.ctx.fx;
@@ -466,11 +525,13 @@ export class CombatSystem {
 
     if (this.ctx.regional.biteTahdig()) return;
 
-    const saved = p.hasBubble || (p.tier === 0 && p.rescues > 0);
+    const saved = (p.hasBubble && !(heavy && this.mood > 0)) || (p.tier === 0 && p.rescues > 0);
     this.ctx.memes.onHurt(saved ? 0 : s.run.noHitMult);
     p.squash = -0.34;
-    if (p.hasBubble) {
-      p.hasBubble = false;
+    const twice = heavy && this.mood > 0;
+    const shielded = p.hasBubble;
+    p.hasBubble = false;
+    if (shielded && !twice) {
       p.invuln = 1.2;
       s.combat.pendingBulletClear = true;
       s.feedback.hitstop = 0.07;
@@ -501,7 +562,6 @@ export class CombatSystem {
     s.combat.comboChain = 0;
     s.run.noHitMult = 1;
     s.combat.parryStyleRank = Math.max(0, s.combat.parryStyleRank - 1);
-    p.heatPips = 0;
 
     fx.spawnBrokenPolygonShards(p.x, p.y, SHAPE_TIERS[p.tier].color, 10);
     if (sfx.hero) fx.spawnParticles(p.x, p.y, sfx.hero.crumbs, 16, 240);
@@ -509,10 +569,11 @@ export class CombatSystem {
     if (p.tier > 0) {
       fx.spawnLostCorner(p.x, p.y);
       if (s.tutorial) fx.spawnPopup(p.x + 190, p.y - 70, "HIT! -1 LIFE", "#ff5c77", 58);
-      else fx.spawnPopup(p.x + 80, p.y - 46, "-1 CORNER!", "#ff5c77", 34);
-      p.tier = s.tutorial ? 1 : p.tier - 1;
+      const lost = twice && !shielded ? 2 : 1;
+      if (!s.tutorial) fx.spawnPopup(p.x + 80, p.y - 46, lost > 1 ? "-2 CORNERS!" : "-1 CORNER!", "#ff5c77", 34);
+      p.tier = s.tutorial ? 1 : Math.max(0, p.tier - lost);
       p.tierKills = 0;
-      p.momentum = Math.max(0, p.momentum - 45);
+      p.comfort = 0;
       p.invuln = 1.5;
       s.combat.pendingBulletClear = true;
 
@@ -533,14 +594,9 @@ export class CombatSystem {
   // ===================================================================
   // PROGRESSION & OVERDRIVE
   // ===================================================================
-  gainMomentum(amount) {
-    const p = this.ctx.state.player;
-    if (p.overdriveTimer > 0 || this.ctx.state.tutorial || this.ctx.state.combat.rescue) return;
-    p.momentum = Math.min(100, p.momentum + amount * (1 + this.perk("titan") * 0.25));
-    if (p.momentum < 100) return;
-
-    const fx = this.ctx.fx;
-    p.momentum = 0;
+  goGiant() {
+    const { state: { player: p }, fx } = this.ctx;
+    p.full = 0;
     p.overdriveTimer = GIANT_TIME + this.perk("titan");
     this.ctx.state.run.giants++;
     this.ctx.sfx.giant();
@@ -654,20 +710,25 @@ export class CombatSystem {
     fx.spawnParticles(p.x, p.y, "#ffe047", 60, 520);
   }
 
-  // Everything in front of you goes flying.
-  burp() {
-    const { state: s, fx, sfx, encounters, costumes, game } = this.ctx;
-    const p = s.player;
-    costumes.takeSpikes((b) => b.x > p.x);
-    for (const { e } of this.hitAll((x) => x > p.x, 22 + p.tier * 4, "#b8f08a")) {
-      if (e?.hp <= 0) encounters.launch(e, 700 + Math.random() * 300, (e.y - p.y) * 3);
-    }
-    p.recoilX = 60;
-    sfx.burp();
-    game.addScore(3000);
-    fx.triggerShake(0.6, 13);
-    fx.triggerEdgeFlash("#b8f08a", 0.4);
-    for (const [r, life] of [[240, 0.35], [520, 0.55], [900, 0.8]]) fx.spawnRing(p.x + 40, p.y, 20, r, "#b8f08a", life);
+  // The risky ball, tapped in time: nobody is left standing.
+  unleash() {
+    const { state: { player: p }, fx, sfx, game } = this.ctx;
+    this.blastAll();
+    game.addScore(6000);
+    sfx.strike();
+    for (const y of [130, 270, 410]) this.beam(y, 60, "#ff5fd2", 70, 0.3);
+    fx.spawnPopup(GAME_W / 2, 190, "MAYHEM!", "#ff5fd2", 88);
+    fx.spawnParticles(p.x, p.y, "#ff5fd2", 40, 560);
+  }
+
+  // The risky ball, not tapped in time: one corner is all you keep.
+  backfire() {
+    const { state: { player: p }, fx } = this.ctx;
+    p.hasBubble = false;
+    p.invuln = 0;
+    p.tier = Math.min(1, p.tier);
+    fx.spawnPopup(GAME_W / 2, 190, "KABLOOEY!", "#ff5c77", 80);
+    this.damagePlayer();
   }
 
   failRescue() {
@@ -707,7 +768,7 @@ export class CombatSystem {
   }
 
   awardKillProgress(isHeavy = false) {
-    this.gainMomentum(isHeavy ? 6 : 2.5);
+    if (this.ctx.state.tutorial) return;
     this.advanceShapeProgress(isHeavy ? 2 : 1);
   }
 
@@ -749,12 +810,13 @@ export class CombatSystem {
     }
     bullet.grazed = false;
     if (!bullet.shootable && !bullet.isRicochet && Math.random() < this.perk("golden") * 0.07) bullet.isParryOrb = true;
-    const rush = 1 + this.perk("danger") * 0.1;
+    const { mood } = this;
+    const rush = (1 + this.perk("danger") * 0.1) * (1 + mood * (mood > 0 ? 0.18 : 0.1));
     bullet.vx *= rush;
     bullet.vy *= rush;
     if (bullet.isParryOrb) {
       const luck = this.ctx.state.tutorial ? 1 : random();
-      bullet.coin = luck < 0.14 ? "gem" : luck < 0.32 ? "ice" : "star";
+      bullet.coin = luck < 0.14 && !this.fullHull ? "gem" : luck < 0.32 ? "ice" : "star";
     }
     eBullets.push(bullet);
     return true;
@@ -987,7 +1049,6 @@ export class CombatSystem {
           }
           if (eb.hp <= 0) {
             this.ctx.game.addScore(eb.isClusterBomb ? 350 : 180);
-            this.gainMomentum(eb.isClusterBomb ? 6 : 3);
             this.ctx.sfx.pop(s.combat.comboChain);
             fx.spawnRing(eb.x, eb.y, 6, eb.isClusterBomb ? 58 : 34, "#ffe047", 0.24);
             fx.spawnParticles(eb.x, eb.y, "#ff9f1c", 12, 200);
@@ -1114,7 +1175,6 @@ export class CombatSystem {
         b.grazed = true;
         s.run.grazes++;
         this.ctx.game.addScore(100);
-        this.gainMomentum(3.5);
         fx.spawnPopup(p.x - 46, p.y - 24, "CLOSE!", "#8ff0ff", 13);
         sfx.graze();
         p.trailFlashTimer = 0.16;

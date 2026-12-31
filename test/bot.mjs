@@ -1,6 +1,7 @@
 // Plays the real game without a screen, to check difficulty: node test/bot.mjs [runs] [bot] [worlds]
 // worlds: the ids of the two in the middle, like 4,1. Without it they are drawn like in the game.
 //   beat    taps on a fixed beat and never looks. It must not get far.
+//   mash    hammers the button and never looks. It must get even less far.
 //   novice  a first-timer: slow, distracted.
 //   casual  sees danger late and sometimes ignores it.
 //   good    sees danger early. It must be able to finish.
@@ -9,6 +10,7 @@ import { tick } from "./headless.mjs";
 const { Game } = await import("../src/Game.js");
 const { TOP_BOUND, BOTTOM_BOUND } = await import("../src/config.js");
 const { predictPlayerY } = await import("../src/director/EvilGenius.js");
+const { COLUMN } = await import("../src/systems/Obstacles.js");
 const { RESCUE_WINDOW } = await import("../src/systems/CombatSystem.js");
 
 const PLANS = [[], [0], [0.12], [0.24], [0.4], [0, 0.3], [0, 0.55], [0.12, 0.5], [0.24, 0.6]];
@@ -33,6 +35,7 @@ function shipY(game, plan, t) {
 function rate(game, plan, horizon) {
   const { player: p, entities, hazards, encounter } = game.state;
   let score = plan[0] === 0 ? 4 : plan.length ? 2 : 0; // shooting is good
+  if (plan[0] === 0 && (p.overheat > 0 || p.heat > 3.6)) score -= 8;
   for (let t = 0.03; t <= horizon; t += 0.05) {
     const y = shipY(game, plan, t);
     const hit = (x, by, r) => Math.hypot(x - p.x, by - y) < r + p.hurtR + 5;
@@ -42,12 +45,18 @@ function rate(game, plan, horizon) {
       hazards.lasers.some((l) => t > l.telegraph && t < l.telegraph + l.duration + 0.05 && Math.abs(l.y - y) < 28) ||
       hazards.sweepingGates.some((g) => t > g.telegraph && t < g.telegraph + g.duration &&
         [-1, 1].some((k) => Math.abs(g.centerY + g.sweepVy * (t - Math.max(0, g.telegraph)) + k * g.halfGap - y) < 28));
-    if (danger) return score - 1000 + t * 300;
+    const { gauntlet } = encounter;
+    const blocked =
+      hazards.rollers.some((k) => hit(k.x + Math.max(0, t - k.warn) * 620, k.y, k.r)) ||
+      hazards.columns.some((c) => Math.abs(c.x - gauntlet.speed * t - p.x) < COLUMN.wide + p.hurtR && Math.abs(y - c.gap) > c.half - p.hurtR - 5) ||
+      entities.pickups.some((k) => k.type === "risk" && hit(k.x + k.vx * t, k.y, k.r));
+    if (danger || blocked) return score - 1000 + t * 300;
   }
   const y = shipY(game, plan, 0.3);
-  const target = encounter.boss || entities.enemies[0];
+  const column = hazards.columns.find((c) => c.x > p.x);
+  const target = column ? { y: column.gap } : encounter.boss || entities.enemies[0];
   if (target) score -= Math.abs(target.y - y) * 0.012;
-  for (const k of [...entities.pickups, ...entities.enemyBullets.filter((b) => b.isParryOrb)]) {
+  for (const k of [...entities.pickups.filter((q) => q.type !== "risk"), ...entities.enemyBullets.filter((b) => b.isParryOrb)]) {
     const t = (k.x - p.x) / Math.max(1, -k.vx);
     if (t > 0 && t < horizon && Math.abs(shipY(game, plan, t) - k.y) < 34) score += 5;
   }
@@ -64,6 +73,7 @@ function maySmash(game) {
 
 const BOTS = {
   beat: { every: 20 },
+  mash: { every: 8 },
   novice: { think: 16, horizon: 0.45, lapse: 0.5, rescue: 0.2 },
   casual: { think: 13, horizon: 0.62, lapse: 0.3, rescue: 0.4, smash: 0.1, late: 0.2 },
   good: { think: 5, horizon: 1.0, lapse: 0.03, rescue: 0.85, smash: 0.12, late: 0.05 }
@@ -103,6 +113,9 @@ function play(bot, limit, middle) {
       else if (t.kind === "tower" && t.lean * t.push > (slip ? 0.6 : 0.3) && frames % 6 === 0) game.onTap();
       else if (t.kind === "whirl" && !t.tapped && t.since > 0.45 && frames % 10 === 0 && (t.angle === Math.PI) !== (slip && Math.random() < 0.3)) game.onTap();
       else if (t.kind === "stare" && slip && frames % 120 === 0) game.onTap();
+    } else if (game.obstacles.swimming) {
+      const next = s.hazards.columns.find((c) => c.x > s.player.x - 40);
+      if (frames % Math.min(8, bot.think) === 0 && Math.random() > bot.lapse * 0.5 && s.player.y + s.player.vy * 0.12 > (next?.gap ?? 270) + 22) game.onTap();
     } else if (s.player.holding) {
       if (s.player.held > letGo) game.smash.hold(false);
     } else if (bot.smash && frames % bot.think === 0 && Math.random() < bot.smash && maySmash(game)) {

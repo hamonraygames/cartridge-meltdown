@@ -23,7 +23,7 @@ import { PUMP } from "../systems/BossTricks.js";
 import { RESCUE_WINDOW } from "../systems/CombatSystem.js";
 import { CHARGE, LESSONS, FORMS } from "../systems/Smash.js";
 import { STEP, lessonText } from "../systems/Tutorial.js";
-import { DOOR_SPLIT } from "../systems/PickupSystem.js";
+import { DOOR_SPLIT, RISK } from "../systems/PickupSystem.js";
 import { t as say, FONT, isRightToLeft } from "../i18n.js";
 import { Scene3D } from "./Scene3D.js";
 import { Overlay } from "../ui/Overlay.js";
@@ -111,6 +111,26 @@ export class Renderer {
         this.chevron(GAME_W + this.scene3d.side - 26 - i * 20, w.y, 12, "#ff2a4d");
       }
       ctx.globalAlpha = 1;
+    }
+
+    // Something about to come from behind
+    const { rollers } = state.hazards;
+    const { visit } = state.encounter.gauntlet || {};
+    for (const { y } of [...rollers.filter((k) => k.warn > 0), ...(visit?.step === "warn" ? [visit] : [])]) {
+      ctx.fillStyle = `rgba(255, 31, 74, ${0.2 + 0.1 * Math.sin(now * 0.03)})`;
+      ctx.fillRect(-GAME_W, y - 34, GAME_W * 3, 68);
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(now * 0.014 - i));
+        this.chevron(34 - this.scene3d.side + i * 26, y, -15, "#ff2a4d");
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // The ring closes on the risky ball; when it turns green, tap.
+    for (const k of state.entities.pickups) {
+      if (k.type !== "risk" || k.spoiled) continue;
+      const gap = Math.hypot(k.x - p.x, k.y - p.y) - RISK.ring;
+      if (gap < 260) this.circle(k.x, k.y, 40 + Math.max(0, gap) * 0.4, gap <= 0 ? "#52ff9c" : "#ffffff", gap <= 0 ? 8 : 4);
     }
 
     // Laser about to fire: a band that narrows onto the beam
@@ -211,6 +231,8 @@ export class Renderer {
       if (lesson) this.word(lesson, GAME_W / 2, this.low ? 440 : 116, 46 + Math.sin(performance.now() * 0.006) * 2, "#ffe047");
       if (state.tutorial?.say) this.speech(state.tutorial.say, state.tutorial.villain);
       this.drawPlayer(state);
+      if (state.encounter.villain?.say) this.speech(state.encounter.villain.say, state.encounter.villain);
+      if (state.hazards.water) this.drawWater(state.hazards.water, now);
     }
 
     const { boss, doors } = state.encounter;
@@ -718,13 +740,13 @@ export class Renderer {
       ctx.stroke();
     }
 
-    if (p.heatPips >= 1) {
-      const pips = Math.floor(p.heatPips);
+    if (p.heat >= 1) {
+      const pips = Math.floor(p.heat);
       for (let k = 0; k < 5; k++) {
         const a = Math.PI + (k - 2) * 0.34;
         const hx = px + Math.cos(a) * 32;
         const hy = p.y + Math.sin(a) * 32;
-        ctx.fillStyle = k < pips ? (pips >= 5 ? "#00f0ff" : "#ffe047") : "rgba(255,255,255,0.16)";
+        ctx.fillStyle = k < pips ? (p.overheat > 0 ? (p.overheat % 0.3 < 0.15 ? "#ffffff" : "#ff2a4d") : pips >= 3 ? "#ff7a3c" : "#ffe047") : "rgba(255,255,255,0.16)";
         ctx.beginPath();
         ctx.arc(hx, hy, k < pips ? 3.2 : 2, 0, Math.PI * 2);
         ctx.fill();
@@ -743,6 +765,25 @@ export class Renderer {
   }
 
   // The row you will punch, and a ring that fills. Let go while it is gold.
+  drawWater(level, now) {
+    const { ctx } = this;
+    const top = GAME_H * (1 - level);
+    const wave = (x) => top + Math.sin(x * 0.018 + now * 0.004) * 8;
+    ctx.beginPath();
+    ctx.moveTo(-GAME_W, GAME_H * 2);
+    for (let x = -GAME_W; x <= GAME_W * 2; x += 40) ctx.lineTo(x, wave(x));
+    ctx.lineTo(GAME_W * 2, GAME_H * 2);
+    ctx.fillStyle = "rgba(30, 120, 230, 0.3)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(223, 248, 255, 0.8)";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    for (let i = 0; i < 16; i++) {
+      const y = GAME_H - ((now * (0.05 + (i % 4) * 0.02) + i * 97) % GAME_H);
+      if (y > top + 14) this.circle(((i * 173) % GAME_W) + Math.sin(now * 0.002 + i) * 14, y, 4 + (i % 3) * 3, "#dff8ff", 2, 0.6);
+    }
+  }
+
   drawCharge({ player: p, tutorial, meta, encounter: { boss } }) {
     if (boss?.dizzy && !p.dash) this.word("SMASH IT!", boss.x, boss.y + boss.r + 46, 36 + Math.sin(performance.now() * 0.012) * 3, "#ffe047");
     if (!p.charge) return;

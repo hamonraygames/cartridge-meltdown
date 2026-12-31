@@ -2,7 +2,7 @@
 //   rex_cluck       swells up with every gulp and pops into feathers
 //   dj_mirror       spins faster and faster, then shatters into mirror tiles
 //   mecha_rooster   short-circuits and takes off, a firework over the snow
-//   perfect_circle  falls into itself, and corners fly out
+//   perfect_circle  loses his ring, is patched up and runs
 //   gunship         tips over and crashes
 //   mother          waves the chicks goodbye
 //   coat            owns up: there were three of them
@@ -262,14 +262,17 @@ const DEATHS = {
   },
   perfect_circle: {
     beats: 7,
-    word: "CORNERS WIN!",
+    word: "THIS DOESN'T COUNT! ROUND 2!",
     colors: ["#4ef2ff", "#52ff9c", "#ffe047", "#ff5c77", "#b678ff"],
     pose(boss, k) {
-      const size = Math.max(0.05, 1 - k ** 3) * (1 + Math.sin(k * 90) * 0.05);
-      return { sx: size, sy: size, rot: k ** 3 * 14 };
+      const run = Math.max(0, k - 0.72) / 0.28;
+      const size = 1 - Math.min(1, k * 2) * 0.2 + Math.sin(k * 90) * 0.05 * (1 - run);
+      return { sx: size, sy: size, dx: (run ** 2 - Math.sin(run * Math.PI) * 0.12) * 440, rot: run * 0.4, yaw: run && 1.2 };
     },
     beat(boss, n, { sfx, fx }) {
       sfx.tone(300 - n * 34, 0.3, "sawtooth", 0.1, 60);
+      if (n === 1) fx.spawnBrokenPolygonShards(boss.x, boss.y, "#ff2a4d", 18);
+      boss.wounded = n > 2;
       sfx.voice(sfx.note(6 - n), 0.3, "oo", 0.14, sfx.note(1 - n));
       fx.spawnRing(boss.x, boss.y, 330 - n * 24, 10, DEATHS.perfect_circle.colors[n % 5], 0.42);
       fx.triggerShake(0.2, 4 + n);

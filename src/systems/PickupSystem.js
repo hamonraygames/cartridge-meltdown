@@ -1,5 +1,6 @@
 // Fruit trails, power stars and the weapons they give.
 import { t } from "../i18n.js";
+import { bellySize } from "./CombatSystem.js";
 import { HOLIDAY, GAME_W, PLAYER_X, TOP_BOUND, BOTTOM_BOUND, FRUITS, GEM, MEALS, MEAL_WORDS, ITEMS, COSTUMES, LETTERS, PERKS, PAGE_PRIZE, DOUBLE_PRIZE, WEAPONS, COMBOS, COMBO_PRIZE, comboOf, mirrorY, random } from "../config.js";
 import { MODELS, pickRegional } from "../regions.js";
 import { predictPlayerY } from "../director/EvilGenius.js";
@@ -10,6 +11,7 @@ const TRAIL_STEP = 0.17; // seconds between two fruits
 const CATCH_RADIUS = 36;
 const MAX_PICKUPS = 60;
 const DOOR_SPEED = 300;
+export const RISK = { r: 26, ring: 90, early: 160 }; // tap inside the ring; a tap before that spoils it
 const SLEIGH_LOAD = 6; // hits until it is empty
 export const DOOR_SPLIT = (TOP_BOUND + BOTTOM_BOUND) / 2;
 
@@ -64,10 +66,11 @@ export class PickupSystem {
     }
   }
 
-  // Dinner is served.
-  spawnMeal(x, y) {
+  // Dinner is served. It drifts by, so you can save the last bite for a boss.
+  spawnMeal(x, y, vx = -170) {
     const kind = MEALS[Math.floor(Math.random() * MEALS.length)];
-    this.list.push({ type: "fruit", kind, x, y, vx: 60, vy: -260, r: 20, phase: 0, homing: 0.55 });
+    this.list.push({ type: "fruit", kind, x, y, vx, vy: 0, r: 21, phase: 0 });
+    if (x > GAME_W) return;
     this.ctx.fx.spawnParticles(x, y, "#ffffff", 16, 200);
     this.ctx.sfx.plop();
   }
@@ -81,7 +84,9 @@ export class PickupSystem {
   // Something useful; a life when you are short of them.
   spawnItem() {
     const { tier } = this.ctx.state.player;
-    const kind = tier < 2 && random() < 0.6 ? ITEMS[0] : ITEMS[Math.floor(random() * ITEMS.length)];
+    const { fullHull } = this.ctx.combat;
+    const useful = ITEMS.filter(({ id }) => !(fullHull && (id === "life" || id === "shield")));
+    const kind = tier < 2 && random() < 0.6 ? ITEMS[0] : useful[Math.floor(random() * useful.length)];
     this.floatIn("item", { kind: this.regional("items", 0.3) || kind });
   }
 
@@ -91,6 +96,29 @@ export class PickupSystem {
     const kind = others[Math.floor(random() * others.length)];
     const regional = this.regional("costumes", 0.6);
     this.floatIn("item", { kind: regional && regional !== weapon ? regional : kind });
+  }
+
+  // Once in every world: tap just before it hits and it wipes the screen, miss it and it wipes you. Or let it pass.
+  spawnRisk() {
+    this.floatIn("risk", { vx: -165, r: RISK.r });
+    if (this.ctx.memes.once("risk")) this.ctx.game.toast("skull", "TAP JUST BEFORE IT HITS, OR DODGE IT!", 0);
+  }
+
+  /** Returns true when the tap set it off. */
+  tapRisk() {
+    const { player: p } = this.ctx.state;
+    const risk = this.list.find((k) => k.type === "risk" && !k.spoiled);
+    const far = risk ? Math.hypot(risk.x - p.x, risk.y - p.y) : Infinity;
+    if (far > RISK.early) return false;
+    if (far > RISK.ring) {
+      risk.spoiled = true;
+      this.ctx.fx.spawnPopup(risk.x, risk.y - 44, "TOO EARLY!", "#ff5c77", 34);
+      this.ctx.sfx.nope();
+      return false;
+    }
+    this.list.splice(this.list.indexOf(risk), 1);
+    this.ctx.combat.unleash();
+    return true;
   }
 
   floatIn(type, extra) {
@@ -203,7 +231,7 @@ export class PickupSystem {
         if (k.hitTimer <= 0) this.shootSleigh(k);
       } else if (k.baseY && k.homing === undefined) {
         k.y = k.baseY + Math.sin(k.phase * 0.5) * 90;
-      } else if (p.magnet > 0 && k.x < 780) {
+      } else if (p.magnet > 0 && k.x < 780 && k.type !== "risk") {
         k.homing = Math.min(k.homing ?? 0, 0);
       }
       if (k.homing !== undefined) {
@@ -220,6 +248,14 @@ export class PickupSystem {
         k.y += k.vy * dt;
       }
       k.x += k.vx * dt;
+
+      if (k.type === "risk") {
+        const hit = Math.hypot(k.x - p.x, k.y - p.y) < k.r + p.hurtR;
+        if (hit || k.x < -40) this.list.splice(i, 1);
+        if (hit && !p.overdriveTimer && !p.dash) this.ctx.combat.backfire();
+        if (s.phase !== "PLAYING" || s.combat.rescue) return;
+        continue;
+      }
 
       const near = (y) => k.type !== "sleigh" && Math.hypot(k.x - p.x, k.y - y) < reach + k.r * 0.4;
       if (near(p.y) || (p.weapon?.id === "twin" && near(mirrorY(p.y)))) {
@@ -294,7 +330,6 @@ export class PickupSystem {
     const trail = fruit.trail;
     if (trail && --trail.left === 0 && !trail.missed) {
       game.addScore(1500);
-      this.ctx.combat.gainMomentum(10);
       sfx.waveClear();
       fx.spawnRing(s.player.x, s.player.y, 16, 170, fruit.kind.color, 0.4);
       fx.spawnPopup(s.player.x + 110, s.player.y, "JUICY!", fruit.kind.color, 34);
@@ -304,11 +339,16 @@ export class PickupSystem {
   chew() {
     const { state: s, combat, fx, sfx } = this.ctx;
     const p = s.player;
-    const last = p.full === MEAL_WORDS.length - 1;
-    fx.spawnPopup(last ? 480 : p.x + 100, p.y - 40, MEAL_WORDS[p.full], last ? "#b8f08a" : "#ffcf8a", last ? 88 : 30);
-    p.full = last ? 0 : p.full + 1;
-    if (last) combat.burp();
-    else sfx.chew();
+    if (p.overdriveTimer > 0) return sfx.chew();
+    p.full++;
+    if (p.full < bellySize(p)) {
+      fx.spawnPopup(p.x + 100, p.y - 40, MEAL_WORDS[p.full - 1], "#ffcf8a", 30);
+      if (this.ctx.memes.once("belly")) this.ctx.game.toast("drumstick", "FILL YOUR BELLY TO TURN GIANT", 0);
+      return sfx.chew();
+    }
+    fx.spawnPopup(p.x + 110, p.y - 40, MEAL_WORDS.at(-1), "#b8f08a", 44);
+    sfx.burp();
+    combat.goGiant();
   }
 
   takeItem(kind) {
@@ -338,7 +378,7 @@ export class PickupSystem {
     game.addScore(10000);
     this.award("letter_s", "SHAPE UP! JACKPOT", 50);
     combat.gainTier();
-    combat.gainMomentum(100);
+    combat.goGiant();
     this.spawnBurst(p.x + 200, p.y, 24, 6);
     this.spawnCapsule(p.x + 260, 270);
   }

@@ -23,6 +23,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: node test/waves.mjs
+      - run: node test/fair.mjs
       - run: node test/sounds.mjs
       - run: node test/firstrun.mjs
       - name: Continue after 1.0.4, the last release made by hand

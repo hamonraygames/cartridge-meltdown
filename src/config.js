@@ -195,7 +195,7 @@ export const STICKERS = [
 export const PAGE_PRIZE = 150; // fruit for a finished page
 export const DOUBLE_PRIZE = 15; // fruit for a sticker you already have
 
-// Now and then a beaten bird turns into one of these. The last one makes you burp.
+// Now and then a beaten bird turns into one of these. The last one makes you giant.
 export const MEAL_EVERY = 7; // knock-outs
 export const MEALS = ["drumstick", "roast", "bucket", "hotdog"].map((model) => ({ model, color: "#ffb45f", worth: 3, meal: true }));
 export const MEAL_WORDS = ["YUM!", "SECONDS!", "SO FULL...", "URGH...", "BUUURP!"];
@@ -269,7 +269,7 @@ export const GOALS = [
   { id: "omelet1", icon: "overlord_omelet", text: "Beat Overlord Omelet", foe: "overlord_omelet", need: 1, fruit: 80 },
   { id: "bust2", icon: "bandit", text: "Bust 10 bandits", stat: "busted", need: 10, fruit: 90 },
   { id: "ko2", icon: "skull", text: "Knock out 2,000", stat: "kills", need: 2000, fruit: 100 },
-  { id: "giant2", icon: "hero_8", text: "Giant 8 times in one run", stat: "giants", need: 8, once: true, fruit: 100 },
+  { id: "giant2", icon: "hero_8", text: "Giant 5 times in one run", stat: "giants", need: 5, once: true, fruit: 100 },
   { id: "boss4", icon: "perfect_circle", text: "Break the Circle", stat: "bossesCracked", need: 4, once: true, fruit: 150 },
   { id: "loop1", icon: "flame", text: "Reach round 2, world 2", stat: "bossesCracked", need: 5, once: true, fruit: 200 }
 ];

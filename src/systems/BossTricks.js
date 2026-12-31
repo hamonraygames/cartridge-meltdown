@@ -166,6 +166,8 @@ export class BossTricks {
     boss.trick = null;
     boss.trickIn = 0;
     boss.hp -= boss.maxHp * 0.3;
+    boss.shift = 0;
+    boss.gates = boss.gates.filter((gate) => boss.hp >= boss.maxHp * gate); // earned, so nothing holds it back
     boss.hitFlash = 0.25;
     boss.beat = "RECOVERY";
     boss.beatTimer = 2.4;
